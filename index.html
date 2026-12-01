@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Website is under construction — please visit again soon.">
+  <meta name="theme-color" content="#eae5dc">
+  <title>Under Construction</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Caveat:wght@600;700&family=Inter:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="is-loading">
+  <main class="stage" aria-label="Under construction notice">
+    <div class="cat-frame" aria-hidden="true">
+      <img
+        src="assets/cat-worker.jpg"
+        alt="Cute kitten wearing a yellow hard hat and holding a hammer"
+        class="cat-frame__image"
+        decoding="async"
+        fetchpriority="high"
+      >
+      <div class="cat-frame__scrim"></div>
+    </div>
+
+    <section class="overlay" aria-labelledby="sign-heading">
+      <!-- Full-page diagonal pink chalk/marker barrier strokes -->
+      <svg
+        class="overlay__strokes"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <defs>
+          <filter id="chalk-texture" x="-5%" y="-5%" width="110%" height="110%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.16"
+              numOctaves="3"
+              seed="7"
+              result="noise"
+            />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="noise"
+              scale="9"
+              xChannelSelector="R"
+              yChannelSelector="G"
+              result="displaced"
+            />
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.28"
+              numOctaves="2"
+              seed="19"
+              result="grain"
+            />
+            <feColorMatrix
+              in="grain"
+              type="matrix"
+              values="0 0 0 0 0
+                      0 0 0 0 0
+                      0 0 0 0 0
+                      0 0 0 2.2 -1.05"
+              result="grainMask"
+            />
+            <feComposite in="displaced" in2="grainMask" operator="out" />
+          </filter>
+        </defs>
+
+        <g filter="url(#chalk-texture)" fill="none" stroke-linecap="round">
+          <!-- Bottom-left to upper-center diagonal stroke behind UNDER -->
+          <path
+            d="M -60 575 L 860 -45"
+            stroke="#ef4b72"
+            stroke-width="64"
+            stroke-opacity="0.78"
+          />
+          <!-- Upper-left to lower-right crossing stroke -->
+          <path
+            d="M -60 255 L 1510 735"
+            stroke="#f15379"
+            stroke-width="62"
+            stroke-opacity="0.76"
+          />
+          <!-- Bottom-left to upper-right long crossing stroke -->
+          <path
+            d="M 85 950 L 1500 175"
+            stroke="#ee476e"
+            stroke-width="68"
+            stroke-opacity="0.8"
+          />
+          <!-- Top-right corner accent stroke -->
+          <path
+            d="M 1050 -45 L 1500 265"
+            stroke="#f25b7f"
+            stroke-width="62"
+            stroke-opacity="0.76"
+          />
+        </g>
+      </svg>
+
+      <div class="sign">
+        <h1 id="sign-heading" class="sign__title">
+          <span class="sign__line sign__line--top">UNDER</span>
+          <span class="sign__line sign__line--bottom">CONSTRUCTION</span>
+        </h1>
+        <p class="sign__subtitle">please visit again soon</p>
+        <div class="sign__heart" aria-hidden="true">
+          <svg viewBox="0 0 64 58" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path
+              d="M31.8 52.4C26.1 45.6 10.6 31.3 8.8 19.6C7.5 11.4 13.7 5.7 20.4 6.2C25.4 6.6 29.1 10.4 31.2 14.9C33.8 9.6 38.6 5.4 44.5 5.4C51.6 5.4 56.6 11.4 55.2 19.3C53.2 30.8 39.2 44.3 31.8 52.4Z"
+              stroke="#2a1719"
+              stroke-width="4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <section class="contact-section" id="contact" aria-label="Contact Dakshit">
+      <div class="contact-inner">
+        <div class="contact-header">
+          <svg
+            class="contact-arrow"
+            viewBox="0 0 88 44"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <path
+              d="M6 25C26 22 50 21 78 22M64 11C71 16 76 19 81 22C75 26 69 30 62 34"
+              stroke="#ee476e"
+              stroke-width="3.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <button
+            type="button"
+            class="contact-hypertext"
+            aria-expanded="false"
+            aria-controls="contact-links-panel"
+          >
+            CONTACT DAKSHIT
+          </button>
+        </div>
+
+        <div class="contact-stage">
+          <div class="contact-figure">
+            <img
+              src="assets/contact-figure.jpg"
+              alt="Character holding a phone with a coiled wire — click the wire for Dakshit's contact links"
+              class="contact-figure__image"
+              loading="lazy"
+              decoding="async"
+            >
+            <!-- Invisible interactive SVG hit area mapped over the coiled wire -->
+            <svg
+              class="contact-figure__wire-overlay"
+              viewBox="0 0 758 886"
+              aria-hidden="false"
+            >
+              <path
+                class="wire-hit"
+                d="M 364 277 Q 505 620 758 796"
+                fill="none"
+                role="button"
+                tabindex="0"
+                aria-expanded="false"
+                aria-controls="contact-links-panel"
+                aria-label="Click the phone wire to reveal Dakshit's LinkedIn, Instagram, GitHub, and Gmail links"
+              />
+            </svg>
+          </div>
+
+          <nav
+            id="contact-links-panel"
+            class="contact-links"
+            aria-label="Dakshit's social and email links"
+            hidden
+          >
+            <ul class="contact-links__list">
+              <li>
+                <a
+                  class="contact-link contact-link--linkedin"
+                  href="https://www.linkedin.com/in/dakshit-bhandari-618868338/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span class="contact-link__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
+                    </svg>
+                  </span>
+                  <span class="contact-link__text">
+                    <span class="contact-link__label">LinkedIn</span>
+                    <span class="contact-link__meta">dakshit-bhandari-618868338</span>
+                  </span>
+                  <span class="contact-link__arrow" aria-hidden="true">&rarr;</span>
+                </a>
+              </li>
+
+              <li>
+                <a
+                  class="contact-link contact-link--instagram"
+                  href="https://www.instagram.com/dakshitbhandari09/?hl=en"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span class="contact-link__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>
+                    </svg>
+                  </span>
+                  <span class="contact-link__text">
+                    <span class="contact-link__label">Instagram</span>
+                    <span class="contact-link__meta">@dakshitbhandari09</span>
+                  </span>
+                  <span class="contact-link__arrow" aria-hidden="true">&rarr;</span>
+                </a>
+              </li>
+
+              <li>
+                <a
+                  class="contact-link contact-link--github"
+                  href="https://github.com/dakshitbhandari-ux"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span class="contact-link__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34-.46-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.87 1.52 2.34 1.07 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.92 0-1.11.38-2 1.03-2.71-.1-.25-.45-1.29.1-2.64 0 0 .84-.27 2.75 1.02.79-.22 1.65-.33 2.5-.33.85 0 1.71.11 2.5.33 1.91-1.29 2.75-1.02 2.75-1.02.55 1.35.2 2.39.1 2.64.65.71 1.03 1.6 1.03 2.71 0 3.82-2.34 4.66-4.57 4.91.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2z"/>
+                    </svg>
+                  </span>
+                  <span class="contact-link__text">
+                    <span class="contact-link__label">GitHub</span>
+                    <span class="contact-link__meta">dakshitbhandari-ux</span>
+                  </span>
+                  <span class="contact-link__arrow" aria-hidden="true">&rarr;</span>
+                </a>
+              </li>
+
+              <li>
+                <a
+                  class="contact-link contact-link--gmail"
+                  href="mailto:dakshitunoffical@gmail.com"
+                >
+                  <span class="contact-link__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/>
+                    </svg>
+                  </span>
+                  <span class="contact-link__text">
+                    <span class="contact-link__label">Gmail</span>
+                    <span class="contact-link__meta">dakshitunoffical@gmail.com</span>
+                  </span>
+                  <span class="contact-link__arrow" aria-hidden="true">&rarr;</span>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <noscript>
+    <style>
+      body.is-loading .cat-frame__image,
+      body.is-loading .overlay__strokes,
+      body.is-loading .sign__line,
+      body.is-loading .sign__subtitle,
+      body.is-loading .sign__heart {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+
+      .contact-links[hidden] {
+        display: block !important;
+      }
+    </style>
+  </noscript>
+  <script src="script.js" defer></script>
+</body>
+</html>
