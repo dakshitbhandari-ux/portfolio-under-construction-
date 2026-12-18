@@ -1,0 +1,177 @@
+<!-- Drop-in Project Card for "Websites Built" / Selected Work on dakshit-creator-studio.embarko.app -->
+<article class="nw-portfolio-card">
+  <div class="nw-portfolio-card__media">
+    <img
+      src="./assets/novawave-thumbnail.jpg"
+      alt="NovaWave — Creator Rewards Platform screenshot preview"
+      loading="lazy"
+    />
+    <span class="nw-portfolio-card__badge">Self-Initiated Concept / Demo</span>
+  </div>
+
+  <div class="nw-portfolio-card__body">
+    <p class="nw-portfolio-card__eyebrow">Creator Rewards &amp; Community Leaderboard</p>
+    <h3 class="nw-portfolio-card__title">NovaWave — Creator Rewards Platform</h3>
+    <p class="nw-portfolio-card__desc">
+      Self-initiated creator rewards &amp; community hub featuring a 3-column layout, seasonal
+      leaderboards, VIP rank ladder, 3D Wheel Jackpot studio, Spank the Bank, Bonus Hunts, live
+      Rain Pool chat, 10 interactive Originals games, Member Hub, and Admin Console.
+    </p>
+
+    <div class="nw-portfolio-card__tags">
+      <span>React</span>
+      <span>TypeScript</span>
+      <span>Vite</span>
+      <span>Tailwind CSS</span>
+    </div>
+
+    <div class="nw-portfolio-card__footer">
+      <span class="nw-portfolio-card__note">Concept Demo • Non-Client Project</span>
+      <!-- Replace href with your deployed NovaWave URL -->
+      <a
+        class="nw-portfolio-card__cta"
+        href="https://novawave-club.vercel.app"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Live Preview &rarr;
+      </a>
+    </div>
+  </div>
+</article>
+
+<style>
+  .nw-portfolio-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 22px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: linear-gradient(180deg, #0d1324 0%, #080b15 100%);
+    color: #f1f5f9;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.7);
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    max-width: 440px;
+  }
+
+  .nw-portfolio-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(59, 130, 246, 0.45);
+    box-shadow: 0 24px 60px -18px rgba(37, 99, 235, 0.35);
+  }
+
+  .nw-portfolio-card__media {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: #06080f;
+  }
+
+  .nw-portfolio-card__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.5s ease;
+  }
+
+  .nw-portfolio-card:hover .nw-portfolio-card__media img {
+    transform: scale(1.04);
+  }
+
+  .nw-portfolio-card__badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #bae6fd;
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    backdrop-filter: blur(8px);
+  }
+
+  .nw-portfolio-card__body {
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .nw-portfolio-card__eyebrow {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: #38bdf8;
+  }
+
+  .nw-portfolio-card__title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #ffffff;
+  }
+
+  .nw-portfolio-card__desc {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: #94a3b8;
+  }
+
+  .nw-portfolio-card__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .nw-portfolio-card__tags span {
+    padding: 4px 9px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  .nw-portfolio-card__footer {
+    margin-top: 10px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .nw-portfolio-card__note {
+    font-size: 11px;
+    color: #64748b;
+  }
+
+  .nw-portfolio-card__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #ffffff;
+    text-decoration: none;
+    background: linear-gradient(135deg, #3b82f6 0%, #6366f1 55%, #8b5cf6 100%);
+    box-shadow: 0 10px 24px -8px rgba(59, 130, 246, 0.55);
+    transition: filter 0.2s ease;
+  }
+
+  .nw-portfolio-card__cta:hover {
+    filter: brightness(1.12);
+  }
+</style>
