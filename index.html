@@ -3,122 +3,253 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="Website is under construction — please visit again soon.">
-  <meta name="theme-color" content="#eae5dc">
-  <title>Under Construction</title>
+  <meta name="description" content="PixelhausGoat — The Creative Developer. Interactive 3D portfolio & selected web builds by Dakshit Bhandari.">
+  <meta name="theme-color" content="#06160c">
+  <title>PixelhausGoat — The Creative Developer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Caveat:wght@600;700&family=Inter:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Caveat:wght@600;700&family=Inter:wght@500;600;700&family=Permanent+Marker&family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body class="is-loading">
-  <main class="stage" aria-label="Under construction notice">
-    <div class="cat-frame" aria-hidden="true">
-      <img
-        src="assets/cat-worker.jpg"
-        alt="Cute kitten wearing a yellow hard hat and holding a hammer"
-        class="cat-frame__image"
-        decoding="async"
-        fetchpriority="high"
-      >
-      <div class="cat-frame__scrim"></div>
-    </div>
+  <main class="stage" aria-label="PixelhausGoat Creative Developer Portfolio">
+    <section class="ph-hero" id="hero" aria-labelledby="ph-heading">
+      <!-- Depth 0: Neon-Emerald 3D Graffiti Brick Wall (moves subtly with cursor) -->
+      <div class="ph-wall-layer" data-parallax-wall aria-hidden="true">
+        <img
+          src="assets/pixelhaus-wall.jpg"
+          alt=""
+          class="ph-wall-layer__img"
+          decoding="async"
+          fetchpriority="high"
+        >
+        <div class="ph-wall-layer__vignette"></div>
+        <div class="ph-wall-layer__glow"></div>
+      </div>
 
-    <section class="overlay" aria-labelledby="sign-heading">
-      <!-- Full-page diagonal pink chalk/marker barrier strokes -->
-      <svg
-        class="overlay__strokes"
-        viewBox="0 0 1440 900"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <filter id="chalk-texture" x="-5%" y="-5%" width="110%" height="110%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.16"
-              numOctaves="3"
-              seed="7"
-              result="noise"
-            />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="noise"
-              scale="9"
-              xChannelSelector="R"
-              yChannelSelector="G"
-              result="displaced"
-            />
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.28"
-              numOctaves="2"
-              seed="19"
-              result="grain"
-            />
-            <feColorMatrix
-              in="grain"
-              type="matrix"
-              values="0 0 0 0 0
-                      0 0 0 0 0
-                      0 0 0 0 0
-                      0 0 0 2.2 -1.05"
-              result="grainMask"
-            />
-            <feComposite in="displaced" in2="grainMask" operator="out" />
-          </filter>
-        </defs>
-
-        <g filter="url(#chalk-texture)" fill="none" stroke-linecap="round">
-          <!-- Bottom-left to upper-center diagonal stroke behind UNDER -->
-          <path
-            d="M -60 575 L 860 -45"
-            stroke="#ef4b72"
-            stroke-width="64"
-            stroke-opacity="0.78"
-          />
-          <!-- Upper-left to lower-right crossing stroke -->
-          <path
-            d="M -60 255 L 1510 735"
-            stroke="#f15379"
-            stroke-width="62"
-            stroke-opacity="0.76"
-          />
-          <!-- Bottom-left to upper-right long crossing stroke -->
-          <path
-            d="M 85 950 L 1500 175"
-            stroke="#ee476e"
-            stroke-width="68"
-            stroke-opacity="0.8"
-          />
-          <!-- Top-right corner accent stroke -->
-          <path
-            d="M 1050 -45 L 1500 265"
-            stroke="#f25b7f"
-            stroke-width="62"
-            stroke-opacity="0.76"
-          />
-        </g>
-      </svg>
-
-      <div class="sign">
-        <h1 id="sign-heading" class="sign__title">
-          <span class="sign__line sign__line--top">UNDER</span>
-          <span class="sign__line sign__line--bottom">CONSTRUCTION</span>
-        </h1>
-        <p class="sign__subtitle">please visit again soon</p>
-        <div class="sign__heart" aria-hidden="true">
-          <svg viewBox="0 0 64 58" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path
-              d="M31.8 52.4C26.1 45.6 10.6 31.3 8.8 19.6C7.5 11.4 13.7 5.7 20.4 6.2C25.4 6.6 29.1 10.4 31.2 14.9C33.8 9.6 38.6 5.4 44.5 5.4C51.6 5.4 56.6 11.4 55.2 19.3C53.2 30.8 39.2 44.3 31.8 52.4Z"
-              stroke="#2a1719"
-              stroke-width="4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
+      <!-- Depth 1: Multi-Depth Floating 3D Creator & Dev Icons (Kick, Ps, Ae, React, Figma, Discord, YouTube, TS, GitHub, Code) -->
+      <div class="ph-icons-field" aria-hidden="true">
+        <!-- KICK (Hero neon green blocky K) -->
+        <div class="ph-float-icon ph-icon--kick" data-depth="1.45" data-base-rot="-12">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#071a0b" stroke="#53fc18" stroke-width="2.6"/>
+            <path d="M18 14h11v11h5v-5h6v-6h10v11h-5v5h-5v4h5v5h5v11H40v-6h-6v-5h-5v11H18V14z" fill="#53fc18"/>
           </svg>
         </div>
+
+        <!-- PHOTOSHOP (Ps) -->
+        <div class="ph-float-icon ph-icon--ps" data-depth="1.15" data-base-rot="9">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#04192b" stroke="#38bdf8" stroke-width="2.4"/>
+            <text x="32" y="42" text-anchor="middle" fill="#38bdf8" font-family="Inter, sans-serif" font-weight="800" font-size="26" letter-spacing="-1">Ps</text>
+          </svg>
+        </div>
+
+        <!-- AFTER EFFECTS (Ae) -->
+        <div class="ph-float-icon ph-icon--ae" data-depth="0.85" data-base-rot="-8">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#130829" stroke="#a78bfa" stroke-width="2.4"/>
+            <text x="32" y="42" text-anchor="middle" fill="#c4b5fd" font-family="Inter, sans-serif" font-weight="800" font-size="25" letter-spacing="-1">Ae</text>
+          </svg>
+        </div>
+
+        <!-- REACT -->
+        <div class="ph-float-icon ph-icon--react" data-depth="1.3" data-base-rot="14">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#061b24" stroke="#61dafb" stroke-width="2.2"/>
+            <circle cx="32" cy="32" r="3.6" fill="#61dafb"/>
+            <ellipse cx="32" cy="32" rx="18" ry="7" stroke="#61dafb" stroke-width="2"/>
+            <ellipse cx="32" cy="32" rx="18" ry="7" stroke="#61dafb" stroke-width="2" transform="rotate(60 32 32)"/>
+            <ellipse cx="32" cy="32" rx="18" ry="7" stroke="#61dafb" stroke-width="2" transform="rotate(120 32 32)"/>
+          </svg>
+        </div>
+
+        <!-- FIGMA -->
+        <div class="ph-float-icon ph-icon--figma" data-depth="0.95" data-base-rot="-15">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#0d1812" stroke="#53fc18" stroke-opacity="0.7" stroke-width="2.2"/>
+            <path d="M26 16h6v11h-6a5.5 5.5 0 0 1 0-11z" fill="#f24e1e"/>
+            <path d="M32 16h6a5.5 5.5 0 0 1 0 11h-6V16z" fill="#ff7262"/>
+            <path d="M32 27h6a5.5 5.5 0 1 1 0 11h-6V27z" fill="#1abcfe"/>
+            <path d="M26 27h6v11h-6a5.5 5.5 0 0 1 0-11z" fill="#a259ff"/>
+            <path d="M26 38h6v5.5a5.5 5.5 0 1 1-6-5.5z" fill="#0acf83"/>
+          </svg>
+        </div>
+
+        <!-- DISCORD -->
+        <div class="ph-float-icon ph-icon--discord" data-depth="1.55" data-base-rot="11">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#10132e" stroke="#818cf8" stroke-width="2.2"/>
+            <path d="M44.5 21.8a28 28 0 0 0-6.9-2.2l-.8 1.6a26 26 0 0 0-9.6 0l-.8-1.6a28 28 0 0 0-6.9 2.2c-4.4 6.5-5.6 12.9-5 19.2a28.5 28.5 0 0 0 8.5 4.3l1.8-2.9a18 18 0 0 1-2.9-1.4l.7-.5a20 20 0 0 0 16.8 0l.7.5a18 18 0 0 1-2.9 1.4l1.8 2.9a28.5 28.5 0 0 0 8.5-4.3c.7-7.3-1.2-13.6-5-19.2zM26.2 36.8c-1.7 0-3-1.5-3-3.4s1.3-3.4 3-3.4 3 1.5 3 3.4-1.3 3.4-3 3.4zm11.6 0c-1.7 0-3-1.5-3-3.4s1.3-3.4 3-3.4 3 1.5 3 3.4-1.3 3.4-3 3.4z" fill="#818cf8"/>
+          </svg>
+        </div>
+
+        <!-- YOUTUBE -->
+        <div class="ph-float-icon ph-icon--youtube" data-depth="0.7" data-base-rot="-6">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#24080b" stroke="#ff3b5c" stroke-width="2.2"/>
+            <rect x="15" y="21" width="34" height="22" rx="6" fill="#ff2d4d"/>
+            <path d="M29 27.5l9 4.5-9 4.5v-9z" fill="#ffffff"/>
+          </svg>
+        </div>
+
+        <!-- TYPESCRIPT / CODE -->
+        <div class="ph-float-icon ph-icon--code" data-depth="1.25" data-base-rot="8">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#071a12" stroke="#53fc18" stroke-width="2.2"/>
+            <path d="M25 23l-9 9 9 9M39 23l9 9-9 9M35 19l-6 26" stroke="#8dff68" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <!-- GITHUB -->
+        <div class="ph-float-icon ph-icon--github" data-depth="0.8" data-base-rot="13">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#0e1411" stroke="#c8f7d4" stroke-opacity="0.7" stroke-width="2.2"/>
+            <path d="M32 16a16 16 0 0 0-5.06 31.18c.8.15 1.1-.35 1.1-.77v-2.7c-4.44.97-5.38-2.14-5.38-2.14-.73-1.85-1.78-2.34-1.78-2.34-1.45-1 .11-.98.11-.98 1.6.11 2.45 1.65 2.45 1.65 1.43 2.45 3.74 1.74 4.66 1.33.14-1.03.56-1.74 1.02-2.14-3.55-.4-7.28-1.77-7.28-7.9 0-1.74.62-3.17 1.65-4.29-.16-.4-.71-2.03.16-4.23 0 0 1.34-.43 4.4 1.64a15.3 15.3 0 0 1 8 0c3.06-2.07 4.4-1.64 4.4-1.64.87 2.2.32 3.83.16 4.23 1.03 1.12 1.65 2.55 1.65 4.3 0 6.14-3.74 7.48-7.3 7.88.57.5 1.09 1.47 1.09 2.97v4.4c0 .42.29.93 1.1.77A16 16 0 0 0 32 16z" fill="#eaffef"/>
+          </svg>
+        </div>
+
+        <!-- Secondary KICK mini-emblem near top-center -->
+        <div class="ph-float-icon ph-icon--kick-mini" data-depth="1.65" data-base-rot="16">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#06160a" stroke="#53fc18" stroke-width="2.4"/>
+            <path d="M18 14h11v11h5v-5h6v-6h10v11h-5v5h-5v4h5v5h5v11H40v-6h-6v-5h-5v11H18V14z" fill="#53fc18"/>
+          </svg>
+        </div>
+
+        <!-- Street-art geometric white pluses & sparkles matching the reference -->
+        <div class="ph-street-deco ph-deco--plus-1" data-depth="0.6">+</div>
+        <div class="ph-street-deco ph-deco--plus-2" data-depth="1.1">+</div>
+        <div class="ph-street-deco ph-deco--spark-1" data-depth="1.35">✦</div>
+        <div class="ph-street-deco ph-deco--spark-2" data-depth="0.9">✦</div>
       </div>
+
+      <!-- Depth 2: 3D Interactive Boy Portrait + Pixel-Locked Rotating 3D Eyeball Rig -->
+      <div class="ph-portrait-stage" aria-hidden="true">
+        <div class="ph-portrait-rig" id="ph-portrait-rig">
+          <div class="ph-portrait-canvas">
+            <!-- Sclera & Rotating 3D Eyeball positioned BEHIND the exact eye aperture cutout -->
+            <div class="ph-sclera-bed">
+              <div class="ph-iris-pivot" id="ph-iris-pivot">
+                <div class="ph-iris-ball" id="ph-iris-ball">
+                  <img
+                    src="assets/pixelhaus-iris.png"
+                    alt=""
+                    class="ph-iris-img"
+                    decoding="async"
+                  >
+                  <!-- Subtle reflected creator icons gliding inside the glossy 3D cornea -->
+                  <div class="ph-eye-reflections" id="ph-eye-reflections">
+                    <span class="ph-eye-refl ph-eye-refl--kick">K</span>
+                    <span class="ph-eye-refl ph-eye-refl--ps">Ps</span>
+                    <span class="ph-eye-refl ph-eye-refl--code">&lt;/&gt;</span>
+                  </div>
+                  <!-- Dynamic glossy specular corneal catchlights -->
+                  <div class="ph-eye-glint" id="ph-eye-glint"></div>
+                </div>
+              </div>
+              <!-- Natural curved upper-lid shadow over the eyeball -->
+              <div class="ph-eye-socket-shadow"></div>
+              <!-- Natural smooth eyelid blink veil -->
+              <div class="ph-eyelid-blink"></div>
+            </div>
+
+            <!-- Transparent 3D Portrait Cutout (eyelashes, eyelids, hair & skin sit IN FRONT of rotating eyeball) -->
+            <img
+              src="assets/pixelhaus-boy.png"
+              alt="3D stylized portrait of PixelhausGoat creative developer with glowing emerald tracking eye"
+              class="ph-boy-img"
+              decoding="async"
+              fetchpriority="high"
+            >
+
+            <!-- Crisp White Viewfinder Focus Brackets framing his 3D eye -->
+            <div class="ph-eye-brackets" id="ph-eye-brackets">
+              <span class="ph-bracket ph-bracket--tl"></span>
+              <span class="ph-bracket ph-bracket--tr"></span>
+              <span class="ph-bracket ph-bracket--bl"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Depth 3: Left-side 3D Street-Graffiti Wordmark & CTA -->
+      <div class="ph-hero-content">
+        <div class="ph-brand-stack" id="ph-brand-stack">
+          <p class="ph-tag-name">
+            <span class="ph-tag-quote">&ldquo;</span>PixelhausGoat<span class="ph-tag-quote">&rdquo;</span>
+          </p>
+
+          <h1 id="ph-heading" class="ph-dev-heading" aria-label="PixelhausGoat — Developer, The Creative Developer">
+            <svg
+              class="ph-dev-svg"
+              viewBox="0 0 760 220"
+              role="img"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <defs>
+                <linearGradient id="ph-graff-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#d8ff7a" />
+                  <stop offset="32%" stop-color="#6cff2b" />
+                  <stop offset="72%" stop-color="#1cc94d" />
+                  <stop offset="100%" stop-color="#0b6b2b" />
+                </linearGradient>
+                <linearGradient id="ph-graff-shine" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
+                  <stop offset="50%" stop-color="#d9ff99" stop-opacity="0.15" />
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.58" />
+                </linearGradient>
+                <filter id="ph-neon-glow" x="-15%" y="-25%" width="130%" height="150%">
+                  <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#031207" flood-opacity="0.92" />
+                  <feDropShadow dx="0" dy="0" stdDeviation="14" flood-color="#53fc18" flood-opacity="0.45" />
+                </filter>
+              </defs>
+
+              <!-- Spray paint drips hanging below DEVELOPER -->
+              <g fill="#53fc18" opacity="0.92">
+                <path d="M126 154c3 16 1 32 4 42 2 5 7 3 6-4-1-12 0-24-2-38z" />
+                <path d="M148 160c2 10 0 18 2 24 2 4 5 2 4-3-1-8 0-14-1-21z" />
+                <path d="M272 158c3 14 2 28 4 36 2 5 6 3 5-3-1-10 0-21-2-33z" />
+                <path d="M512 156c2 15 1 26 3 34 2 4 6 2 5-3-1-9 0-19-2-31z" />
+                <path d="M642 154c3 12 2 22 4 28 2 4 6 2 5-3-1-8 0-16-2-25z" />
+              </g>
+
+              <g filter="url(#ph-neon-glow)" transform="rotate(-3.5 380 110)">
+                <!-- Deep 3D block extrusion layers -->
+                <text x="382" y="152" text-anchor="middle" font-family="'Permanent Marker', cursive" font-size="112" letter-spacing="2" fill="#030b05" stroke="#030b05" stroke-width="24" stroke-linejoin="round">DEVELOPER</text>
+                <text x="378" y="146" text-anchor="middle" font-family="'Permanent Marker', cursive" font-size="112" letter-spacing="2" fill="#082411" stroke="#082411" stroke-width="20" stroke-linejoin="round">DEVELOPER</text>
+                <!-- Crisp lime outer rim -->
+                <text x="374" y="138" text-anchor="middle" font-family="'Permanent Marker', cursive" font-size="112" letter-spacing="2" fill="#041509" stroke="#e4ff9e" stroke-width="10" stroke-linejoin="round">DEVELOPER</text>
+                <!-- Dark inner keyline -->
+                <text x="374" y="138" text-anchor="middle" font-family="'Permanent Marker', cursive" font-size="112" letter-spacing="2" fill="url(#ph-graff-fill)" stroke="#05180b" stroke-width="6" stroke-linejoin="round" paint-order="stroke fill">DEVELOPER</text>
+                <!-- Glossy top highlight pass -->
+                <text x="374" y="135" text-anchor="middle" font-family="'Permanent Marker', cursive" font-size="112" letter-spacing="2" fill="url(#ph-graff-shine)" opacity="0.45">DEVELOPER</text>
+
+                <!-- Sparkle stars on corners of lettering -->
+                <path d="M98 46 l5 14 14 5 -14 5 -5 14 -5 -14 -14 -5 14 -5z" fill="#ffffff" />
+                <path d="M686 98 l4 12 12 4 -12 4 -4 12 -4 -12 -12 -4 12 -4z" fill="#ffffff" />
+              </g>
+            </svg>
+          </h1>
+
+          <p class="ph-subtitle">The Creative Developer</p>
+
+          <div class="ph-hero-actions">
+            <a href="#websites-built" class="ph-cta-btn">
+              <span>Explore Builds</span>
+              <span class="ph-cta-btn__arrow" aria-hidden="true">&darr;</span>
+            </a>
+            <span class="ph-cursor-hint">
+              <span class="ph-cursor-hint__dot" aria-hidden="true"></span>
+              Move cursor to rotate 3D eye
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clean bottom blend into Selected Work -->
+      <div class="ph-hero-bottom-fade" aria-hidden="true"></div>
     </section>
 
     <section class="projects-section" id="websites-built" aria-labelledby="projects-heading">
@@ -434,11 +565,9 @@
 
   <noscript>
     <style>
-      body.is-loading .cat-frame__image,
-      body.is-loading .overlay__strokes,
-      body.is-loading .sign__line,
-      body.is-loading .sign__subtitle,
-      body.is-loading .sign__heart {
+      body.is-loading .ph-brand-stack,
+      body.is-loading .ph-portrait-rig,
+      body.is-loading .ph-float-icon {
         opacity: 1 !important;
         transform: none !important;
       }
@@ -448,6 +577,6 @@
       }
     </style>
   </noscript>
-  <script src="script.js?v=3" defer></script>
+  <script src="script.js?v=4" defer></script>
 </body>
 </html>
