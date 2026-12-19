@@ -1,8 +1,118 @@
 (() => {
+  const projectsSection = document.getElementById("websites-built");
+  let autoScrollScheduled = false;
+
+  const scheduleAutoScrollToProjects = () => {
+    if (autoScrollScheduled || !projectsSection || window.location.hash) return;
+    autoScrollScheduled = true;
+
+    let cancelled = false;
+    let animationFrameId = null;
+
+    const cancelAutoScroll = () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+      cleanupListeners();
+    };
+
+    const onKeyDown = (event) => {
+      if (
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp" ||
+        event.key === "PageDown" ||
+        event.key === "PageUp" ||
+        event.key === "Home" ||
+        event.key === "End" ||
+        event.key === " "
+      ) {
+        cancelAutoScroll();
+      }
+    };
+
+    const onManualScroll = () => {
+      if (window.scrollY > 40) {
+        cancelAutoScroll();
+      }
+    };
+
+    const cleanupListeners = () => {
+      window.removeEventListener("wheel", cancelAutoScroll);
+      window.removeEventListener("touchmove", cancelAutoScroll);
+      window.removeEventListener("pointerdown", cancelAutoScroll);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("scroll", onManualScroll);
+    };
+
+    window.addEventListener("wheel", cancelAutoScroll, { passive: true });
+    window.addEventListener("touchmove", cancelAutoScroll, { passive: true });
+    window.addEventListener("pointerdown", cancelAutoScroll, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("scroll", onManualScroll, { passive: true });
+
+    const smoothScrollTo = (targetY, durationMs) => {
+      const startY = window.scrollY;
+      const distance = targetY - startY;
+      if (Math.abs(distance) < 2) {
+        cleanupListeners();
+        return;
+      }
+
+      const prefersReducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
+
+      if (prefersReducedMotion) {
+        window.scrollTo(0, targetY);
+        cleanupListeners();
+        return;
+      }
+
+      const startTime = performance.now();
+      const easeInOutCubic = (t) =>
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+      // Remove scrollY listener once our programmatic scroll starts,
+      // while keeping wheel/touchmove/pointerdown/keydown so user can interrupt anytime.
+      window.removeEventListener("scroll", onManualScroll);
+
+      const step = (now) => {
+        if (cancelled) return;
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / durationMs, 1);
+        window.scrollTo(0, startY + distance * easeInOutCubic(progress));
+
+        if (progress < 1) {
+          animationFrameId = requestAnimationFrame(step);
+        } else {
+          animationFrameId = null;
+          cleanupListeners();
+        }
+      };
+
+      animationFrameId = requestAnimationFrame(step);
+    };
+
+    const timerId = window.setTimeout(() => {
+      if (cancelled || window.scrollY > 40) {
+        cancelAutoScroll();
+        return;
+      }
+
+      const targetY =
+        projectsSection.getBoundingClientRect().top + window.scrollY;
+      smoothScrollTo(targetY, 1200);
+    }, 4500);
+  };
+
   const revealPage = () => {
     requestAnimationFrame(() => {
       document.body.classList.remove("is-loading");
       document.body.classList.add("is-ready");
+      scheduleAutoScrollToProjects();
     });
   };
 
