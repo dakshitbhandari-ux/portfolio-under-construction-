@@ -1,0 +1,266 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bebas Neue", sans-serif;
+  --font-sans: "Outfit", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-floor: #030108;
+  --accent-violet: #7c3aed;
+  --accent-plum: #240037;
+  --accent-magenta: #8c0a52;
+  --accent-cyan: #0082c3;
+  --accent-live: #09ae28;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #030108;
+  color: #ffffff;
+  font-family: "Outfit", system-ui, -apple-system, sans-serif;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #030108;
+  color: #ffffff;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: "Bebas Neue", sans-serif;
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature kevinlowroller-inspired pitch-black to deep ultraviolet backdrop */
+.ls-page-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    #000000 0%,
+    #000000 20%,
+    #010004 40%,
+    #030108 60%,
+    #0a0514 80%,
+    #1a0028 100%
+  );
+  overflow: hidden;
+}
+
+/* Subtle rotating ambient wave ribbons */
+@keyframes waveDriftSlow {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate(-48%, -52%) rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg) scale(1);
+  }
+}
+
+@keyframes waveDriftReverse {
+  0% {
+    transform: translate(-50%, -50%) rotate(360deg) scale(1.04);
+  }
+  50% {
+    transform: translate(-52%, -48%) rotate(180deg) scale(0.98);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(0deg) scale(1.04);
+  }
+}
+
+.wave-ribbon-1 {
+  animation: waveDriftSlow 26s linear infinite;
+}
+.wave-ribbon-2 {
+  animation: waveDriftReverse 16s linear infinite;
+}
+.wave-ribbon-3 {
+  animation: waveDriftSlow 32s linear infinite;
+}
+.wave-ribbon-4 {
+  animation: waveDriftReverse 22s linear infinite;
+}
+
+/* Floating Hero Collectibles */
+@keyframes floatUpDown {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0) rotate(var(--rot, 0deg));
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) rotate(calc(var(--rot, 0deg) + 3deg));
+  }
+}
+
+@keyframes floatAround {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) rotate(var(--rot, 0deg));
+  }
+  33% {
+    transform: translate3d(8px, -11px, 0) rotate(calc(var(--rot, 0deg) - 3deg));
+  }
+  66% {
+    transform: translate3d(-6px, 7px, 0) rotate(calc(var(--rot, 0deg) + 2deg));
+  }
+}
+
+.float-item-a {
+  animation: floatUpDown 5.8s ease-in-out infinite;
+}
+.float-item-b {
+  animation: floatAround 7.2s ease-in-out infinite;
+}
+.float-item-c {
+  animation: floatUpDown 6.4s ease-in-out infinite 0.9s;
+}
+.float-item-d {
+  animation: floatAround 6.8s ease-in-out infinite 1.4s;
+}
+.float-item-e {
+  animation: floatUpDown 7.5s ease-in-out infinite 0.5s;
+}
+.float-item-f {
+  animation: floatAround 6.1s ease-in-out infinite 1.1s;
+}
+
+/* Clean screen blending + radial edge feather for pitch-black 3D hero collectibles */
+.hero-asset-blend {
+  mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(circle at center, #000 54%, transparent 82%);
+  mask-image: radial-gradient(circle at center, #000 54%, transparent 82%);
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Two-band split-tone card styling */
+.ls-card {
+  background: rgba(10, 10, 10, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 12px;
+  overflow: hidden;
+  transition:
+    border-color 0.22s ease,
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.ls-card:hover {
+  border-color: rgba(124, 58, 237, 0.45);
+}
+
+.ls-card-band-violet {
+  background: linear-gradient(
+    180deg,
+    rgba(124, 58, 237, 0.16) 0%,
+    rgba(124, 58, 237, 0.24) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.075);
+}
+
+.ls-card-band-magenta {
+  background: linear-gradient(
+    180deg,
+    rgba(140, 10, 82, 0.16) 0%,
+    rgba(140, 10, 82, 0.25) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.075);
+}
+
+.ls-card-band-cyan {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 130, 195, 0.14) 0%,
+    rgba(0, 130, 195, 0.22) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.075);
+}
+
+/* Glowing Podium Cards */
+.podium-rank-1 {
+  border: 1.5px solid #7c3aed;
+  box-shadow:
+    0 0 32px rgba(124, 58, 237, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.podium-rank-2 {
+  border: 1.5px solid #8c0a52;
+  box-shadow:
+    0 0 26px rgba(140, 10, 82, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.podium-rank-3 {
+  border: 1.5px solid #0082c3;
+  box-shadow:
+    0 0 24px rgba(0, 130, 195, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Gradient section badge & title underline */
+.ls-grad-brand {
+  background: linear-gradient(135deg, #7c3aed 0%, #8c0a52 100%);
+}
+
+.ls-glow-magenta {
+  box-shadow: 0 0 22px rgba(140, 10, 82, 0.52);
+}
+
+.ls-glow-violet {
+  box-shadow: 0 0 20px rgba(124, 58, 237, 0.45);
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #05020b;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(124, 58, 237, 0.42);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(124, 58, 237, 0.72);
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-ribbon-1,
+  .wave-ribbon-2,
+  .wave-ribbon-3,
+  .wave-ribbon-4,
+  .float-item-a,
+  .float-item-b,
+  .float-item-c,
+  .float-item-d,
+  .float-item-e,
+  .float-item-f {
+    animation: none !important;
+  }
+}
