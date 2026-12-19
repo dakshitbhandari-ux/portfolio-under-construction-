@@ -104,8 +104,8 @@
 
       const targetY =
         projectsSection.getBoundingClientRect().top + window.scrollY;
-      smoothScrollTo(targetY, 1200);
-    }, 4500);
+      smoothScrollTo(targetY, 1000);
+    }, 2000);
   };
 
   const revealPage = () => {
