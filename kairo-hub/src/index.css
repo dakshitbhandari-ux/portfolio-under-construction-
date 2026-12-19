@@ -1,0 +1,300 @@
+@import "tailwindcss";
+
+@theme {
+  --font-brush: "Knewave", cursive;
+  --font-display: "Anton", Impact, sans-serif;
+  --font-condensed: "Barlow Condensed", "DIN Condensed", sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --accent: #edcf77;
+  --tone: #453a16;
+  --bg: #030c0b;
+  --arena: #0a1711;
+  --light: #f0fff8;
+  --muted: #b5c4bd;
+  --mint: #94edc8;
+  --kick: #53fc18;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #030c0b;
+    color: #f0fff8;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle emerald scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #020807;
+}
+::-webkit-scrollbar-thumb {
+  background: #183229;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #274f41;
+}
+
+/* Signature brush H1 with SVG rough ink edge filter */
+.kairo-brush-title {
+  font-family: var(--font-brush);
+  color: var(--accent);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-shadow: 0 6px 28px rgba(0, 0, 0, 0.65);
+  filter: url(#creator-brush-edge);
+}
+
+/* Monumental compressed numerals with hard offset 3D drop shadows */
+.num-gold {
+  font-family: var(--font-display);
+  font-style: italic;
+  color: #edd79c;
+  line-height: 0.94;
+  letter-spacing: 0.01em;
+  text-shadow: 0 3px 0 #4a391d, 0 12px 26px rgba(0, 0, 0, 0.5);
+}
+
+.num-mint {
+  font-family: var(--font-display);
+  font-style: italic;
+  color: #c3efca;
+  line-height: 0.94;
+  letter-spacing: 0.01em;
+  text-shadow: 0 4px 0 #235836, 0 12px 26px rgba(0, 0, 0, 0.5);
+}
+
+.heading-condensed {
+  font-family: var(--font-condensed);
+  font-style: italic;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.06;
+  letter-spacing: 0.015em;
+}
+
+/* Signature tactile 3D Kick green push-lip button */
+.kick-btn {
+  background-color: #53fc18;
+  border: 1px solid #7bff4e;
+  color: #102009;
+  font-weight: 700;
+  border-radius: 10px;
+  box-shadow: 0 4px 0 #258d05, 0 9px 26px rgba(83, 252, 24, 0.18);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.kick-btn:hover {
+  background-color: #74ff42;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 #258d05, 0 14px 32px rgba(83, 252, 24, 0.28);
+}
+
+.kick-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #258d05;
+}
+
+/* Secondary frosted dark-emerald glass CTA */
+.signup-btn {
+  background: rgba(16, 35, 29, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid #7c998b;
+  color: #eef5ec;
+  font-weight: 600;
+  border-radius: 10px;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.signup-btn:hover {
+  background: #1a372b;
+  border-color: #c7dfcf;
+  transform: translateY(-1px);
+}
+
+/* Warm champagne-gold block CTA */
+.gold-btn {
+  background: linear-gradient(180deg, #f3e0ad 0%, #e5c882 100%);
+  border: 1px solid #f7e9c2;
+  color: #141913;
+  font-weight: 700;
+  border-radius: 9px;
+  box-shadow: 0 3px 0 #7b642c, 0 8px 22px rgba(237, 207, 119, 0.18);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.gold-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1.5px);
+  box-shadow: 0 4.5px 0 #7b642c, 0 12px 26px rgba(237, 207, 119, 0.25);
+}
+
+.gold-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #7b642c;
+}
+
+/* Signature 3D Hardware Showcase Console */
+.console-perspective {
+  perspective: 1400px;
+}
+
+.console-stage {
+  position: relative;
+  border-radius: 18px;
+  padding: 9px;
+  background: linear-gradient(
+    130deg,
+    rgba(200, 214, 191, 0.5),
+    var(--tone) 15%,
+    #07120f 45%,
+    var(--tone) 80%,
+    rgba(200, 214, 191, 0.38)
+  );
+  border: 1px solid color-mix(in srgb, var(--accent) 62%, #d1d8cf);
+  box-shadow: inset 0 0 0 3px #091310, 0 30px 70px rgba(0, 0, 0, 0.65);
+  transition: transform 0.18s ease-out;
+  transform-style: preserve-3d;
+}
+
+/* Signature glowing neon-lime rim progress bars on left & right edges of console */
+.console-stage::before,
+.console-stage::after {
+  content: "";
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, transparent, #53fc18 35%, #94edc8 65%, transparent);
+  box-shadow: 0 0 12px rgba(83, 252, 24, 0.7);
+  pointer-events: none;
+}
+
+.console-stage::before {
+  left: -2px;
+}
+
+.console-stage::after {
+  right: -2px;
+}
+
+.console-shadow-card {
+  position: absolute;
+  inset: 6px;
+  border-radius: 18px;
+  transform: rotate(4deg) translate(10px, 8px);
+  background: linear-gradient(130deg, rgba(69, 58, 22, 0.45), transparent 72%);
+  border: 1px solid rgba(237, 207, 119, 0.24);
+  pointer-events: none;
+}
+
+.console-tab-active {
+  background: linear-gradient(180deg, #2b4033 0%, #152c21 100%);
+  box-shadow: inset 0 1px rgba(193, 221, 174, 0.28), 0 3px 6px rgba(0, 0, 0, 0.35);
+  color: #f1f7ee;
+}
+
+/* Monthly Race Arena Card */
+.arena-card {
+  position: relative;
+  overflow: hidden;
+  background-color: #0a1711;
+  border: 1px solid rgba(184, 194, 168, 0.24);
+  border-radius: 16px;
+  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.55);
+}
+
+/* Rewards Card with tactile top-left mint corner glow */
+.reward-vip-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background: linear-gradient(155deg, #1b2c1e 0%, #111f16 48%, #0a140e 100%);
+  border: 1px solid rgba(154, 196, 168, 0.26);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.reward-vip-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 140px;
+  height: 2px;
+  background: linear-gradient(90deg, #94edc8, #53fc18 45%, transparent);
+  pointer-events: none;
+}
+
+.reward-vip-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 90px;
+  background: linear-gradient(180deg, #94edc8, #53fc18 45%, transparent);
+  pointer-events: none;
+}
+
+.reward-vip-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(148, 237, 200, 0.5);
+  box-shadow: 0 22px 50px -20px rgba(83, 252, 24, 0.16);
+}
+
+/* Contrasting Obsidian-Violet Partner Card (KAIRO × PULSE.GG) */
+.partner-violet-card {
+  border-radius: 16px;
+  background: linear-gradient(135deg, #1d122b 0%, #150d20 55%, #110a1a 100%);
+  border: 1px solid rgba(164, 128, 208, 0.34);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
+
+/* Ambient subtle smoke drift */
+@keyframes smokeDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.32;
+  }
+  50% {
+    transform: translate3d(-18px, -10px, 0) scale(1.04);
+    opacity: 0.46;
+  }
+}
+
+.animate-smoke {
+  animation: smokeDrift 16s ease-in-out infinite;
+}
+
+@keyframes pageFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-fade {
+  animation: pageFade 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
