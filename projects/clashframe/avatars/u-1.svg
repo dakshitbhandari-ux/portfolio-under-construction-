@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="bg0" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2a120a"/>
+      <stop offset="100%" stop-color="#0c0d12"/>
+    </linearGradient>
+    <linearGradient id="j0" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#20242e"/>
+      <stop offset="100%" stop-color="#101218"/>
+    </linearGradient>
+  </defs>
+  <rect width="160" height="160" fill="url(#bg0)"/>
+  <polygon points="0,128 160,96 160,160 0,160" fill="#FF5722" opacity="0.16"/>
+  <line x1="16" y1="0" x2="16" y2="160" stroke="#FFB067" stroke-opacity="0.12" stroke-width="1"/>
+  <line x1="144" y1="0" x2="144" y2="160" stroke="#FFB067" stroke-opacity="0.12" stroke-width="1"/>
+  <!-- Shoulders & esports jersey -->
+  <path d="M18 160 C22 126, 48 114, 80 114 C112 114, 138 126, 142 160 Z" fill="url(#j0)" stroke="#FF5722" stroke-width="2.5"/>
+  <polygon points="62,116 80,140 98,116" fill="#FF5722" opacity="0.88"/>
+  <!-- Neck -->
+  <rect x="66" y="102" width="28" height="22" rx="6" fill="#C99672"/>
+  <!-- Head -->
+  <ellipse cx="80" cy="76" rx="34" ry="38" fill="#C99672" stroke="#09090c" stroke-width="2.5"/>
+  
+  <!-- Signature Gear / Headwear -->
+  <path d="M40 50 C40 24, 120 24, 120 50 L118 68 L42 68 Z" fill="#181b22" stroke="#FF5722" stroke-width="3"/>
+              <polygon points="48,70 112,70 104,88 56,88" fill="#FF5722" opacity="0.92"/>
+              <line x1="54" y1="74" x2="90" y2="74" stroke="#fff" stroke-width="2.5" opacity="0.7"/>
+  <!-- Broadcast corner bracket accents -->
+  <polyline points="8,24 8,8 24,8" fill="none" stroke="#FF5722" stroke-width="3"/>
+  <polyline points="152,136 152,152 136,152" fill="none" stroke="#FFB067" stroke-width="3"/>
+</svg>

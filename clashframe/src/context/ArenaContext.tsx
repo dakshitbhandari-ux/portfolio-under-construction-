@@ -10,6 +10,7 @@ import type {
   ClipCategory,
   Competition,
   DemoState,
+  OverlayLayout,
   OverlaySettings,
   Profile,
   SubmissionStatus,
@@ -18,8 +19,27 @@ import type {
   UserRole,
 } from '../types';
 
-const STORAGE_KEY = 'clashframe_demo_state_v2';
+const STORAGE_KEY = 'clashframe_demo_state_v3';
 const BROADCAST_CHANNEL_NAME = 'clashframe_realtime_sync_v1';
+
+interface CreateCompInput {
+  title: string;
+  description: string;
+  category: ClipCategory;
+  maxParticipants: 4 | 8 | 16 | 32;
+  clipMaxSeconds: number;
+  votingDurationMinutes: number;
+  tieBreakRule: TieBreakRule;
+  orangeColor: string;
+  blueColor: string;
+  background: 'grid' | 'carbon' | 'scanline';
+  badgeText: string;
+  overlayLayout: OverlayLayout;
+  showTimer: boolean;
+  showCounts: boolean;
+  autoAdvance: boolean;
+  publish: boolean;
+}
 
 interface ArenaContextValue {
   isConnectedMode: boolean;
@@ -38,6 +58,7 @@ interface ArenaContextValue {
   // Battle & Voting
   castVote: (battleId: string, side: BattleSide) => { ok: boolean; error?: string };
   hasVoted: (battleId: string) => BattleSide | null;
+  markClipWatched: (clipId: string) => void;
   completeBattle: (battleId: string, overrideSide?: BattleSide) => void;
 
   // Clip submission & review
@@ -55,23 +76,11 @@ interface ArenaContextValue {
 
   // Tournaments & control room
   registerForTournament: (competitionId: string) => void;
-  createCompetition: (input: {
-    title: string;
-    description: string;
-    category: ClipCategory;
-    maxParticipants: 4 | 8 | 16 | 32;
-    clipMaxSeconds: number;
-    votingDurationMinutes: number;
-    tieBreakRule: TieBreakRule;
-    orangeColor: string;
-    blueColor: string;
-    background: 'grid' | 'carbon' | 'scanline';
-    badgeText: string;
-    publish: boolean;
-  }) => string;
+  createCompetition: (input: CreateCompInput) => string;
   generateBracketForCompetition: (competitionId: string) => void;
   advanceMatch: (competitionId: string, matchId: string, side: BattleSide) => void;
   updateOverlaySettings: (competitionId: string, patch: Partial<OverlaySettings>) => void;
+  resetOverlaySettings: (competitionId: string) => void;
   updateProfile: (patch: Partial<Pick<Profile, 'displayName' | 'bio' | 'socials'>>) => void;
   markAllNotificationsRead: () => void;
 
@@ -90,7 +99,10 @@ function loadState(): DemoState {
     if (raw) {
       const parsed = JSON.parse(raw) as DemoState;
       if (parsed && Array.isArray(parsed.profiles) && Array.isArray(parsed.battles)) {
-        return parsed;
+        return {
+          ...parsed,
+          watchedClipIds: Array.isArray(parsed.watchedClipIds) ? parsed.watchedClipIds : [],
+        };
       }
     }
   } catch {
@@ -118,7 +130,6 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     });
   }, []);
 
-  // Cross-tab real-time synchronization (Demo Mode + OBS Overlay tab sync!)
   useEffect(() => {
     if (typeof BroadcastChannel !== 'undefined') {
       const ch = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
@@ -136,7 +147,6 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return undefined;
   }, []);
 
-  // Also listen to storage events as fallback across browser sessions
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY && e.newValue) {
@@ -151,7 +161,6 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  // Connected Supabase Realtime subscription (activates automatically when env vars are set)
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return undefined;
     const sub = supabase
@@ -185,8 +194,8 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const pushToast = useCallback(
     (tone: ToastItem['tone'], title: string, body?: string) => {
       const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev.slice(-3), { id, tone, title, body }]);
-      window.setTimeout(() => dismissToast(id), 3600);
+      setToasts((prev) => [...prev.slice(-2), { id, tone, title, body }]);
+      window.setTimeout(() => dismissToast(id), 3200);
     },
     [dismissToast]
   );
@@ -196,7 +205,7 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const next = !prev;
       soundEngine.setEnabled(next);
       if (next) soundEngine.playClick();
-      pushToast('blue', next ? 'Broadcast Audio Enabled' : 'Broadcast Audio Muted');
+      pushToast('blue', next ? 'Sound Effects On' : 'Sound Effects Off');
       return next;
     });
   }, [pushToast]);
@@ -208,21 +217,17 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const switchRole = useCallback(
     (role: UserRole) => {
       soundEngine.playClick();
-      const targetProfileId =
-        role === 'viewer' ? 'u-10' : role === 'moderator' ? 'u-4' : 'u-1';
-      persistAndBroadcast((prev) => ({
-        ...prev,
-        role,
-        activeProfileId: targetProfileId,
-      }));
+      const targetProfileId = role === 'viewer' ? 'u-10' : role === 'moderator' ? 'u-4' : 'u-1';
+      persistAndBroadcast((prev) => ({ ...prev, role, activeProfileId: targetProfileId }));
+      const label = role.charAt(0).toUpperCase() + role.slice(1);
       pushToast(
         'orange',
-        `Exploring as ${role.toUpperCase()}`,
+        `Viewing as ${label}`,
         role === 'viewer'
-          ? 'Watch battles & cast votes with duplicate-vote guard.'
+          ? 'Watch clips, vote in live battles, and explore brackets.'
           : role === 'moderator'
-          ? 'Review submissions, resolve draws, and moderate brackets.'
-          : 'Full access to Creator Control Room, brackets & OBS overlays.'
+          ? 'Review submissions, resolve ties, and keep brackets moving.'
+          : 'Create tournaments, manage battles, and customize stream overlays.'
       );
     },
     [persistAndBroadcast, pushToast]
@@ -237,8 +242,24 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     setState(fresh);
     channelRef.current?.postMessage({ type: 'STATE_SYNC', payload: fresh });
-    pushToast('green', 'Demo State Reset', 'All battles, votes, submissions, and brackets restored.');
+    pushToast('green', 'Demo Reset Complete', 'Sample battles, votes, and brackets restored.');
   }, [pushToast]);
+
+  const markClipWatched = useCallback(
+    (clipId: string) => {
+      setState((prev) => {
+        if (prev.watchedClipIds.includes(clipId)) return prev;
+        const next = { ...prev, watchedClipIds: [...prev.watchedClipIds, clipId] };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    },
+    []
+  );
 
   const hasVoted = useCallback(
     (battleId: string): BattleSide | null => {
@@ -252,24 +273,23 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (battleId: string, side: BattleSide): { ok: boolean; error?: string } => {
       const battle = state.battles.find((b) => b.id === battleId);
       if (!battle) return { ok: false, error: 'Battle not found.' };
-      if (battle.status !== 'active') {
-        return { ok: false, error: 'Voting is closed for this battle.' };
-      }
+      if (battle.status === 'scheduled') return { ok: false, error: 'Voting opens when the battle starts.' };
+      if (battle.status === 'cancelled') return { ok: false, error: 'This battle has been cancelled.' };
+      if (battle.status !== 'active') return { ok: false, error: 'Voting is closed for this battle.' };
       if (Date.now() > new Date(battle.endsAt).getTime()) {
-        return { ok: false, error: 'The countdown timer has expired.' };
+        return { ok: false, error: 'Voting has closed.' };
       }
       const key = `${state.activeProfileId}:${battleId}`;
       if (state.userVotes[key]) {
-        pushToast('red', 'Duplicate Vote Blocked', 'Each profile may only vote once per battle.');
-        return { ok: false, error: 'You already voted in this battle.' };
+        pushToast('red', 'Already Voted', 'One vote per participant is allowed for each battle.');
+        return { ok: false, error: 'One vote per participant.' };
       }
 
       soundEngine.playVote(side);
 
-      // Connected Supabase RPC call when env configured
       if (isSupabaseConfigured && supabase) {
         supabase.rpc('cast_vote', { p_battle_id: battleId, p_side: side }).then(({ error }) => {
-          if (error) pushToast('red', 'Vote Rejected', error.message);
+          if (error) pushToast('red', 'Vote Not Recorded', error.message);
         });
       }
 
@@ -283,7 +303,6 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           };
         });
 
-        // Keep linked tournament match vote counts synchronized in real time!
         const updatedBattle = nextBattles.find((b) => b.id === battleId);
         const nextComps = prev.competitions.map((c) => {
           if (c.id !== battle.competitionId) return c;
@@ -291,11 +310,7 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ...c,
             matches: c.matches.map((m) =>
               m.battleId === battleId && updatedBattle
-                ? {
-                    ...m,
-                    orangeVotes: updatedBattle.orangeVotes,
-                    blueVotes: updatedBattle.blueVotes,
-                  }
+                ? { ...m, orangeVotes: updatedBattle.orangeVotes, blueVotes: updatedBattle.blueVotes }
                 : m
             ),
           };
@@ -323,8 +338,8 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           activityLogs: [
             {
               id: `act-${Date.now()}`,
-              eventType: 'vote',
-              summary: `${activeProfile.displayName} locked vote for ${side.toUpperCase()} in ${battle.battleCode} (+15 PTS)`,
+              eventLabel: 'Vote Recorded',
+              summary: `${activeProfile.displayName} voted for Team ${side === 'orange' ? 'Orange' : 'Blue'} in ${battle.battleCode}.`,
               createdAt: new Date().toISOString(),
             },
             ...prev.activityLogs.slice(0, 24),
@@ -334,8 +349,8 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       pushToast(
         side === 'orange' ? 'orange' : 'blue',
-        `Vote Locked — ${side.toUpperCase()} Team`,
-        `Synced across open arena tabs & OBS overlays (+15 PTS).`
+        'Your Vote Has Been Recorded',
+        `Backed Team ${side === 'orange' ? 'Orange' : 'Blue'} in ${battle.battleCode} (+15 points).`
       );
       return { ok: true };
     },
@@ -384,18 +399,18 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           activityLogs: [
             {
               id: `act-${Date.now()}`,
-              eventType: nextStatus === 'draw' ? 'battle_draw' : 'battle_completed',
+              eventLabel: nextStatus === 'draw' ? 'Overtime Tie' : 'Match Result',
               summary:
                 nextStatus === 'draw'
-                  ? `Battle ${target.battleCode} ended in a tie — awaiting moderator decision`
-                  : `Battle ${target.battleCode} closed — ${winnerSide!.toUpperCase()} advances`,
+                  ? `${target.battleCode} finished in a tie and is awaiting a tie-break decision.`
+                  : `${target.battleCode} completed — Team ${winnerSide === 'orange' ? 'Orange' : 'Blue'} advances.`,
               createdAt: new Date().toISOString(),
             },
             ...prev.activityLogs.slice(0, 24),
           ],
         };
       });
-      pushToast('green', 'Battle Result Published', 'Bracket and OBS overlay synced.');
+      pushToast('green', 'Battle Result Updated', 'The bracket and live stream overlay have been refreshed.');
     },
     [persistAndBroadcast, pushToast]
   );
@@ -425,7 +440,7 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             category: input.category,
             videoUrl: input.videoUrl,
             posterUrl: input.posterUrl,
-            durationSeconds: 8,
+            durationSeconds: 9,
             attribution: input.attribution,
             rightsConfirmed: input.rightsConfirmed,
             totalVotesReceived: 0,
@@ -449,8 +464,8 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           {
             id: `n-${Date.now()}`,
             title: 'Clip Submitted',
-            body: `"${input.title}" is now queued for creator review.`,
-            link: '/control',
+            body: `"${input.title}" is now waiting for review.`,
+            link: '/control?tab=submissions',
             read: false,
             createdAt: nowIso,
           },
@@ -459,21 +474,22 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         activityLogs: [
           {
             id: `act-${Date.now()}`,
-            eventType: 'submission',
-            summary: `${activeProfile.displayName} submitted "${input.title}"`,
+            eventLabel: 'Submission',
+            summary: `${activeProfile.displayName} submitted "${input.title}".`,
             createdAt: nowIso,
           },
           ...prev.activityLogs.slice(0, 24),
         ],
       }));
       soundEngine.playUnlock();
-      pushToast('green', 'Submission Queued', `"${input.title}" sent for review.`);
+      pushToast('green', 'Clip Submitted', `"${input.title}" is queued for review.`);
     },
     [activeProfile.displayName, persistAndBroadcast, pushToast]
   );
 
   const reviewSubmission = useCallback(
     (submissionId: string, status: SubmissionStatus, feedback: string) => {
+      const friendly = status.charAt(0).toUpperCase() + status.slice(1);
       persistAndBroadcast((prev) => ({
         ...prev,
         submissions: prev.submissions.map((s) =>
@@ -482,18 +498,14 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         activityLogs: [
           {
             id: `act-${Date.now()}`,
-            eventType: 'submission_review',
-            summary: `Submission ${submissionId} marked ${status.toUpperCase()}`,
+            eventLabel: 'Review',
+            summary: `A clip submission was marked ${friendly}.`,
             createdAt: new Date().toISOString(),
           },
           ...prev.activityLogs.slice(0, 24),
         ],
       }));
-      pushToast(
-        status === 'rejected' ? 'red' : 'green',
-        `Submission ${status.toUpperCase()}`,
-        feedback || 'Status updated in real time.'
-      );
+      pushToast(status === 'rejected' ? 'red' : 'green', `Submission ${friendly}`, feedback || 'Status updated.');
     },
     [persistAndBroadcast, pushToast]
   );
@@ -509,26 +521,13 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return { ...c, participantIds: [...c.participantIds, prev.activeProfileId] };
         }),
       }));
-      pushToast('blue', 'Tournament Registration Updated', 'Spot reserved in participant roster.');
+      pushToast('blue', 'Spot Reserved', 'You are registered for this tournament.');
     },
     [persistAndBroadcast, pushToast]
   );
 
   const createCompetition = useCallback(
-    (input: {
-      title: string;
-      description: string;
-      category: ClipCategory;
-      maxParticipants: 4 | 8 | 16 | 32;
-      clipMaxSeconds: number;
-      votingDurationMinutes: number;
-      tieBreakRule: TieBreakRule;
-      orangeColor: string;
-      blueColor: string;
-      background: 'grid' | 'carbon' | 'scanline';
-      badgeText: string;
-      publish: boolean;
-    }): string => {
+    (input: CreateCompInput): string => {
       const id = `comp-${Date.now().toString(36)}`;
       const slug = input.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 36);
       persistAndBroadcast((prev) => {
@@ -536,7 +535,9 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         prev.clips.forEach((c) => {
           if (!clipLookup[c.ownerId]) clipLookup[c.ownerId] = c.id;
         });
-        const seededParticipants = prev.profiles.slice(0, Math.min(input.maxParticipants, prev.profiles.length)).map((p) => p.id);
+        const seededParticipants = prev.profiles
+          .slice(0, Math.min(input.maxParticipants, prev.profiles.length))
+          .map((p) => p.id);
         const matches = generateSingleEliminationBracket(id, input.maxParticipants, seededParticipants, clipLookup);
         const newComp: Competition = {
           id,
@@ -555,7 +556,13 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             orange: input.orangeColor,
             blue: input.blueColor,
             background: input.background,
-            badgeText: input.badgeText || 'CUSTOM',
+            badgeText: input.badgeText || 'Custom Event',
+          },
+          broadcast: {
+            overlayLayout: input.overlayLayout,
+            showTimer: input.showTimer,
+            showCounts: input.showCounts,
+            autoAdvance: input.autoAdvance,
           },
           participantIds: seededParticipants,
           matches,
@@ -569,25 +576,26 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ...prev.overlaySettings,
             [id]: {
               competitionId: id,
-              layoutMode: 'bottom_bar',
+              layoutMode: input.overlayLayout,
               orangeColor: input.orangeColor,
               blueColor: input.blueColor,
               position: 'bottom',
               scale: 1,
               opacity: 0.94,
               fontStyle: 'anton',
-              showTimer: true,
+              showTimer: input.showTimer,
               showRound: true,
               showBranding: true,
-              showCounts: true,
+              showCounts: input.showCounts,
               canvasResolution: '1920x1080',
+              testWinnerPreview: false,
             },
           },
           activityLogs: [
             {
               id: `act-${Date.now()}`,
-              eventType: 'competition_created',
-              summary: `Created ${input.publish ? 'live' : 'draft'} tournament "${input.title}" (${input.maxParticipants} seeds)`,
+              eventLabel: input.publish ? 'Tournament Published' : 'Draft Saved',
+              summary: `"${input.title}" created with ${input.maxParticipants} competitor slots.`,
               createdAt: new Date().toISOString(),
             },
             ...prev.activityLogs.slice(0, 24),
@@ -621,7 +629,7 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           }),
         };
       });
-      pushToast('orange', 'Bracket Generated', 'Participants randomly seeded into Round 1.');
+      pushToast('orange', 'Bracket Reseeded', 'Competitors shuffled into fresh opening matchups.');
     },
     [persistAndBroadcast, pushToast]
   );
@@ -629,11 +637,16 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const advanceMatch = useCallback(
     (competitionId: string, matchId: string, side: BattleSide) => {
       let crownedName = '';
+      let blocked = false;
       persistAndBroadcast((prev) => ({
         ...prev,
         competitions: prev.competitions.map((c) => {
           if (c.id !== competitionId) return c;
           const res = advanceBracketWinner(c.matches, matchId, side);
+          if (res.alreadyAdvanced) {
+            blocked = true;
+            return c;
+          }
           if (res.isChampion && res.winnerProfileId) {
             crownedName = prev.profiles.find((p) => p.id === res.winnerProfileId)?.displayName ?? 'Champion';
             soundEngine.playChampion();
@@ -646,10 +659,12 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           };
         }),
       }));
-      if (crownedName) {
-        pushToast('green', `Champion Crowned: ${crownedName}`, 'Trophy engraved in the Trophy Room.');
+      if (blocked) {
+        pushToast('red', 'Already Decided', 'A winner has already advanced from this match.');
+      } else if (crownedName) {
+        pushToast('green', `Champion Crowned: ${crownedName}`, 'Added to the Trophy Room.');
       } else {
-        pushToast('orange', 'Winner Advanced', 'Bracket progression synced across sessions.');
+        pushToast('orange', 'Winner Advanced', 'The next bracket matchup is now updated.');
       }
     },
     [persistAndBroadcast, pushToast]
@@ -672,6 +687,7 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           showBranding: true,
           showCounts: true,
           canvasResolution: '1920x1080',
+          testWinnerPreview: false,
         };
         return {
           ...prev,
@@ -685,13 +701,35 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [persistAndBroadcast]
   );
 
+  const resetOverlaySettings = useCallback(
+    (competitionId: string) => {
+      updateOverlaySettings(competitionId, {
+        layoutMode: 'bottom_bar',
+        orangeColor: '#FF5722',
+        blueColor: '#00D9FF',
+        position: 'bottom',
+        scale: 1,
+        opacity: 0.94,
+        fontStyle: 'anton',
+        showTimer: true,
+        showRound: true,
+        showBranding: true,
+        showCounts: true,
+        canvasResolution: '1920x1080',
+        testWinnerPreview: false,
+      });
+      pushToast('blue', 'Overlay Reset', 'Default broadcast styling restored.');
+    },
+    [pushToast, updateOverlaySettings]
+  );
+
   const updateProfile = useCallback(
     (patch: Partial<Pick<Profile, 'displayName' | 'bio' | 'socials'>>) => {
       persistAndBroadcast((prev) => ({
         ...prev,
         profiles: prev.profiles.map((p) => (p.id === prev.activeProfileId ? { ...p, ...patch } : p)),
       }));
-      pushToast('green', 'Profile Saved', 'Public creator card updated.');
+      pushToast('green', 'Profile Saved', 'Your public profile card is updated.');
     },
     [persistAndBroadcast, pushToast]
   );
@@ -734,6 +772,7 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       resetDemo,
       castVote,
       hasVoted,
+      markClipWatched,
       completeBattle,
       submitClip,
       reviewSubmission,
@@ -742,6 +781,7 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       generateBracketForCompetition,
       advanceMatch,
       updateOverlaySettings,
+      resetOverlaySettings,
       updateProfile,
       markAllNotificationsRead,
       getProfile,
@@ -750,31 +790,11 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       getBattle,
     }),
     [
-      state,
-      activeProfile,
-      toasts,
-      soundEnabled,
-      toggleSound,
-      dismissToast,
-      pushToast,
-      switchRole,
-      resetDemo,
-      castVote,
-      hasVoted,
-      completeBattle,
-      submitClip,
-      reviewSubmission,
-      registerForTournament,
-      createCompetition,
-      generateBracketForCompetition,
-      advanceMatch,
-      updateOverlaySettings,
-      updateProfile,
-      markAllNotificationsRead,
-      getProfile,
-      getClip,
-      getCompetition,
-      getBattle,
+      state, activeProfile, toasts, soundEnabled, toggleSound, dismissToast, pushToast,
+      switchRole, resetDemo, castVote, hasVoted, markClipWatched, completeBattle, submitClip,
+      reviewSubmission, registerForTournament, createCompetition, generateBracketForCompetition,
+      advanceMatch, updateOverlaySettings, resetOverlaySettings, updateProfile,
+      markAllNotificationsRead, getProfile, getClip, getCompetition, getBattle,
     ]
   );
 

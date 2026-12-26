@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Crown } from 'lucide-react';
 import { useArena } from '../context/ArenaContext';
+import { getBattleStatusMeta, getVotePercentages } from '../lib/battleStatus';
 
 /**
- * Standalone public read-only OBS Browser Source overlay route (/overlay/:competitionId).
- * Transparent background (`body.obs-transparent`), zero private/admin controls,
- * real-time synchronized via BroadcastChannel (Demo Mode) and Supabase Realtime (Connected Mode).
+ * Standalone public read-only OBS Browser Source overlay (/overlay/:competitionId).
+ * Zero admin controls, transparent canvas, synchronized live with arena updates.
  */
 export function OverlayPage() {
   const { competitionId } = useParams();
@@ -33,7 +33,10 @@ export function OverlayPage() {
     showBranding: true,
     showCounts: true,
     canvasResolution: '1920x1080' as const,
+    testWinnerPreview: false,
   };
+
+  const meta = battle ? getBattleStatusMeta(battle) : null;
 
   useEffect(() => {
     document.body.classList.add('obs-transparent');
@@ -41,9 +44,10 @@ export function OverlayPage() {
   }, []);
 
   useEffect(() => {
-    if (!battle?.endsAt) return undefined;
+    const targetIso = meta?.targetIso ?? battle?.endsAt;
+    if (!targetIso) return undefined;
     const tick = () => {
-      const diff = new Date(battle.endsAt).getTime() - Date.now();
+      const diff = new Date(targetIso).getTime() - Date.now();
       if (diff <= 0) {
         setCountdown('00:00');
         return;
@@ -55,21 +59,20 @@ export function OverlayPage() {
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, [battle?.endsAt]);
+  }, [meta?.targetIso, battle?.endsAt]);
 
-  if (!battle || !comp) return null;
+  if (!battle || !comp || !meta) return null;
 
   const orangeUser = getProfile(battle.orangeCreatorId);
   const blueUser = getProfile(battle.blueCreatorId);
-  const total = battle.orangeVotes + battle.blueVotes;
-  const orangePct = total > 0 ? Math.round((battle.orangeVotes / total) * 100) : 50;
-  const bluePct = 100 - orangePct;
+  const votes = getVotePercentages(battle.orangeVotes, battle.blueVotes);
+  const effectiveLayout = cfg.testWinnerPreview ? 'winner' : cfg.layoutMode;
   const winner =
     battle.winnerSide === 'orange'
       ? orangeUser
       : battle.winnerSide === 'blue'
       ? blueUser
-      : orangePct >= bluePct
+      : votes.orangePct >= votes.bluePct
       ? orangeUser
       : blueUser;
 
@@ -85,19 +88,18 @@ export function OverlayPage() {
         className="w-full max-w-[1040px] origin-center transition-all"
         style={{ transform: `scale(${cfg.scale})`, opacity: cfg.opacity }}
       >
-        {/* 01: MINIMAL BOTTOM BAR */}
-        {cfg.layoutMode === 'bottom_bar' && (
-          <div className="cf-cut bg-[#090909]/92 border border-[#393C46] shadow-2xl overflow-hidden">
+        {effectiveLayout === 'bottom_bar' && (
+          <div className="cf-cut bg-[#090909]/92 border border-[#3F434F] shadow-2xl overflow-hidden">
             <div className="px-5 py-3 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-2.5 h-8 shrink-0" style={{ backgroundColor: cfg.orangeColor }} />
+                <span className="w-2.5 h-9 shrink-0" style={{ backgroundColor: cfg.orangeColor }} />
                 <div className="min-w-0">
                   <p className={`${fontClass} text-xl sm:text-2xl text-[#F5F5F5] leading-none truncate`}>
-                    {orangeUser?.displayName ?? 'Orange'}
+                    {orangeUser?.displayName ?? 'Team Orange'}
                   </p>
                   {cfg.showCounts && (
-                    <p className="font-mono-tech text-xs tabular-nums mt-0.5" style={{ color: cfg.orangeColor }}>
-                      {orangePct}% · {battle.orangeVotes.toLocaleString()}
+                    <p className="font-mono-tech text-xs tabular-nums mt-1" style={{ color: cfg.orangeColor }}>
+                      {meta.showPercentages && votes.total > 0 ? `${votes.orangePct}% · ${battle.orangeVotes.toLocaleString()}` : 'No votes yet'}
                     </p>
                   )}
                 </div>
@@ -105,7 +107,7 @@ export function OverlayPage() {
 
               <div className="text-center shrink-0 px-3">
                 {cfg.showBranding && (
-                  <p className="font-mono-tech text-[9.5px] tracking-[0.22em] text-[#94979E] uppercase">
+                  <p className="font-mono-tech text-[10px] tracking-[0.18em] text-[#B2B6C0] uppercase">
                     CLASHFRAME · {battle.battleCode}
                   </p>
                 )}
@@ -113,36 +115,41 @@ export function OverlayPage() {
                   <p className="font-heading text-xs font-bold uppercase text-[#F5F5F5]">{battle.roundLabel}</p>
                 )}
                 {cfg.showTimer && (
-                  <p className="font-mono-tech text-sm font-bold text-[#00D9FF] tabular-nums">{countdown}</p>
+                  <p className="font-mono-tech text-sm font-bold text-[#00D9FF] tabular-nums">
+                    {battle.status === 'completed' ? 'FINAL' : battle.status === 'cancelled' ? 'CANCELLED' : countdown}
+                  </p>
                 )}
               </div>
 
               <div className="flex items-center gap-3 min-w-0 text-right">
                 <div className="min-w-0">
                   <p className={`${fontClass} text-xl sm:text-2xl text-[#F5F5F5] leading-none truncate`}>
-                    {blueUser?.displayName ?? 'Blue'}
+                    {blueUser?.displayName ?? 'Team Blue'}
                   </p>
                   {cfg.showCounts && (
-                    <p className="font-mono-tech text-xs tabular-nums mt-0.5" style={{ color: cfg.blueColor }}>
-                      {battle.blueVotes.toLocaleString()} · {bluePct}%
+                    <p className="font-mono-tech text-xs tabular-nums mt-1" style={{ color: cfg.blueColor }}>
+                      {meta.showPercentages && votes.total > 0 ? `${battle.blueVotes.toLocaleString()} · ${votes.bluePct}%` : 'No votes yet'}
                     </p>
                   )}
                 </div>
-                <span className="w-2.5 h-8 shrink-0" style={{ backgroundColor: cfg.blueColor }} />
+                <span className="w-2.5 h-9 shrink-0" style={{ backgroundColor: cfg.blueColor }} />
               </div>
             </div>
-            <div className="h-2.5 w-full flex bg-[#17181B]">
-              <div className="h-full transition-all duration-500" style={{ width: `${orangePct}%`, backgroundColor: cfg.orangeColor }} />
-              <div className="h-full transition-all duration-500" style={{ width: `${bluePct}%`, backgroundColor: cfg.blueColor }} />
-            </div>
+            {meta.showPercentages && votes.total > 0 ? (
+              <div className="h-2.5 w-full flex bg-[#17181B]">
+                <div className="h-full transition-all duration-500" style={{ width: `${votes.orangePct}%`, backgroundColor: cfg.orangeColor }} />
+                <div className="h-full transition-all duration-500" style={{ width: `${votes.bluePct}%`, backgroundColor: cfg.blueColor }} />
+              </div>
+            ) : (
+              <div className="h-2 w-full bg-[#22252D]" />
+            )}
           </div>
         )}
 
-        {/* 02: FULL BATTLE OVERLAY */}
-        {cfg.layoutMode === 'full_battle' && (
-          <div className="cf-cut bg-[#090909]/92 border-2 border-[#393C46] p-6 shadow-2xl">
+        {effectiveLayout === 'full_battle' && (
+          <div className="cf-cut bg-[#090909]/92 border-2 border-[#3F434F] p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <span className="font-mono-tech text-xs tracking-[0.2em] uppercase text-[#F5F5F5]">
+              <span className="font-mono-tech text-xs tracking-[0.16em] uppercase text-[#F5F5F5]">
                 {comp.title} · {battle.battleCode}
               </span>
               {cfg.showTimer && (
@@ -151,49 +158,53 @@ export function OverlayPage() {
             </div>
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-6">
               <div>
-                <p className={`${fontClass} text-4xl text-[#F5F5F5]`}>{orangeUser?.displayName}</p>
-                <p className="font-display text-5xl tabular-nums mt-1" style={{ color: cfg.orangeColor }}>
-                  {orangePct}%
+                <p className={`${fontClass} text-3xl sm:text-4xl text-[#F5F5F5]`}>{orangeUser?.displayName}</p>
+                <p className="font-display text-4xl sm:text-5xl tabular-nums mt-1" style={{ color: cfg.orangeColor }}>
+                  {meta.showPercentages && votes.total > 0 ? `${votes.orangePct}%` : '—'}
                 </p>
               </div>
-              <span className="font-display text-4xl text-[#F5F5F5] px-4 py-2 border border-[#393C46] bg-[#17181B]">VS</span>
+              <span className="font-display text-3xl sm:text-4xl text-[#F5F5F5] px-4 py-2 border border-[#3F434F] bg-[#17181B]">VS</span>
               <div className="text-right">
-                <p className={`${fontClass} text-4xl text-[#F5F5F5]`}>{blueUser?.displayName}</p>
-                <p className="font-display text-5xl tabular-nums mt-1" style={{ color: cfg.blueColor }}>
-                  {bluePct}%
+                <p className={`${fontClass} text-3xl sm:text-4xl text-[#F5F5F5]`}>{blueUser?.displayName}</p>
+                <p className="font-display text-4xl sm:text-5xl tabular-nums mt-1" style={{ color: cfg.blueColor }}>
+                  {meta.showPercentages && votes.total > 0 ? `${votes.bluePct}%` : '—'}
                 </p>
               </div>
             </div>
-            <div className="h-4 w-full flex mt-5 bg-[#17181B]">
-              <div className="h-full transition-all duration-500" style={{ width: `${orangePct}%`, backgroundColor: cfg.orangeColor }} />
-              <div className="h-full transition-all duration-500" style={{ width: `${bluePct}%`, backgroundColor: cfg.blueColor }} />
-            </div>
+            {meta.showPercentages && votes.total > 0 && (
+              <div className="h-4 w-full flex mt-5 bg-[#17181B]">
+                <div className="h-full transition-all duration-500" style={{ width: `${votes.orangePct}%`, backgroundColor: cfg.orangeColor }} />
+                <div className="h-full transition-all duration-500" style={{ width: `${votes.bluePct}%`, backgroundColor: cfg.blueColor }} />
+              </div>
+            )}
           </div>
         )}
 
-        {/* 03: FLOATING SCOREBOARD */}
-        {cfg.layoutMode === 'floating_scoreboard' && (
-          <div className="inline-flex items-center gap-4 cf-cut-sm bg-[#090909]/92 border border-[#393C46] px-5 py-3 shadow-2xl mx-auto">
-            <span className={`${fontClass} text-lg text-[#F5F5F5]`}>@{orangeUser?.username}</span>
-            <span className="font-mono-tech text-xl font-bold tabular-nums" style={{ color: cfg.orangeColor }}>{orangePct}%</span>
-            <span className="font-mono-tech text-xs px-2 py-0.5 bg-[#17181B] text-[#94979E]">{countdown}</span>
-            <span className="font-mono-tech text-xl font-bold tabular-nums" style={{ color: cfg.blueColor }}>{bluePct}%</span>
-            <span className={`${fontClass} text-lg text-[#F5F5F5]`}>@{blueUser?.username}</span>
+        {effectiveLayout === 'floating_scoreboard' && (
+          <div className="inline-flex items-center gap-4 cf-cut-sm bg-[#090909]/92 border border-[#3F434F] px-5 py-3 shadow-2xl mx-auto">
+            <span className={`${fontClass} text-lg text-[#F5F5F5]`}>{orangeUser?.displayName}</span>
+            <span className="font-mono-tech text-xl font-bold tabular-nums" style={{ color: cfg.orangeColor }}>
+              {meta.showPercentages && votes.total > 0 ? `${votes.orangePct}%` : '—'}
+            </span>
+            <span className="font-mono-tech text-xs px-2 py-0.5 bg-[#17181B] text-[#B2B6C0]">{countdown}</span>
+            <span className="font-mono-tech text-xl font-bold tabular-nums" style={{ color: cfg.blueColor }}>
+              {meta.showPercentages && votes.total > 0 ? `${votes.bluePct}%` : '—'}
+            </span>
+            <span className={`${fontClass} text-lg text-[#F5F5F5]`}>{blueUser?.displayName}</span>
           </div>
         )}
 
-        {/* 04: WINNER ANNOUNCEMENT */}
-        {cfg.layoutMode === 'winner' && (
+        {effectiveLayout === 'winner' && (
           <div className="cf-cut bg-gradient-to-r from-[#241008]/95 via-[#090909]/95 to-[#06222c]/95 border-2 border-[#FF8A00] px-8 py-6 text-center shadow-2xl">
             <Crown className="w-8 h-8 text-[#FF8A00] mx-auto mb-2" />
-            <p className="font-mono-tech text-xs tracking-[0.26em] uppercase text-[#00D9FF]">
-              {comp.title} · Winner Locked
+            <p className="font-mono-tech text-xs tracking-[0.22em] uppercase text-[#00D9FF]">
+              {comp.title} · {cfg.testWinnerPreview ? 'Winner Preview' : 'Winner Confirmed'}
             </p>
-            <p className={`${fontClass} text-5xl text-[#F5F5F5] mt-1`}>
+            <p className={`${fontClass} text-4xl sm:text-5xl text-[#F5F5F5] mt-1`}>
               {winner?.displayName ?? 'Champion'}
             </p>
-            <p className="font-mono-tech text-sm text-[#94979E] mt-2 tabular-nums">
-              {battle.battleCode} · {total.toLocaleString()} Total Votes
+            <p className="font-mono-tech text-sm text-[#B2B6C0] mt-2 tabular-nums">
+              {battle.battleCode} · {votes.total.toLocaleString()} Total Votes
             </p>
           </div>
         )}

@@ -9,6 +9,16 @@ export function getRoundLabel(totalRounds: number, roundIndex: number): string {
   return 'Round of 32';
 }
 
+export function getMatchLabel(totalRounds: number, roundIndex: number, slotIndex: number): string {
+  const remaining = totalRounds - roundIndex;
+  const num = slotIndex + 1;
+  if (remaining === 0) return 'Grand Final';
+  if (remaining === 1) return `Semi-Final ${num}`;
+  if (remaining === 2) return `Quarter-Final ${num}`;
+  if (remaining === 3) return `Round of 16 · Match ${num}`;
+  return `Round of 32 · Match ${num}`;
+}
+
 /**
  * Pure single-elimination bracket generator supporting 4, 8, 16, or 32 participants.
  * Links every match deterministically to its parent `nextMatchId` and `nextMatchSlot`.
@@ -22,7 +32,6 @@ export function generateSingleEliminationBracket(
   const totalRounds = Math.log2(size);
   const matchesByRound: BracketMatch[][] = [];
 
-  // Create empty rounds first (top-down linking)
   for (let r = 1; r <= totalRounds; r++) {
     const matchCount = size / Math.pow(2, r);
     const label = getRoundLabel(totalRounds, r);
@@ -33,6 +42,7 @@ export function generateSingleEliminationBracket(
         id: `${competitionId}-r${r}-m${s + 1}`,
         roundIndex: r,
         roundLabel: label,
+        matchLabel: getMatchLabel(totalRounds, r, s),
         slotIndex: s,
         orangeProfileId: null,
         blueProfileId: null,
@@ -49,7 +59,6 @@ export function generateSingleEliminationBracket(
     matchesByRound.push(roundMatches);
   }
 
-  // Link nextMatchId & nextMatchSlot
   for (let r = 0; r < totalRounds - 1; r++) {
     const cur = matchesByRound[r];
     const nxt = matchesByRound[r + 1];
@@ -60,7 +69,6 @@ export function generateSingleEliminationBracket(
     });
   }
 
-  // Seed round 1 with participants (handling any open slots cleanly as byes)
   const round1 = matchesByRound[0];
   round1.forEach((match, idx) => {
     const oId = participantIds[idx * 2] ?? null;
@@ -79,11 +87,15 @@ export function advanceBracketWinner(
   matches: BracketMatch[],
   matchId: string,
   winnerSide: BattleSide
-): { matches: BracketMatch[]; winnerProfileId: string | null; isChampion: boolean } {
+): { matches: BracketMatch[]; winnerProfileId: string | null; isChampion: boolean; alreadyAdvanced: boolean } {
   const next = matches.map((m) => ({ ...m }));
   const target = next.find((m) => m.id === matchId);
   if (!target) {
-    return { matches, winnerProfileId: null, isChampion: false };
+    return { matches, winnerProfileId: null, isChampion: false, alreadyAdvanced: false };
+  }
+  // Prevent accidental double advancement
+  if (target.winnerProfileId) {
+    return { matches, winnerProfileId: target.winnerProfileId, isChampion: !target.nextMatchId, alreadyAdvanced: true };
   }
 
   const winnerProfileId =
@@ -108,8 +120,8 @@ export function advanceBracketWinner(
         parent.status = 'active';
       }
     }
-    return { matches: next, winnerProfileId, isChampion: false };
+    return { matches: next, winnerProfileId, isChampion: false, alreadyAdvanced: false };
   }
 
-  return { matches: next, winnerProfileId, isChampion: true };
+  return { matches: next, winnerProfileId, isChampion: true, alreadyAdvanced: false };
 }

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#071f28"/>
+      <stop offset="100%" stop-color="#141020"/>
+    </linearGradient>
+    <linearGradient id="j3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#20242e"/>
+      <stop offset="100%" stop-color="#101218"/>
+    </linearGradient>
+  </defs>
+  <rect width="160" height="160" fill="url(#bg3)"/>
+  <polygon points="0,128 160,96 160,160 0,160" fill="#00B8D4" opacity="0.16"/>
+  <line x1="16" y1="0" x2="16" y2="160" stroke="#6FF3FF" stroke-opacity="0.12" stroke-width="1"/>
+  <line x1="144" y1="0" x2="144" y2="160" stroke="#6FF3FF" stroke-opacity="0.12" stroke-width="1"/>
+  <!-- Shoulders & esports jersey -->
+  <path d="M18 160 C22 126, 48 114, 80 114 C112 114, 138 126, 142 160 Z" fill="url(#j3)" stroke="#00B8D4" stroke-width="2.5"/>
+  <polygon points="62,116 80,140 98,116" fill="#00B8D4" opacity="0.88"/>
+  <!-- Neck -->
+  <rect x="66" y="102" width="28" height="22" rx="6" fill="#E9C5B1"/>
+  <!-- Head -->
+  <ellipse cx="80" cy="76" rx="34" ry="38" fill="#E9C5B1" stroke="#09090c" stroke-width="2.5"/>
+  <ellipse cx="66" cy="76" rx="5.5" ry="4" fill="#fff"/>
+  <ellipse cx="94" cy="76" rx="5.5" ry="4" fill="#fff"/>
+  <circle cx="67" cy="76" r="3" fill="#42FF87"/>
+  <circle cx="95" cy="76" r="3" fill="#42FF87"/>
+  <path d="M58 67 L73 69" stroke="#121216" stroke-width="3" stroke-linecap="round"/>
+  <path d="M87 69 L102 67" stroke="#121216" stroke-width="3" stroke-linecap="round"/>
+  <path d="M72 95 Q80 100 88 95" fill="none" stroke="#1a1212" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Signature Gear / Headwear -->
+  <path d="M36 58 C38 26, 122 26, 124 58 L112 50 L48 50 Z" fill="#2e1f3a"/>
+              <rect x="40" y="42" width="34" height="18" rx="6" fill="#141821" stroke="#00B8D4" stroke-width="3"/>
+              <rect x="86" y="42" width="34" height="18" rx="6" fill="#141821" stroke="#00B8D4" stroke-width="3"/>
+              <line x1="74" y1="51" x2="86" y2="51" stroke="#00B8D4" stroke-width="3"/>
+  <!-- Broadcast corner bracket accents -->
+  <polyline points="8,24 8,8 24,8" fill="none" stroke="#00B8D4" stroke-width="3"/>
+  <polyline points="152,136 152,152 136,152" fill="none" stroke="#6FF3FF" stroke-width="3"/>
+</svg>
