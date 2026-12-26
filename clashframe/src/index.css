@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Anton", Impact, sans-serif;
+  --font-heading: "Space Grotesk", sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --cf-bg: #090909;
+  --cf-bg-2: #111214;
+  --cf-panel: #17181B;
+  --cf-border: #282A30;
+  --cf-border-strong: #393C46;
+  --cf-orange: #FF5722;
+  --cf-orange-hot: #FF8A00;
+  --cf-blue: #00D9FF;
+  --cf-white: #F5F5F5;
+  --cf-muted: #94979E;
+  --cf-green: #42FF87;
+  --cf-red: #FF3547;
+}
+
+html,
+body {
+  background-color: var(--cf-bg);
+  color: var(--cf-white);
+  font-family: var(--font-body);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Broadcast arena industrial grid texture */
+.cf-grid-bg {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Subtle broadcast scanlines */
+.cf-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    rgba(255, 255, 255, 0.018) 3px,
+    rgba(255, 255, 255, 0.018) 4px
+  );
+}
+
+/* Angular esports broadcast chamfered clips */
+.cf-cut {
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+
+.cf-cut-sm {
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+}
+
+.cf-cut-btn {
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+
+.cf-diag-divider {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 38px), 0 100%);
+}
+
+/* Metallic sheen & light streak */
+@keyframes cfStreak {
+  0% { transform: translateX(-140%) skewX(-24deg); }
+  100% { transform: translateX(260%) skewX(-24deg); }
+}
+
+.cf-streak-wrap {
+  position: relative;
+  overflow: hidden;
+}
+
+.cf-streak-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 34%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+  transform: translateX(-140%) skewX(-24deg);
+}
+
+.cf-streak-wrap:hover::after {
+  animation: cfStreak 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Voting Energy Pulse */
+@keyframes cfVotePulseOrange {
+  0% { box-shadow: 0 0 0 0 rgba(255, 87, 34, 0.85), inset 0 0 28px rgba(255, 87, 34, 0.45); }
+  100% { box-shadow: 0 0 0 18px rgba(255, 87, 34, 0), inset 0 0 0 rgba(255, 87, 34, 0); }
+}
+
+@keyframes cfVotePulseBlue {
+  0% { box-shadow: 0 0 0 0 rgba(0, 217, 255, 0.85), inset 0 0 28px rgba(0, 217, 255, 0.45); }
+  100% { box-shadow: 0 0 0 18px rgba(0, 217, 255, 0), inset 0 0 0 rgba(0, 217, 255, 0); }
+}
+
+.cf-pulse-orange {
+  animation: cfVotePulseOrange 0.85s ease-out;
+}
+
+.cf-pulse-blue {
+  animation: cfVotePulseBlue 0.85s ease-out;
+}
+
+/* Animated Battle Ticker */
+@keyframes cfTicker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.cf-ticker-track {
+  display: flex;
+  width: max-content;
+  padding-left: 16px;
+  animation: cfTicker 34s linear infinite;
+}
+
+.cf-ticker-track:hover {
+  animation-play-state: paused;
+}
+
+/* VS Metallic Emblem Pulse */
+@keyframes cfVsFloat {
+  0%, 100% { transform: scale(1) rotate(-1deg); }
+  50% { transform: scale(1.06) rotate(1deg); }
+}
+
+.cf-vs-pulse {
+  animation: cfVsFloat 3.6s ease-in-out infinite;
+}
+
+/* OBS Overlay transparent canvas override */
+body.obs-transparent {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #090909;
+}
+::-webkit-scrollbar-thumb {
+  background: #2f323b;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #FF5722;
+}
+
+/* Reduced motion strict override */
+@media (prefers-reduced-motion: reduce) {
+  .cf-ticker-track,
+  .cf-vs-pulse,
+  .cf-pulse-orange,
+  .cf-pulse-blue {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
