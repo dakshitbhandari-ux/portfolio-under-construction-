@@ -4,7 +4,7 @@ import gsap from 'gsap';
 import { ArrowRight, ArrowUpRight, ChevronRight, Flame, Play, ShieldCheck, Swords, Trophy, Upload } from 'lucide-react';
 import { useArena } from '../context/ArenaContext';
 import { getBattleStatusMeta, getVotePercentages } from '../lib/battleStatus';
-import { Trophy3D } from '../components/Trophy3D';
+import { ClashFrameGLBTrophy } from '../components/ClashFrameGLBTrophy';
 
 const LIFECYCLE_STEPS = [
   { num: '01', title: 'Submit Clips', desc: 'Send your best highlights with creator credit and category tags.', icon: Upload },
@@ -147,16 +147,9 @@ export function HomePage() {
             </div>
           </div>
 
-          {/* Right Expanded Interactive 3D Trophy Stage */}
+          {/* Right Animated ClashFrame.glb Trophy Stage */}
           <div className="lg:col-span-6 relative flex flex-col items-center justify-center">
-            <Trophy3D
-              variant="grand_champion"
-              metal="gold"
-              engravedText="CLASHFRAME · SEASON 04"
-              heightClass="h-[380px] sm:h-[470px] lg:h-[580px]"
-              showInspectToggle
-              heroMode
-            />
+            <ClashFrameGLBTrophy />
           </div>
         </div>
       </section>

@@ -147,19 +147,23 @@ function TrophyModelSwitch({
   const cupGeometry = useMemo(() => {
     const pts = [
       new THREE.Vector2(0.01, 0),
-      new THREE.Vector2(0.55, 0),
-      new THREE.Vector2(0.4, 0.16),
-      new THREE.Vector2(0.28, 0.48),
-      new THREE.Vector2(0.68, 0.92),
-      new THREE.Vector2(0.95, 1.48),
-      new THREE.Vector2(1.06, 2.02),
-      new THREE.Vector2(0.96, 2.08),
-      new THREE.Vector2(0.84, 1.98),
-      new THREE.Vector2(0.75, 1.44),
-      new THREE.Vector2(0.46, 0.98),
-      new THREE.Vector2(0.01, 0.86),
+      new THREE.Vector2(0.58, 0),
+      new THREE.Vector2(0.52, 0.08),
+      new THREE.Vector2(0.42, 0.16),
+      new THREE.Vector2(0.32, 0.36),
+      new THREE.Vector2(0.28, 0.56),
+      new THREE.Vector2(0.46, 0.78),
+      new THREE.Vector2(0.7, 0.98),
+      new THREE.Vector2(0.92, 1.4),
+      new THREE.Vector2(1.06, 1.98),
+      new THREE.Vector2(1.08, 2.06),
+      new THREE.Vector2(0.96, 2.12),
+      new THREE.Vector2(0.84, 2.0),
+      new THREE.Vector2(0.76, 1.44),
+      new THREE.Vector2(0.48, 0.96),
+      new THREE.Vector2(0.01, 0.84),
     ];
-    return new THREE.LatheGeometry(pts, 48);
+    return new THREE.LatheGeometry(pts, 64);
   }, []);
 
   useEffect(() => {
@@ -243,11 +247,17 @@ function TrophyModelSwitch({
                   </mesh>
                 </group>
               ))}
-              {/* Faceted crystal center floating above the cup */}
-              <mesh position={[0, 2.42, 0]} rotation={[0.4, Math.PI / 4, 0.35]}>
-                <octahedronGeometry args={[0.3, 0]} />
-                <meshStandardMaterial color="#5CF0FF" emissive="#00D9FF" emissiveIntensity={1.6} metalness={0.75} roughness={0.1} />
-              </mesh>
+              {/* Faceted crystal center with glowing inner refractor core */}
+              <group position={[0, 2.48, 0]}>
+                <mesh rotation={[0.4, Math.PI / 4, 0.35]}>
+                  <octahedronGeometry args={[0.34, 0]} />
+                  <meshStandardMaterial color="#8BF4FF" emissive="#00D9FF" emissiveIntensity={1.2} metalness={0.85} roughness={0.08} transparent opacity={0.88} />
+                </mesh>
+                <mesh rotation={[-0.3, Math.PI / 3, 0.2]}>
+                  <octahedronGeometry args={[0.17, 0]} />
+                  <meshStandardMaterial color="#FFFFFF" emissive="#42F0FF" emissiveIntensity={2.6} />
+                </mesh>
+              </group>
             </>
           )}
 
@@ -527,12 +537,10 @@ export function Trophy3D({
         </button>
       )}
 
-      {/* Engraved Plate */}
-      <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-[#111214]/90 border border-[#3F434F] cf-cut-sm flex items-center gap-2">
+      {/* Subtle drag hint only — removes duplicate floating CLASHFRAME SEASON 04 label */}
+      <div className="pointer-events-none absolute bottom-2 right-3 flex items-center gap-1.5 text-[11px] font-mono-tech text-[#B2B6C0]/75">
         <RotateCcw className="w-3 h-3 text-[#FF8A00]" />
-        <span className="font-mono-tech text-xs tracking-[0.16em] text-[#F5F5F5] uppercase whitespace-nowrap">
-          {engravedText}
-        </span>
+        <span>Drag to rotate</span>
       </div>
     </div>
   );

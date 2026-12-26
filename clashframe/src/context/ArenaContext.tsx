@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createInitialDemoState } from '../data/seedData';
 import { advanceBracketWinner, generateSingleEliminationBracket } from '../lib/bracketLogic';
+import { calculateWinnerSide, reconcileState } from '../lib/tournamentEngine';
 import { soundEngine } from '../lib/sound';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type {
@@ -19,7 +20,7 @@ import type {
   UserRole,
 } from '../types';
 
-const STORAGE_KEY = 'clashframe_demo_state_v3';
+const STORAGE_KEY = 'clashframe_demo_state_v4';
 const BROADCAST_CHANNEL_NAME = 'clashframe_realtime_sync_v1';
 
 interface CreateCompInput {
@@ -99,10 +100,14 @@ function loadState(): DemoState {
     if (raw) {
       const parsed = JSON.parse(raw) as DemoState;
       if (parsed && Array.isArray(parsed.profiles) && Array.isArray(parsed.battles)) {
-        return {
+        const candidate: DemoState = {
           ...parsed,
           watchedClipIds: Array.isArray(parsed.watchedClipIds) ? parsed.watchedClipIds : [],
         };
+        // Reject corrupted or drifted cached states automatically
+        if (reconcileState(candidate).ok) {
+          return candidate;
+        }
       }
     }
   } catch {
@@ -359,16 +364,29 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const completeBattle = useCallback(
     (battleId: string, overrideSide?: BattleSide) => {
+      let rejectedReason = '';
       persistAndBroadcast((prev) => {
         const target = prev.battles.find((b) => b.id === battleId);
         if (!target) return prev;
+        if (target.status === 'completed' || target.status === 'cancelled') {
+          rejectedReason = 'This battle is already finalized.';
+          return prev;
+        }
+        if (target.status === 'scheduled') {
+          rejectedReason = 'Cannot close a scheduled battle before it begins.';
+          return prev;
+        }
 
-        let winnerSide: BattleSide | null = overrideSide ?? null;
+        const calculated = calculateWinnerSide(target.orangeVotes, target.blueVotes);
+        let winnerSide: BattleSide | null = overrideSide ?? calculated;
         let nextStatus: Battle['status'] = 'completed';
+
+        // Never advance the losing side automatically; only explicit overrides resolve ties
         if (!winnerSide) {
-          if (target.orangeVotes > target.blueVotes) winnerSide = 'orange';
-          else if (target.blueVotes > target.orangeVotes) winnerSide = 'blue';
-          else nextStatus = 'draw';
+          nextStatus = 'draw';
+        } else if (overrideSide && calculated && overrideSide !== calculated) {
+          rejectedReason = 'Cannot advance the lower-voted competitor.';
+          return prev;
         }
 
         const nextBattles = prev.battles.map((b) =>
@@ -410,7 +428,11 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ],
         };
       });
-      pushToast('green', 'Battle Result Updated', 'The bracket and live stream overlay have been refreshed.');
+      if (rejectedReason) {
+        pushToast('red', 'Action Blocked', rejectedReason);
+      } else {
+        pushToast('green', 'Battle Result Updated', 'The bracket and live stream overlay have been refreshed.');
+      }
     },
     [persistAndBroadcast, pushToast]
   );
@@ -637,30 +659,50 @@ export const ArenaProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const advanceMatch = useCallback(
     (competitionId: string, matchId: string, side: BattleSide) => {
       let crownedName = '';
-      let blocked = false;
-      persistAndBroadcast((prev) => ({
-        ...prev,
-        competitions: prev.competitions.map((c) => {
-          if (c.id !== competitionId) return c;
-          const res = advanceBracketWinner(c.matches, matchId, side);
-          if (res.alreadyAdvanced) {
-            blocked = true;
-            return c;
-          }
-          if (res.isChampion && res.winnerProfileId) {
-            crownedName = prev.profiles.find((p) => p.id === res.winnerProfileId)?.displayName ?? 'Champion';
-            soundEngine.playChampion();
-          }
-          return {
-            ...c,
-            matches: res.matches,
-            status: res.isChampion ? 'completed' : c.status,
-            championProfileId: res.isChampion ? res.winnerProfileId : c.championProfileId,
-          };
-        }),
-      }));
-      if (blocked) {
-        pushToast('red', 'Already Decided', 'A winner has already advanced from this match.');
+      let blockedReason = '';
+      persistAndBroadcast((prev) => {
+        const comp = prev.competitions.find((c) => c.id === competitionId);
+        const target = comp?.matches.find((m) => m.id === matchId);
+        if (!comp || !target) return prev;
+        if (target.winnerProfileId) {
+          blockedReason = 'A winner has already advanced from this match.';
+          return prev;
+        }
+        const calc = calculateWinnerSide(target.orangeVotes, target.blueVotes);
+        if (calc && side !== calc) {
+          blockedReason = 'Cannot advance the lower-voted competitor.';
+          return prev;
+        }
+        const res = advanceBracketWinner(comp.matches, matchId, side);
+        if (res.alreadyAdvanced) {
+          blockedReason = 'A winner has already advanced from this match.';
+          return prev;
+        }
+        if (res.isChampion && res.winnerProfileId) {
+          crownedName = prev.profiles.find((p) => p.id === res.winnerProfileId)?.displayName ?? 'Champion';
+          soundEngine.playChampion();
+        }
+        const nextBattles = target.battleId
+          ? prev.battles.map((b) => (b.id === target.battleId ? { ...b, status: 'completed' as const, winnerSide: side } : b))
+          : prev.battles;
+
+        return {
+          ...prev,
+          battles: nextBattles,
+          competitions: prev.competitions.map((c) =>
+            c.id !== competitionId
+              ? c
+              : {
+                  ...c,
+                  matches: res.matches,
+                  status: res.isChampion ? 'completed' : c.status,
+                  championProfileId: res.isChampion ? res.winnerProfileId : c.championProfileId,
+                }
+          ),
+        };
+      });
+      if (blockedReason) {
+        pushToast('red', 'Action Blocked', blockedReason);
       } else if (crownedName) {
         pushToast('green', `Champion Crowned: ${crownedName}`, 'Added to the Trophy Room.');
       } else {
