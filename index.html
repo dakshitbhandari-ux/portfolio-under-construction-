@@ -3,167 +3,334 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="PixelhausGoat — Pixels That Hit Different. Interactive 3D portfolio & selected web builds by Dakshit Bhandari.">
-  <meta name="theme-color" content="#06160c">
-  <title>PixelhausGoat — Pixels That Hit Different</title>
+  <title>Dakshit Bhandari | Creative Developer &amp; Leaderboard Designer – PixelhausGoat</title>
+  <meta name="description" content="Explore Dakshit Bhandari's portfolio of custom websites, interactive leaderboards, creator platforms and modern web experiences for streamers and online communities.">
+  <meta name="author" content="Dakshit Bhandari">
+  <meta name="theme-color" content="#080B09">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://dakshit.xyz/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://dakshit.xyz/">
+  <meta property="og:site_name" content="PixelhausGoat">
+  <meta property="og:title" content="Dakshit Bhandari | Creative Developer &amp; Leaderboard Designer – PixelhausGoat">
+  <meta property="og:description" content="Explore Dakshit Bhandari's portfolio of custom websites, interactive leaderboards, creator platforms and modern web experiences for streamers and online communities.">
+  <meta property="og:image" content="https://dakshit.xyz/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="PixelhausGoat — Dakshit Bhandari, Creative Developer and UI Designer portfolio preview">
+
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Dakshit Bhandari | Creative Developer &amp; Leaderboard Designer – PixelhausGoat">
+  <meta name="twitter:description" content="Explore Dakshit Bhandari's portfolio of custom websites, interactive leaderboards, creator platforms and modern web experiences for streamers and online communities.">
+  <meta name="twitter:image" content="https://dakshit.xyz/assets/og-image.jpg">
+  <meta name="twitter:image:alt" content="PixelhausGoat — Dakshit Bhandari, Creative Developer and UI Designer">
+
+  <!-- Icons -->
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+
+  <!-- Preload critical hero artwork for fast LCP -->
+  <link rel="preload" as="image" type="image/webp" href="assets/pixelhaus-boy.webp" imagesrcset="assets/pixelhaus-boy-960.webp 960w, assets/pixelhaus-boy.webp 1344w" imagesizes="(max-width: 960px) 100vw, 100vw">
+  <link rel="preload" as="image" type="image/webp" href="assets/pixelhaus-wall.webp" imagesrcset="assets/pixelhaus-wall-960.webp 960w, assets/pixelhaus-wall.webp 1600w" imagesizes="100vw">
+
+  <!-- Fonts: restrained weights matching the design system -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Caveat:wght@600;700&family=Inter:wght@500;600;700&family=Permanent+Marker&family=Sedgwick+Ave+Display&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Permanent+Marker&family=Sedgwick+Ave+Display&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css?v=9">
+
+  <!-- Structured Data (verified details only) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Person",
+        "@id": "https://dakshit.xyz/#person",
+        "name": "Dakshit Bhandari",
+        "alternateName": "PixelhausGoat",
+        "jobTitle": "Creative Developer & UI Designer",
+        "url": "https://dakshit.xyz/",
+        "email": "mailto:dakshitunoffical@gmail.com",
+        "image": "https://dakshit.xyz/assets/og-image.jpg",
+        "sameAs": [
+          "https://www.instagram.com/pixelhausgoat/"
+        ],
+        "knowsAbout": [
+          "Custom Website Development",
+          "Creator & Streamer Platforms",
+          "Leaderboard Interfaces",
+          "UI/UX & Interactive Design",
+          "React",
+          "TypeScript",
+          "Tailwind CSS"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://dakshit.xyz/#website",
+        "url": "https://dakshit.xyz/",
+        "name": "PixelhausGoat",
+        "description": "Dakshit Bhandari's portfolio of custom websites, interactive leaderboards, creator platforms and modern web experiences.",
+        "publisher": { "@id": "https://dakshit.xyz/#person" }
+      },
+      {
+        "@type": "ItemList",
+        "name": "Selected Concept Projects",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "item": {
+              "@type": "CreativeWork",
+              "name": "NovaWave — Creator Rewards Platform",
+              "url": "https://dakshit.xyz/projects/novawave/index.html",
+              "creator": { "@id": "https://dakshit.xyz/#person" },
+              "description": "Interactive creator rewards platform concept featuring community leaderboards, mini-games, VIP progression and integrated community chat UI."
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "item": {
+              "@type": "CreativeWork",
+              "name": "Kairo — Streaming & Community Platform",
+              "url": "https://dakshit.xyz/projects/kairo/index.html",
+              "creator": { "@id": "https://dakshit.xyz/#person" },
+              "description": "Streaming community website concept featuring a custom illustrated avatar, interactive 3D showcase console and monthly leaderboards."
+            }
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "item": {
+              "@type": "CreativeWork",
+              "name": "Vexen Lowstack — Creator Rewards & Leaderboard Hub",
+              "url": "https://dakshit.xyz/projects/lowstack/index.html",
+              "creator": { "@id": "https://dakshit.xyz/#person" },
+              "description": "Creator platform concept featuring animated leaderboards, floating 3D collectibles, a community points store and weekly challenges."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
-<body class="is-loading">
-  <main class="stage" aria-label="PixelhausGoat Developer Portfolio">
-    <section class="ph-hero" id="hero" aria-labelledby="ph-heading">
-      <!-- Depth 0: Neon-Emerald 3D Graffiti Brick Wall (moves subtly with cursor) -->
-      <div class="ph-wall-layer" data-parallax-wall aria-hidden="true">
-        <img
-          src="assets/pixelhaus-wall.jpg"
-          alt=""
-          class="ph-wall-layer__img"
-          decoding="async"
-          fetchpriority="high"
+<body>
+  <a href="#main-content" class="skip-link">Skip to content</a>
+
+  <!-- Subtle global film grain texture -->
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <!-- Top scroll progress indicator (GPU scaleX only) -->
+  <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+
+  <!-- Floating / Sticky Navigation -->
+  <header class="site-nav" id="site-nav">
+    <div class="site-nav__inner">
+      <a href="#hero" class="site-nav__brand" aria-label="PixelhausGoat — Back to top">
+        <span class="phg-monogram" aria-hidden="true">PHG</span>
+        <span class="site-nav__wordmark">Pixelhaus<span>Goat</span></span>
+      </a>
+
+      <nav class="site-nav__links" aria-label="Primary">
+        <a href="#hero" class="nav-link is-active" data-nav="hero">Home</a>
+        <a href="#work" class="nav-link" data-nav="work">Work</a>
+        <a href="#about" class="nav-link" data-nav="about">About</a>
+        <a href="#services" class="nav-link" data-nav="services">Services</a>
+        <a href="#contact" class="nav-link" data-nav="contact">Contact</a>
+      </nav>
+
+      <div class="site-nav__actions">
+        <a href="#contact" class="nav-cta magnetic-btn" data-enquiry-prefill="General Project Enquiry">
+          <span>Start a Project</span>
+          <svg class="icon-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+
+        <button
+          type="button"
+          class="nav-burger"
+          id="nav-burger"
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+          aria-label="Open navigation menu"
         >
+          <span class="nav-burger__line"></span>
+          <span class="nav-burger__line"></span>
+          <span class="nav-burger__line"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="mobile-menu" id="mobile-menu" aria-hidden="true" hidden>
+    <div class="mobile-menu__backdrop" data-close-menu></div>
+    <nav class="mobile-menu__panel" aria-label="Mobile navigation">
+      <div class="mobile-menu__top">
+        <span class="site-nav__wordmark">Pixelhaus<span>Goat</span></span>
+        <button type="button" class="mobile-menu__close" data-close-menu aria-label="Close navigation menu">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <ul class="mobile-menu__list">
+        <li><a href="#hero" class="mobile-menu__link" data-nav="hero"><span>00</span> Home</a></li>
+        <li><a href="#work" class="mobile-menu__link" data-nav="work"><span>01</span> Work</a></li>
+        <li><a href="#about" class="mobile-menu__link" data-nav="about"><span>02</span> About</a></li>
+        <li><a href="#services" class="mobile-menu__link" data-nav="services"><span>03</span> Services</a></li>
+        <li><a href="#faq" class="mobile-menu__link" data-nav="faq"><span>04</span> FAQ</a></li>
+        <li><a href="#contact" class="mobile-menu__link" data-nav="contact"><span>05</span> Contact</a></li>
+      </ul>
+
+      <div class="mobile-menu__footer">
+        <a href="#contact" class="btn btn--primary btn--full" data-close-menu data-enquiry-prefill="General Project Enquiry">
+          <span>Start a Project</span>
+          <svg class="icon-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+        <div class="mobile-menu__meta">
+          <a href="https://www.instagram.com/pixelhausgoat/" target="_blank" rel="noopener noreferrer">@pixelhausgoat</a>
+          <a href="mailto:dakshitunoffical@gmail.com">dakshitunoffical@gmail.com</a>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <main id="main-content">
+    <!-- =====================================================
+         HERO SECTION — Preserved PixelhausGoat Character & Graffiti Art
+         No auto-scroll, no forced transitions, instant readability
+         ===================================================== -->
+    <section class="ph-hero" id="hero" aria-labelledby="hero-heading">
+      <!-- Depth 0: Neon-emerald graffiti brick wall -->
+      <div class="ph-wall-layer" data-parallax-wall aria-hidden="true">
+        <picture>
+          <source
+            type="image/webp"
+            srcset="assets/pixelhaus-wall-960.webp 960w, assets/pixelhaus-wall.webp 1600w"
+            sizes="100vw"
+          >
+          <img
+            src="assets/pixelhaus-wall.jpg"
+            alt=""
+            width="1600"
+            height="900"
+            class="ph-wall-layer__img"
+            decoding="async"
+            fetchpriority="high"
+          >
+        </picture>
         <div class="ph-wall-layer__vignette"></div>
         <div class="ph-wall-layer__glow"></div>
       </div>
 
-      <!-- Depth 1: Multi-Depth Floating 3D Creator & Dev Icons (Kick, Ps, Ae, React, Figma, Discord, YouTube, TS, GitHub, Code) -->
+      <!-- Depth 1: Subtle floating creator & dev icons -->
       <div class="ph-icons-field" aria-hidden="true">
-        <!-- KICK (Hero neon green blocky K) -->
-        <div class="ph-float-icon ph-icon--kick" data-depth="1.45" data-base-rot="-12">
+        <div class="ph-float-icon ph-icon--kick" data-depth="1.2" data-base-rot="-10">
           <svg viewBox="0 0 64 64" fill="none">
-            <rect x="6" y="6" width="52" height="52" rx="14" fill="#071a0b" stroke="#53fc18" stroke-width="2.6"/>
-            <path d="M18 14h11v11h5v-5h6v-6h10v11h-5v5h-5v4h5v5h5v11H40v-6h-6v-5h-5v11H18V14z" fill="#53fc18"/>
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#071a0b" stroke="#63FF28" stroke-width="2.4"/>
+            <path d="M18 14h11v11h5v-5h6v-6h10v11h-5v5h-5v4h5v5h5v11H40v-6h-6v-5h-5v11H18V14z" fill="#63FF28"/>
           </svg>
         </div>
-
-        <!-- PHOTOSHOP (Ps) -->
-        <div class="ph-float-icon ph-icon--ps" data-depth="1.15" data-base-rot="9">
+        <div class="ph-float-icon ph-icon--react" data-depth="1.0" data-base-rot="12">
           <svg viewBox="0 0 64 64" fill="none">
-            <rect x="6" y="6" width="52" height="52" rx="14" fill="#04192b" stroke="#38bdf8" stroke-width="2.4"/>
-            <text x="32" y="42" text-anchor="middle" fill="#38bdf8" font-family="Inter, sans-serif" font-weight="800" font-size="26" letter-spacing="-1">Ps</text>
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#08161a" stroke="#61dafb" stroke-opacity="0.7" stroke-width="2"/>
+            <circle cx="32" cy="32" r="3.4" fill="#61dafb"/>
+            <ellipse cx="32" cy="32" rx="18" ry="6.8" stroke="#61dafb" stroke-width="1.9"/>
+            <ellipse cx="32" cy="32" rx="18" ry="6.8" stroke="#61dafb" stroke-width="1.9" transform="rotate(60 32 32)"/>
+            <ellipse cx="32" cy="32" rx="18" ry="6.8" stroke="#61dafb" stroke-width="1.9" transform="rotate(120 32 32)"/>
           </svg>
         </div>
-
-        <!-- AFTER EFFECTS (Ae) -->
-        <div class="ph-float-icon ph-icon--ae" data-depth="0.85" data-base-rot="-8">
+        <div class="ph-float-icon ph-icon--code" data-depth="1.1" data-base-rot="-8">
           <svg viewBox="0 0 64 64" fill="none">
-            <rect x="6" y="6" width="52" height="52" rx="14" fill="#130829" stroke="#a78bfa" stroke-width="2.4"/>
-            <text x="32" y="42" text-anchor="middle" fill="#c4b5fd" font-family="Inter, sans-serif" font-weight="800" font-size="25" letter-spacing="-1">Ae</text>
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#0a160e" stroke="#26C96F" stroke-width="2"/>
+            <path d="M25 23l-9 9 9 9M39 23l9 9-9 9M35 19l-6 26" stroke="#63FF28" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
         </div>
-
-        <!-- REACT -->
-        <div class="ph-float-icon ph-icon--react" data-depth="1.3" data-base-rot="14">
+        <div class="ph-float-icon ph-icon--ts" data-depth="0.85" data-base-rot="8">
           <svg viewBox="0 0 64 64" fill="none">
-            <rect x="6" y="6" width="52" height="52" rx="14" fill="#061b24" stroke="#61dafb" stroke-width="2.2"/>
-            <circle cx="32" cy="32" r="3.6" fill="#61dafb"/>
-            <ellipse cx="32" cy="32" rx="18" ry="7" stroke="#61dafb" stroke-width="2"/>
-            <ellipse cx="32" cy="32" rx="18" ry="7" stroke="#61dafb" stroke-width="2" transform="rotate(60 32 32)"/>
-            <ellipse cx="32" cy="32" rx="18" ry="7" stroke="#61dafb" stroke-width="2" transform="rotate(120 32 32)"/>
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#091b2a" stroke="#3178c6" stroke-opacity="0.85" stroke-width="2"/>
+            <text x="32" y="42" text-anchor="middle" fill="#68aef8" font-family="Inter, sans-serif" font-weight="800" font-size="24" letter-spacing="-1">TS</text>
           </svg>
         </div>
-
-        <!-- FIGMA -->
-        <div class="ph-float-icon ph-icon--figma" data-depth="0.95" data-base-rot="-15">
+        <div class="ph-float-icon ph-icon--github" data-depth="0.7" data-base-rot="-12">
           <svg viewBox="0 0 64 64" fill="none">
-            <rect x="6" y="6" width="52" height="52" rx="14" fill="#0d1812" stroke="#53fc18" stroke-opacity="0.7" stroke-width="2.2"/>
-            <path d="M26 16h6v11h-6a5.5 5.5 0 0 1 0-11z" fill="#f24e1e"/>
-            <path d="M32 16h6a5.5 5.5 0 0 1 0 11h-6V16z" fill="#ff7262"/>
-            <path d="M32 27h6a5.5 5.5 0 1 1 0 11h-6V27z" fill="#1abcfe"/>
-            <path d="M26 27h6v11h-6a5.5 5.5 0 0 1 0-11z" fill="#a259ff"/>
-            <path d="M26 38h6v5.5a5.5 5.5 0 1 1-6-5.5z" fill="#0acf83"/>
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#111713" stroke="#9CA9A1" stroke-opacity="0.5" stroke-width="2"/>
+            <path d="M32 16a16 16 0 0 0-5.06 31.18c.8.15 1.1-.35 1.1-.77v-2.7c-4.44.97-5.38-2.14-5.38-2.14-.73-1.85-1.78-2.34-1.78-2.34-1.45-1 .11-.98.11-.98 1.6.11 2.45 1.65 2.45 1.65 1.43 2.45 3.74 1.74 4.66 1.33.14-1.03.56-1.74 1.02-2.14-3.55-.4-7.28-1.77-7.28-7.9 0-1.74.62-3.17 1.65-4.29-.16-.4-.71-2.03.16-4.23 0 0 1.34-.43 4.4 1.64a15.3 15.3 0 0 1 8 0c3.06-2.07 4.4-1.64 4.4-1.64.87 2.2.32 3.83.16 4.23 1.03 1.12 1.65 2.55 1.65 4.3 0 6.14-3.74 7.48-7.3 7.88.57.5 1.09 1.47 1.09 2.97v4.4c0 .42.29.93 1.1.77A16 16 0 0 0 32 16z" fill="#F5F7F5"/>
           </svg>
         </div>
-
-        <!-- DISCORD -->
-        <div class="ph-float-icon ph-icon--discord" data-depth="1.55" data-base-rot="11">
+        <div class="ph-float-icon ph-icon--ps" data-depth="0.9" data-base-rot="11">
           <svg viewBox="0 0 64 64" fill="none">
-            <rect x="6" y="6" width="52" height="52" rx="14" fill="#10132e" stroke="#818cf8" stroke-width="2.2"/>
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#071929" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="2"/>
+            <text x="32" y="42" text-anchor="middle" fill="#38bdf8" font-family="Inter, sans-serif" font-weight="800" font-size="24" letter-spacing="-1">Ps</text>
+          </svg>
+        </div>
+        <div class="ph-float-icon ph-icon--discord" data-depth="1.25" data-base-rot="-6">
+          <svg viewBox="0 0 64 64" fill="none">
+            <rect x="6" y="6" width="52" height="52" rx="14" fill="#11132b" stroke="#818cf8" stroke-opacity="0.75" stroke-width="2"/>
             <path d="M44.5 21.8a28 28 0 0 0-6.9-2.2l-.8 1.6a26 26 0 0 0-9.6 0l-.8-1.6a28 28 0 0 0-6.9 2.2c-4.4 6.5-5.6 12.9-5 19.2a28.5 28.5 0 0 0 8.5 4.3l1.8-2.9a18 18 0 0 1-2.9-1.4l.7-.5a20 20 0 0 0 16.8 0l.7.5a18 18 0 0 1-2.9 1.4l1.8 2.9a28.5 28.5 0 0 0 8.5-4.3c.7-7.3-1.2-13.6-5-19.2zM26.2 36.8c-1.7 0-3-1.5-3-3.4s1.3-3.4 3-3.4 3 1.5 3 3.4-1.3 3.4-3 3.4zm11.6 0c-1.7 0-3-1.5-3-3.4s1.3-3.4 3-3.4 3 1.5 3 3.4-1.3 3.4-3 3.4z" fill="#818cf8"/>
           </svg>
         </div>
-
-        <!-- YOUTUBE -->
-        <div class="ph-float-icon ph-icon--youtube" data-depth="0.7" data-base-rot="-6">
-          <svg viewBox="0 0 64 64" fill="none">
-            <rect x="6" y="6" width="52" height="52" rx="14" fill="#24080b" stroke="#ff3b5c" stroke-width="2.2"/>
-            <rect x="15" y="21" width="34" height="22" rx="6" fill="#ff2d4d"/>
-            <path d="M29 27.5l9 4.5-9 4.5v-9z" fill="#ffffff"/>
-          </svg>
-        </div>
-
-        <!-- TYPESCRIPT / CODE -->
-        <div class="ph-float-icon ph-icon--code" data-depth="1.25" data-base-rot="8">
-          <svg viewBox="0 0 64 64" fill="none">
-            <rect x="6" y="6" width="52" height="52" rx="14" fill="#071a12" stroke="#53fc18" stroke-width="2.2"/>
-            <path d="M25 23l-9 9 9 9M39 23l9 9-9 9M35 19l-6 26" stroke="#8dff68" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </div>
-
-        <!-- GITHUB -->
-        <div class="ph-float-icon ph-icon--github" data-depth="0.8" data-base-rot="13">
-          <svg viewBox="0 0 64 64" fill="none">
-            <rect x="6" y="6" width="52" height="52" rx="14" fill="#0e1411" stroke="#c8f7d4" stroke-opacity="0.7" stroke-width="2.2"/>
-            <path d="M32 16a16 16 0 0 0-5.06 31.18c.8.15 1.1-.35 1.1-.77v-2.7c-4.44.97-5.38-2.14-5.38-2.14-.73-1.85-1.78-2.34-1.78-2.34-1.45-1 .11-.98.11-.98 1.6.11 2.45 1.65 2.45 1.65 1.43 2.45 3.74 1.74 4.66 1.33.14-1.03.56-1.74 1.02-2.14-3.55-.4-7.28-1.77-7.28-7.9 0-1.74.62-3.17 1.65-4.29-.16-.4-.71-2.03.16-4.23 0 0 1.34-.43 4.4 1.64a15.3 15.3 0 0 1 8 0c3.06-2.07 4.4-1.64 4.4-1.64.87 2.2.32 3.83.16 4.23 1.03 1.12 1.65 2.55 1.65 4.3 0 6.14-3.74 7.48-7.3 7.88.57.5 1.09 1.47 1.09 2.97v4.4c0 .42.29.93 1.1.77A16 16 0 0 0 32 16z" fill="#eaffef"/>
-          </svg>
-        </div>
-
-        <!-- Secondary KICK mini-emblem near top-center -->
-        <div class="ph-float-icon ph-icon--kick-mini" data-depth="1.65" data-base-rot="16">
-          <svg viewBox="0 0 64 64" fill="none">
-            <rect x="6" y="6" width="52" height="52" rx="14" fill="#06160a" stroke="#53fc18" stroke-width="2.4"/>
-            <path d="M18 14h11v11h5v-5h6v-6h10v11h-5v5h-5v4h5v5h5v11H40v-6h-6v-5h-5v11H18V14z" fill="#53fc18"/>
-          </svg>
-        </div>
-
-        <!-- Street-art geometric white pluses & sparkles matching the reference -->
-        <div class="ph-street-deco ph-deco--plus-1" data-depth="0.6">+</div>
-        <div class="ph-street-deco ph-deco--plus-2" data-depth="1.1">+</div>
-        <div class="ph-street-deco ph-deco--spark-1" data-depth="1.35">✦</div>
-        <div class="ph-street-deco ph-deco--spark-2" data-depth="0.9">✦</div>
       </div>
 
-      <!-- Depth 2: 3D Interactive Boy Portrait + Pixel-Locked Rotating 3D Eyeball Rig -->
+      <!-- Depth 2: Preserved 3D Boy Portrait with real separate eye layer -->
       <div class="ph-portrait-stage" aria-hidden="true">
         <div class="ph-portrait-rig" id="ph-portrait-rig">
           <div class="ph-portrait-canvas">
-            <!-- Sclera & Rotating 3D Eyeball positioned BEHIND the exact eye aperture cutout -->
             <div class="ph-sclera-bed">
               <div class="ph-iris-pivot" id="ph-iris-pivot">
                 <div class="ph-iris-ball" id="ph-iris-ball">
-                  <img
-                    src="assets/pixelhaus-iris.png"
-                    alt=""
-                    class="ph-iris-img"
-                    decoding="async"
-                  >
-                  <!-- Subtle reflected creator icons gliding inside the glossy 3D cornea -->
+                  <picture>
+                    <source type="image/webp" srcset="assets/pixelhaus-iris.webp">
+                    <img
+                      src="assets/pixelhaus-iris.png"
+                      alt=""
+                      width="400"
+                      height="400"
+                      class="ph-iris-img"
+                      decoding="async"
+                    >
+                  </picture>
                   <div class="ph-eye-reflections" id="ph-eye-reflections">
                     <span class="ph-eye-refl ph-eye-refl--kick">K</span>
-                    <span class="ph-eye-refl ph-eye-refl--ps">Ps</span>
                     <span class="ph-eye-refl ph-eye-refl--code">&lt;/&gt;</span>
                   </div>
-                  <!-- Dynamic glossy specular corneal catchlights -->
                   <div class="ph-eye-glint" id="ph-eye-glint"></div>
                 </div>
               </div>
-              <!-- Natural curved upper-lid shadow over the eyeball -->
               <div class="ph-eye-socket-shadow"></div>
-              <!-- Natural smooth eyelid blink veil -->
               <div class="ph-eyelid-blink"></div>
             </div>
 
-            <!-- Transparent 3D Portrait Cutout (eyelashes, eyelids, hair & skin sit IN FRONT of rotating eyeball) -->
-            <img
-              src="assets/pixelhaus-boy.png"
-              alt="3D stylized portrait of PixelhausGoat creative developer with glowing emerald tracking eye"
-              class="ph-boy-img"
-              decoding="async"
-              fetchpriority="high"
-            >
+            <picture>
+              <source
+                type="image/webp"
+                srcset="assets/pixelhaus-boy-960.webp 960w, assets/pixelhaus-boy.webp 1344w"
+                sizes="100vw"
+              >
+              <img
+                src="assets/pixelhaus-boy.png"
+                alt="Stylized green anime character portrait representing PixelhausGoat with glowing emerald iris"
+                width="1344"
+                height="756"
+                class="ph-boy-img"
+                decoding="async"
+                fetchpriority="high"
+              >
+            </picture>
 
-            <!-- Crisp White Viewfinder Focus Brackets framing his 3D eye -->
             <div class="ph-eye-brackets" id="ph-eye-brackets">
               <span class="ph-bracket ph-bracket--tl"></span>
               <span class="ph-bracket ph-bracket--tr"></span>
@@ -173,366 +340,488 @@
         </div>
       </div>
 
-      <!-- Depth 3: Left-side 3D Street-Graffiti Wordmark & CTA -->
+      <!-- Depth 3: Left-aligned PixelhausGoat Typography & CTAs -->
       <div class="ph-hero-content">
         <div class="ph-brand-stack" id="ph-brand-stack">
-          <p class="ph-tag-name">
-            <span class="ph-tag-quote">&ldquo;</span>PixelhausGoat<span class="ph-tag-quote">&rdquo;</span>
-          </p>
+          <div class="ph-brand-row">
+            <span class="ph-graff-brand">&ldquo;PixelhausGoat&rdquo;</span>
+            <!-- Rendered only when PIXELHAUS_CONFIG.availability.show === true -->
+            <span class="ph-availability" id="hero-availability" hidden>
+              <span class="ph-availability__dot" aria-hidden="true"></span>
+              <span id="hero-availability-text"></span>
+            </span>
+          </div>
 
-          <h1 id="ph-heading" class="ph-dev-heading" aria-label="PixelhausGoat — Developer, Pixels That Hit Different">
-            <svg
-              class="ph-dev-svg"
-              viewBox="0 0 760 220"
-              role="img"
-              aria-hidden="true"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <defs>
-                <linearGradient id="ph-graff-fill" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stop-color="#d8ff7a" />
-                  <stop offset="32%" stop-color="#6cff2b" />
-                  <stop offset="72%" stop-color="#1cc94d" />
-                  <stop offset="100%" stop-color="#0b6b2b" />
-                </linearGradient>
-                <linearGradient id="ph-graff-shine" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
-                  <stop offset="50%" stop-color="#d9ff99" stop-opacity="0.15" />
-                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0.58" />
-                </linearGradient>
-                <filter id="ph-neon-glow" x="-15%" y="-25%" width="130%" height="150%">
-                  <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#031207" flood-opacity="0.92" />
-                  <feDropShadow dx="0" dy="0" stdDeviation="14" flood-color="#53fc18" flood-opacity="0.45" />
-                </filter>
-              </defs>
-
-              <!-- Spray paint drips hanging below DEVELOPER -->
-              <g fill="#53fc18" opacity="0.92">
-                <path d="M126 154c3 16 1 32 4 42 2 5 7 3 6-4-1-12 0-24-2-38z" />
-                <path d="M148 160c2 10 0 18 2 24 2 4 5 2 4-3-1-8 0-14-1-21z" />
-                <path d="M272 158c3 14 2 28 4 36 2 5 6 3 5-3-1-10 0-21-2-33z" />
-                <path d="M512 156c2 15 1 26 3 34 2 4 6 2 5-3-1-9 0-19-2-31z" />
-                <path d="M642 154c3 12 2 22 4 28 2 4 6 2 5-3-1-8 0-16-2-25z" />
-              </g>
-
-              <g filter="url(#ph-neon-glow)" transform="rotate(-3.5 380 110)">
-                <!-- Deep 3D block extrusion layers -->
-                <text x="382" y="152" text-anchor="middle" font-family="'Permanent Marker', cursive" font-size="112" letter-spacing="2" fill="#030b05" stroke="#030b05" stroke-width="24" stroke-linejoin="round">DEVELOPER</text>
-                <text x="378" y="146" text-anchor="middle" font-family="'Permanent Marker', cursive" font-size="112" letter-spacing="2" fill="#082411" stroke="#082411" stroke-width="20" stroke-linejoin="round">DEVELOPER</text>
-                <!-- Crisp lime outer rim -->
-                <text x="374" y="138" text-anchor="middle" font-family="'Permanent Marker', cursive" font-size="112" letter-spacing="2" fill="#041509" stroke="#e4ff9e" stroke-width="10" stroke-linejoin="round">DEVELOPER</text>
-                <!-- Dark inner keyline -->
-                <text x="374" y="138" text-anchor="middle" font-family="'Permanent Marker', cursive" font-size="112" letter-spacing="2" fill="url(#ph-graff-fill)" stroke="#05180b" stroke-width="6" stroke-linejoin="round" paint-order="stroke fill">DEVELOPER</text>
-                <!-- Glossy top highlight pass -->
-                <text x="374" y="135" text-anchor="middle" font-family="'Permanent Marker', cursive" font-size="112" letter-spacing="2" fill="url(#ph-graff-shine)" opacity="0.45">DEVELOPER</text>
-
-                <!-- Sparkle stars on corners of lettering -->
-                <path d="M98 46 l5 14 14 5 -14 5 -5 14 -5 -14 -14 -5 14 -5z" fill="#ffffff" />
-                <path d="M686 98 l4 12 12 4 -12 4 -4 12 -4 -12 -12 -4 12 -4z" fill="#ffffff" />
-              </g>
-            </svg>
+          <h1 id="hero-heading" class="ph-hero-title">
+            <span class="ph-hero-title__line">Creative Developer</span>
+            <span class="ph-hero-title__line ph-hero-title__line--accent">&amp; UI Designer</span>
           </h1>
 
-          <p class="ph-subtitle">Pixels That Hit Different</p>
+          <p class="ph-tagline">
+            <span>Pixels That Hit Different.</span>
+            <svg class="ph-tagline__underline" viewBox="0 0 280 14" fill="none" aria-hidden="true">
+              <path d="M3 10.5C68 3.5 186 2 277 8" stroke="#63FF28" stroke-width="3.2" stroke-linecap="round"/>
+            </svg>
+          </p>
+
+          <p class="ph-hero-desc">
+            I&rsquo;m Dakshit Bhandari. I design and develop custom websites, interactive leaderboards and digital platforms for creators, streamers and online communities.
+          </p>
 
           <div class="ph-hero-actions">
-            <a href="#websites-built" class="ph-cta-btn">
-              <span>Explore Builds</span>
-              <span class="ph-cta-btn__arrow" aria-hidden="true">&darr;</span>
+            <a href="#work" class="btn btn--primary magnetic-btn">
+              <span>Explore My Work</span>
+              <svg class="icon-arrow icon-arrow--down" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 3v10M8 13l4-4M8 13l-4-4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </a>
+            <a href="#contact" class="btn btn--secondary magnetic-btn" data-enquiry-prefill="General Project Enquiry">
+              <span>Start a Project</span>
+              <svg class="icon-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
             </a>
           </div>
         </div>
       </div>
 
-      <!-- Clean bottom blend into Selected Work -->
+      <!-- Subtle animated scroll cue (does NOT auto-scroll) -->
+      <a href="#work" class="ph-scroll-cue" aria-label="Scroll to Selected Work">
+        <span class="ph-scroll-cue__label">Scroll</span>
+        <span class="ph-scroll-cue__track" aria-hidden="true">
+          <span class="ph-scroll-cue__thumb"></span>
+        </span>
+      </a>
+
       <div class="ph-hero-bottom-fade" aria-hidden="true"></div>
     </section>
 
-    <section class="projects-section" id="websites-built" aria-labelledby="projects-heading">
-      <div class="projects-inner">
-        <div class="projects-header">
-          <p class="projects-eyebrow">Selected Work</p>
-          <h2 id="projects-heading" class="projects-heading">WEBSITES BUILT</h2>
-          <p class="projects-subtitle">
-            While the full portfolio is taking shape, explore live interactive web products I have designed and engineered.
+    <!-- =====================================================
+         01 / SELECTED WORK — Asymmetric Editorial Showcase
+         ===================================================== -->
+    <section class="section section--work" id="work" aria-labelledby="work-heading">
+      <div class="container">
+        <header class="section-header reveal">
+          <p class="section-label">01 / PORTFOLIO</p>
+          <h2 id="work-heading" class="section-heading">Selected Work</h2>
+          <p class="section-desc">
+            A selection of custom websites, interactive leaderboards and creator platforms I&rsquo;ve designed and developed.
           </p>
-        </div>
+        </header>
 
-        <div class="projects-grid">
-          <article class="project-card">
-            <div class="project-card__media">
-              <img
-                src="assets/novawave-thumbnail.jpg"
-                alt="NovaWave — Creator Rewards Platform live interface preview"
-                class="project-card__image"
-                loading="lazy"
-                decoding="async"
-              >
-              <span class="project-card__badge">Self-Initiated Concept / Demo</span>
+        <div class="work-grid" id="work-grid">
+          <!-- Hydrated from PIXELHAUS_CONFIG.projects with static accessible fallback below -->
+          <noscript>
+            <div class="work-fallback">
+              <a href="https://dakshit.xyz/projects/novawave/index.html" target="_blank" rel="noopener noreferrer">NovaWave — Creator Rewards Platform</a>
+              <a href="https://dakshit.xyz/projects/kairo/index.html" target="_blank" rel="noopener noreferrer">Kairo — Streaming &amp; Community Platform</a>
+              <a href="https://dakshit.xyz/projects/lowstack/index.html" target="_blank" rel="noopener noreferrer">Vexen Lowstack — Creator Rewards &amp; Leaderboard Hub</a>
             </div>
-
-            <div class="project-card__body">
-              <div class="project-card__meta-row">
-                <span class="project-card__category">Creator Rewards &amp; Community Hub</span>
-                <span class="project-card__origin">Non-Client Project</span>
-              </div>
-
-              <h3 class="project-card__title">NovaWave — Creator Rewards Platform</h3>
-
-              <p class="project-card__description">
-                A self-initiated creator rewards and community leaderboard platform featuring a
-                3-column hub shell, seasonal leaderboards, VIP rank ladder, 3D Wheel Jackpot studio,
-                Spank the Bank, Bonus Hunts, live Rain Pool chat, 10 interactive Originals mini-games,
-                Member Hub, and Admin Console.
-              </p>
-
-              <ul class="project-card__tags" aria-label="Technologies used">
-                <li>React</li>
-                <li>TypeScript</li>
-                <li>Vite</li>
-                <li>Tailwind CSS</li>
-                <li>3D Studio UI</li>
-              </ul>
-
-              <div class="project-card__footer">
-                <span class="project-card__note">Concept Demo · Portfolio Showcase</span>
-                <a
-                  href="projects/novawave/index.html"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="project-card__cta"
-                >
-                  <span>Live Preview</span>
-                  <span class="project-card__cta-arrow" aria-hidden="true">&#8599;</span>
-                </a>
-              </div>
-            </div>
-          </article>
-
-          <article class="project-card project-card--kairo">
-            <div class="project-card__media">
-              <img
-                src="assets/kairo-thumbnail.jpg"
-                alt="Kairo — Creator Stream &amp; Race Hub live interface preview"
-                class="project-card__image"
-                loading="lazy"
-                decoding="async"
-              >
-              <span class="project-card__badge project-card__badge--kairo">Self-Initiated Concept / Demo</span>
-            </div>
-
-            <div class="project-card__body">
-              <div class="project-card__meta-row">
-                <span class="project-card__category project-card__category--kairo">Creator Stream &amp; Monthly Race Hub</span>
-                <span class="project-card__origin">Non-Client Project</span>
-              </div>
-
-              <h3 class="project-card__title">Kairo — Creator Stream &amp; Race Hub</h3>
-
-              <p class="project-card__description">
-                A noir-emerald broadcast hub starring a custom illustrated avatar inside an
-                interactive 3D pointer-tracking showcase console (Stream, Race &amp; 90% Rewards
-                meter), winged Art Deco leaderboard, 3D crowned trophy arena, crew roster cards,
-                and violet sprint vault.
-              </p>
-
-              <ul class="project-card__tags" aria-label="Technologies used">
-                <li>React</li>
-                <li>TypeScript</li>
-                <li>Vite</li>
-                <li>3D Tilt Console</li>
-                <li>SVG Ink Filter</li>
-              </ul>
-
-              <div class="project-card__footer">
-                <span class="project-card__note">Concept Demo · Portfolio Showcase</span>
-                <a
-                  href="projects/kairo/index.html"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="project-card__cta project-card__cta--kairo"
-                >
-                  <span>Live Preview</span>
-                  <span class="project-card__cta-arrow" aria-hidden="true">&#8599;</span>
-                </a>
-              </div>
-            </div>
-          </article>
-
-          <article class="project-card project-card--lowstack">
-            <div class="project-card__media">
-              <img
-                src="assets/lowstack-thumbnail.jpg"
-                alt="Vexen Lowstack — Creator Offers, Races &amp; Points Store live interface preview"
-                class="project-card__image"
-                loading="lazy"
-                decoding="async"
-              >
-              <span class="project-card__badge project-card__badge--lowstack">Self-Initiated Concept / Demo</span>
-            </div>
-
-            <div class="project-card__body">
-              <div class="project-card__meta-row">
-                <span class="project-card__category project-card__category--lowstack">Creator Offers, Races &amp; Store Hub</span>
-                <span class="project-card__origin">Non-Client Project</span>
-              </div>
-
-              <h3 class="project-card__title">Vexen Lowstack — Creator Rewards Hub</h3>
-
-              <p class="project-card__description">
-                A pitch-black and ultraviolet creator hub featuring floating 3D collectibles,
-                split-tone cards, a 2-tier Creator Cup &amp; Crate Drops podium leaderboard with
-                live countdown, filterable partner offers, an interactive points store, weekly
-                raffles, stream bounties, and video strips.
-              </p>
-
-              <ul class="project-card__tags" aria-label="Technologies used">
-                <li>React</li>
-                <li>TypeScript</li>
-                <li>Vite</li>
-                <li>Tailwind CSS</li>
-                <li>3D Floating Hero</li>
-              </ul>
-
-              <div class="project-card__footer">
-                <span class="project-card__note">Concept Demo · Portfolio Showcase</span>
-                <a
-                  href="projects/lowstack/index.html"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="project-card__cta project-card__cta--lowstack"
-                >
-                  <span>Live Preview</span>
-                  <span class="project-card__cta-arrow" aria-hidden="true">&#8599;</span>
-                </a>
-              </div>
-            </div>
-          </article>
+          </noscript>
         </div>
       </div>
     </section>
 
-    <section class="contact-section" id="contact" aria-label="Contact Dakshit">
-      <div class="contact-inner">
-        <div class="contact-header">
-          <svg
-            class="contact-arrow"
-            viewBox="0 0 88 44"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <path
-              d="M6 25C26 22 50 21 78 22M64 11C71 16 76 19 81 22C75 26 69 30 62 34"
-              stroke="#ee476e"
-              stroke-width="3.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <button
-            type="button"
-            class="contact-hypertext"
-            aria-expanded="false"
-            aria-controls="contact-links-panel"
-          >
-            CONTACT DAKSHIT
-          </button>
-        </div>
-
-        <div class="contact-stage">
-          <div class="contact-figure">
-            <img
-              src="assets/contact-figure.jpg"
-              alt="Character holding a phone with a coiled wire — click the wire for Dakshit's contact links"
-              class="contact-figure__image"
-              loading="lazy"
-              decoding="async"
-            >
-            <!-- Invisible interactive SVG hit area mapped over the coiled wire -->
-            <svg
-              class="contact-figure__wire-overlay"
-              viewBox="0 0 758 886"
-              aria-hidden="false"
-            >
-              <path
-                class="wire-hit"
-                d="M 364 277 Q 505 620 758 796"
-                fill="none"
-                role="button"
-                tabindex="0"
-                aria-expanded="false"
-                aria-controls="contact-links-panel"
-                aria-label="Click the phone wire to reveal Dakshit's Instagram and Gmail links"
-              />
+    <!-- =====================================================
+         02 / ABOUT ME — Original Brand Artwork + Editorial Copy
+         ===================================================== -->
+    <section class="section section--alt" id="about" aria-labelledby="about-heading">
+      <div class="container">
+        <div class="about-grid">
+          <div class="about-visual reveal">
+            <div class="about-frame">
+              <span class="about-frame__corner about-frame__corner--tl" aria-hidden="true"></span>
+              <span class="about-frame__corner about-frame__corner--br" aria-hidden="true"></span>
+              <div class="about-frame__media">
+                <span class="about-frame__hud" aria-hidden="true">ID // PHG-01</span>
+                <picture>
+                  <source type="image/webp" srcset="assets/pixelhaus-about.webp">
+                  <img
+                    src="assets/pixelhaus-about.jpg"
+                    alt="PixelhausGoat original anime character artwork with emerald iris representing Dakshit Bhandari"
+                    width="960"
+                    height="720"
+                    loading="lazy"
+                    decoding="async"
+                    class="about-frame__wall"
+                  >
+                </picture>
+                <div class="about-frame__halftone" aria-hidden="true"></div>
+                <div class="about-frame__vignette" aria-hidden="true"></div>
+              </div>
+              <div class="about-frame__caption">
+                <span class="phg-monogram phg-monogram--sm" aria-hidden="true">PHG</span>
+                <div>
+                  <strong>Dakshit Bhandari</strong>
+                  <span>PixelhausGoat · Creative Developer</span>
+                </div>
+              </div>
+            </div>
+            <!-- Hand-drawn accent mark -->
+            <svg class="about-doodle" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+              <path d="M44 8l5 22 21-6-15 16 18 14-23 1 3 23-16-17-16 17 3-23-23-1 18-14-15-16 21 6 5-22z" stroke="#63FF28" stroke-width="1.6" stroke-linejoin="round" opacity="0.45"/>
             </svg>
           </div>
 
-          <nav
-            id="contact-links-panel"
-            class="contact-links"
-            aria-label="Dakshit's social and email links"
-            hidden
-          >
-            <ul class="contact-links__list">
-              <li>
-                <a
-                  class="contact-link contact-link--instagram"
-                  href="https://www.instagram.com/pixelhausgoat/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span class="contact-link__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>
-                    </svg>
-                  </span>
-                  <span class="contact-link__text">
-                    <span class="contact-link__label">Instagram</span>
-                    <span class="contact-link__meta">@pixelhausgoat</span>
-                  </span>
-                  <span class="contact-link__arrow" aria-hidden="true">&rarr;</span>
-                </a>
-              </li>
+          <div class="about-body reveal">
+            <p class="section-label">02 / ABOUT</p>
+            <h2 id="about-heading" class="section-heading">The Human Behind the Pixels.</h2>
 
+            <div class="about-copy">
+              <p>Hey, I&rsquo;m Dakshit Bhandari, the creative developer behind PixelhausGoat.</p>
+              <p>I combine design, development and motion to create websites with a distinct personality.</p>
+              <p>I specialise in building custom websites, creator platforms, interactive leaderboards and digital experiences for streamers and online communities.</p>
+              <p>My goal is to turn creative ideas into intuitive, visually engaging websites that help creators establish their online identity.</p>
+            </div>
+
+            <ul class="about-pillars" aria-label="Core focus areas">
               <li>
-                <a
-                  class="contact-link contact-link--gmail"
-                  href="mailto:dakshitunoffical@gmail.com"
-                >
-                  <span class="contact-link__icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/>
-                    </svg>
-                  </span>
-                  <span class="contact-link__text">
-                    <span class="contact-link__label">Gmail</span>
-                    <span class="contact-link__meta">dakshitunoffical@gmail.com</span>
-                  </span>
-                  <span class="contact-link__arrow" aria-hidden="true">&rarr;</span>
-                </a>
+                <span class="about-pillars__idx">01</span>
+                <span>Custom Web &amp; UI Systems</span>
+              </li>
+              <li>
+                <span class="about-pillars__idx">02</span>
+                <span>Streamer &amp; Community Hubs</span>
+              </li>
+              <li>
+                <span class="about-pillars__idx">03</span>
+                <span>Interactive Leaderboards</span>
+              </li>
+              <li>
+                <span class="about-pillars__idx">04</span>
+                <span>Motion &amp; Visual Identity</span>
               </li>
             </ul>
-          </nav>
+
+            <div class="about-actions">
+              <a href="#contact" class="btn btn--primary magnetic-btn" data-enquiry-prefill="Custom Website Development">
+                <span>Let&rsquo;s Work Together</span>
+                <svg class="icon-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         03 / SERVICES — 5 Expandable Interactive Service Rows
+         ===================================================== -->
+    <section class="section" id="services" aria-labelledby="services-heading">
+      <div class="container">
+        <header class="section-header section-header--split reveal">
+          <div>
+            <p class="section-label">03 / SERVICES</p>
+            <h2 id="services-heading" class="section-heading">What I Can Build for You.</h2>
+          </div>
+          <p class="section-desc">
+            Every build is scoped around your goals, audience, and timeline — no generic templates, no hidden promises.
+          </p>
+        </header>
+
+        <div class="services-list" id="services-list"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         04 / PROCESS — 4-Step Scroll-Linked Timeline
+         ===================================================== -->
+    <section class="section section--alt" id="process" aria-labelledby="process-heading">
+      <div class="container">
+        <header class="section-header reveal">
+          <p class="section-label">04 / PROCESS</p>
+          <h2 id="process-heading" class="section-heading">From Idea to Launch.</h2>
+          <p class="section-desc">
+            A clear, collaborative workflow that keeps you involved at every milestone without unnecessary friction.
+          </p>
+        </header>
+
+        <div class="process-timeline" id="process-timeline">
+          <div class="process-timeline__track" aria-hidden="true">
+            <div class="process-timeline__fill" id="process-fill"></div>
+          </div>
+          <ol class="process-steps" id="process-steps"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         VERIFIED TECHNOLOGY STACK — No fake ratings/percentages
+         ===================================================== -->
+    <section class="section section--compact" id="stack" aria-labelledby="stack-heading">
+      <div class="container">
+        <div class="stack-shell reveal">
+          <div class="stack-shell__header">
+            <p class="section-label">TOOLKIT</p>
+            <h2 id="stack-heading" class="stack-shell__title">Core Stack Behind the Builds</h2>
+            <p class="stack-shell__desc">Verified technologies powering this portfolio and its interactive concept platforms.</p>
+          </div>
+          <ul class="stack-grid" id="stack-grid" aria-label="Verified technologies"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         FAQ — Accessible Accordion
+         ===================================================== -->
+    <section class="section section--alt" id="faq" aria-labelledby="faq-heading">
+      <div class="container container--narrow">
+        <header class="section-header section-header--center reveal">
+          <p class="section-label">FAQ</p>
+          <h2 id="faq-heading" class="section-heading">Common Questions.</h2>
+          <p class="section-desc">
+            Straightforward answers on scope, leaderboards, timelines, APIs, and how we get started.
+          </p>
+        </header>
+
+        <div class="faq-list" id="faq-list"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         05 / CONTACT — Always-Visible Direct Info + Email Enquiry Flow
+         + Optional Coiled-Wire Easter Egg
+         ===================================================== -->
+    <section class="section section--contact" id="contact" aria-labelledby="contact-heading">
+      <div class="container">
+        <div class="contact-layout reveal">
+          <!-- Left column: typography-led pitch + ALWAYS VISIBLE contact details -->
+          <div class="contact-intro">
+            <p class="section-label">05 / CONTACT</p>
+            <h2 id="contact-heading" class="contact-heading">
+              Let&rsquo;s Build Something <span class="text-accent">Exceptional.</span>
+            </h2>
+            <p class="contact-desc">
+              Have a website, leaderboard or creator platform in mind? Let&rsquo;s discuss your project and bring your ideas to life.
+            </p>
+
+            <div class="contact-ctas">
+              <a
+                href="mailto:dakshitunoffical@gmail.com?subject=Project%20Enquiry%20%E2%80%94%20PixelhausGoat&amp;body=Hi%20Dakshit%2C%0A%0AI%27d%20love%20to%20discuss%20a%20project%3A%0A-%20Project%20type%3A%20%0A-%20Reference%20or%20brand%3A%20%0A-%20Goals%20%2F%20timeline%3A%20%0A"
+                class="btn btn--primary magnetic-btn"
+              >
+                <span>Start a Project</span>
+                <svg class="icon-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </a>
+
+              <button type="button" class="btn btn--secondary" id="copy-email-btn">
+                <svg class="icon-inline" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="2.2" stroke="currentColor" stroke-width="1.8"/>
+                  <path d="M5 15V6a2 2 0 0 1 2-2h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span id="copy-email-label">Copy Email Address</span>
+              </button>
+            </div>
+
+            <div class="sr-only" role="status" aria-live="polite" id="clipboard-live"></div>
+
+            <!-- Always-visible direct contact cards -->
+            <div class="contact-cards" id="contact-cards">
+              <a
+                href="mailto:dakshitunoffical@gmail.com?subject=Project%20Enquiry%20%E2%80%94%20PixelhausGoat"
+                class="direct-card"
+              >
+                <span class="direct-card__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M4 7l8 6 8-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+                <span class="direct-card__body">
+                  <span class="direct-card__label">Email</span>
+                  <span class="direct-card__value">dakshitunoffical@gmail.com</span>
+                </span>
+                <span class="direct-card__arrow" aria-hidden="true">↗</span>
+              </a>
+
+              <a
+                href="https://www.instagram.com/pixelhausgoat/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="direct-card"
+              >
+                <span class="direct-card__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/>
+                  </svg>
+                </span>
+                <span class="direct-card__body">
+                  <span class="direct-card__label">Instagram</span>
+                  <span class="direct-card__value">@pixelhausgoat</span>
+                </span>
+                <span class="direct-card__arrow" aria-hidden="true">↗</span>
+              </a>
+            </div>
+
+            <!-- Optional Coiled Phone-Wire Easter Egg (homage to original wire interaction) -->
+            <div class="wire-easter-egg">
+              <button
+                type="button"
+                class="wire-easter-egg__btn"
+                id="wire-easter-btn"
+                aria-expanded="false"
+                aria-controls="wire-easter-note"
+              >
+                <svg class="wire-easter-egg__svg" viewBox="0 0 120 28" fill="none" aria-hidden="true">
+                  <path
+                    d="M2 14c6-12 12-12 15 0s9 12 13 0 9-12 13 0 9 12 13 0 9-12 13 0 9 12 13 0 9-12 13 0 9 12 13 0 7-12 10 0"
+                    stroke="#63FF28"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <span class="wire-easter-egg__label">Pull the direct line</span>
+              </button>
+              <div class="wire-easter-egg__note" id="wire-easter-note" hidden>
+                <strong>Line connected.</strong> No contact gate here — email or DM anytime above, or draft a quick project brief on the right so I have context from message one.
+              </div>
+            </div>
+          </div>
+
+          <!-- Right column: Honest Email-Based Project Enquiry Builder (no fake backend!) -->
+          <div class="enquiry-card">
+            <div class="enquiry-card__head">
+              <span class="enquiry-card__tag">Quick Brief · Opens Your Email App</span>
+              <h3 class="enquiry-card__title">Send a Project Brief</h3>
+              <p class="enquiry-card__sub">Compose a clean brief below — no server stores your details; it drafts straight into your email client or copies to clipboard.</p>
+            </div>
+
+            <form id="enquiry-form" class="enquiry-form" novalidate>
+              <div class="field">
+                <label for="enq-name">Your Name or Brand</label>
+                <input id="enq-name" name="name" type="text" placeholder="e.g. Alex / Stream Squad" autocomplete="name" required>
+                <span class="field__error" id="err-name" aria-live="polite"></span>
+              </div>
+
+              <div class="field">
+                <label for="enq-type">Project Type</label>
+                <select id="enq-type" name="type">
+                  <option value="Custom Website Development">Custom Website Development</option>
+                  <option value="Creator & Streamer Platform">Creator &amp; Streamer Platform</option>
+                  <option value="Leaderboard Development">Leaderboard Development</option>
+                  <option value="UI/UX & Interactive Design">UI/UX &amp; Interactive Design</option>
+                  <option value="Website Maintenance">Website Maintenance</option>
+                  <option value="General Project Enquiry">General Project Enquiry</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="enq-details">Project Details</label>
+                <textarea id="enq-details" name="details" rows="4" placeholder="Share what you're building, any references you like, and your target goals." required></textarea>
+                <span class="field__error" id="err-details" aria-live="polite"></span>
+              </div>
+
+              <div class="enquiry-form__actions">
+                <button type="submit" class="btn btn--primary btn--full">
+                  <span id="enq-submit-label">Open Draft in Email</span>
+                  <svg class="icon-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M4.5 11.5L11.5 4.5M11.5 4.5H5.5M11.5 4.5V10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <button type="button" class="btn btn--ghost btn--full" id="enq-copy-brief">
+                  Copy Brief Text
+                </button>
+              </div>
+
+              <div class="enquiry-status" id="enquiry-status" role="status" aria-live="polite" hidden></div>
+            </form>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
-  <noscript>
-    <style>
-      body.is-loading .ph-brand-stack,
-      body.is-loading .ph-portrait-rig,
-      body.is-loading .ph-float-icon {
-        opacity: 1 !important;
-        transform: none !important;
-      }
+  <!-- =====================================================
+       MINIMAL PREMIUM FOOTER
+       ===================================================== -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="site-footer__top">
+        <div class="site-footer__brand">
+          <a href="#hero" class="site-nav__brand">
+            <span class="phg-monogram" aria-hidden="true">PHG</span>
+            <span class="site-nav__wordmark">Pixelhaus<span>Goat</span></span>
+          </a>
+          <p class="site-footer__tagline">Pixels That Hit Different.</p>
+          <svg class="footer-spark" viewBox="0 0 90 16" fill="none" aria-hidden="true">
+            <path d="M2 10c20-7 48-7 72-1" stroke="#63FF28" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+            <path d="M82 3l2 4.5 4.5 2-4.5 2-2 4.5-2-4.5-4.5-2 4.5-2 2-4.5z" fill="#63FF28" opacity="0.8"/>
+          </svg>
+        </div>
 
-      .contact-links[hidden] {
-        display: block !important;
-      }
-    </style>
-  </noscript>
-  <script src="script.js?v=4" defer></script>
+        <div class="site-footer__col">
+          <p class="site-footer__heading">Navigate</p>
+          <nav class="site-footer__nav" aria-label="Footer navigation">
+            <a href="#hero">Home</a>
+            <a href="#work">Work</a>
+            <a href="#about">About</a>
+            <a href="#services">Services</a>
+            <a href="#faq">FAQ</a>
+            <a href="#contact">Contact</a>
+          </nav>
+        </div>
+
+        <div class="site-footer__col">
+          <p class="site-footer__heading">Direct</p>
+          <div class="site-footer__social">
+            <a href="https://www.instagram.com/pixelhausgoat/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
+            <a href="mailto:dakshitunoffical@gmail.com">dakshitunoffical@gmail.com</a>
+            <button type="button" class="back-to-top" id="back-to-top" aria-label="Back to top">
+              <span>Back to Top</span>
+              <span aria-hidden="true">&uarr;</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="site-footer__bottom">
+        <p>Designed &amp; Developed by Dakshit Bhandari.</p>
+        <p>&copy; <span id="copyright-year">2026</span> PixelhausGoat. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================
+       ACCESSIBLE CASE STUDY MODAL
+       ===================================================== -->
+  <div
+    class="cs-modal"
+    id="case-study-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="cs-modal-title"
+    aria-hidden="true"
+    hidden
+  >
+    <div class="cs-modal__backdrop" data-close-modal></div>
+    <div class="cs-modal__dialog" tabindex="-1" id="cs-modal-dialog">
+      <div class="cs-modal__bar">
+        <div class="cs-modal__bar-left">
+          <span class="cs-modal__index" id="cs-index">01</span>
+          <span class="cs-modal__cat" id="cs-category">Category</span>
+          <span class="concept-badge">Concept Project</span>
+        </div>
+        <button type="button" class="cs-modal__close" data-close-modal aria-label="Close case study">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="cs-modal__scroll" id="cs-modal-body">
+        <!-- Populated dynamically from PIXELHAUS_CONFIG.projects -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="config.js?v=2" defer></script>
+  <script src="script.js?v=7" defer></script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180">
+  <defs>
+    <linearGradient id="phg-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d1710"/>
+      <stop offset="100%" stop-color="#060907"/>
+    </linearGradient>
+    <linearGradient id="phg-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#b5ff78"/>
+      <stop offset="55%" stop-color="#63ff28"/>
+      <stop offset="100%" stop-color="#26c96f"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="172" height="172" rx="38" fill="url(#phg-bg)" stroke="#253329" stroke-width="5"/>
+  <path d="M22 46V26h20M158 46V26h-20M22 134v20h20M158 134v20h-20" fill="none" stroke="url(#phg-accent)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+  <text x="90" y="109" text-anchor="middle" fill="url(#phg-accent)" font-family="Arial Black, Impact, system-ui, sans-serif" font-weight="900" font-size="60" letter-spacing="-2">PHG</text>
+  <rect x="46" y="124" width="88" height="7" rx="3.5" fill="url(#phg-accent)"/>
+</svg>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 — Page Not Found | PixelhausGoat</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#080B09">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@500&family=Permanent+Marker&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: #080B09;
+      color: #F5F7F5;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 42%, rgba(99, 255, 40, 0.14) 0%, transparent 52%);
+    }
+    .card {
+      position: relative;
+      max-width: 560px;
+      width: 100%;
+      text-align: center;
+      padding: clamp(2.2rem, 5vw, 3.5rem);
+      border-radius: 20px;
+      background: #111713;
+      border: 1px solid #253329;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+    }
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #63FF28;
+      margin-bottom: 0.75rem;
+    }
+    .code {
+      font-family: "Permanent Marker", cursive;
+      font-size: clamp(5rem, 16vw, 8.5rem);
+      line-height: 0.95;
+      color: #63FF28;
+      text-shadow: 0 6px 0 #051409, 0 0 32px rgba(99, 255, 40, 0.35);
+      transform: rotate(-3deg);
+      margin-bottom: 0.85rem;
+    }
+    h1 {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: clamp(1.5rem, 4vw, 2.1rem);
+      letter-spacing: -0.02em;
+      margin-bottom: 0.75rem;
+    }
+    p {
+      color: #9CA9A1;
+      font-size: 0.98rem;
+      line-height: 1.6;
+      margin-bottom: 2rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.85rem;
+    }
+    a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 1.4rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    .primary {
+      background: #63FF28;
+      color: #080B09;
+    }
+    .primary:hover { transform: translateY(-2px); background: #81ff52; }
+    .secondary {
+      background: #0D120F;
+      color: #F5F7F5;
+      border: 1px solid #253329;
+    }
+    .secondary:hover { transform: translateY(-2px); border-color: #63FF28; }
+  </style>
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+  <main class="card">
+    <p class="mono">PixelhausGoat · Error</p>
+    <div class="code" aria-hidden="true">404</div>
+    <h1>Lost off the canvas.</h1>
+    <p>The page you&rsquo;re looking for doesn&rsquo;t exist or moved somewhere else. Head back to dakshit.xyz to explore live builds.</p>
+    <div class="actions">
+      <a href="/" class="primary">Back to Home</a>
+      <a href="/#work" class="secondary">View Selected Work</a>
+    </div>
+  </main>
+</body>
+</html>
