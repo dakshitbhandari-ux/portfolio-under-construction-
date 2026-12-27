@@ -1226,6 +1226,22 @@ section[id] {
     grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
     align-items: stretch;
   }
+  .work-card--clashframe.work-card--featured {
+    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.38fr);
+  }
+  .work-card--clashframe.work-card--featured .work-card__media-link {
+    order: 2;
+    background: #090909;
+    border-right: none;
+    border-left: 1px solid var(--border);
+  }
+  .work-card--clashframe.work-card--featured .work-card__img {
+    object-fit: contain;
+    object-position: center center;
+  }
+  .work-card--clashframe.work-card--featured .work-card__body {
+    order: 1;
+  }
 }
 
 .work-card:hover {

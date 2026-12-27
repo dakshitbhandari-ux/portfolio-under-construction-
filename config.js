@@ -274,6 +274,86 @@ window.PIXELHAUS_CONFIG = {
         },
       },
     },
+    {
+      id: 'clashframe',
+      index: '04',
+      title: 'CLASHFRAME',
+      subtitle: 'Clip Battle Arena Platform',
+      category: 'Esports Clip Competition Platform',
+      badge: 'Concept Project',
+      featured: true,
+      accent: '#FF5722',
+      accentText: '#FF8A00',
+      accentSecondary: '#00D9FF',
+      accentSoft: 'rgba(255, 87, 34, 0.16)',
+      liveUrl: 'https://dakshit.xyz/projects/clashframe/index.html',
+      description:
+        'An esports-inspired clip battle arena featuring an animated 3D championship trophy, 12 procedural 720p gameplay clips with SFX, single-source tournament brackets, Creator Control Room, and transparent OBS overlays.',
+      tags: ['React', 'TypeScript', 'Three.js', 'Tailwind CSS', 'Supabase SQL'],
+      desktopWebp: 'assets/clashframe-thumbnail.webp',
+      desktopWebpSmall: 'assets/clashframe-thumbnail-800.webp',
+      desktopFallback: 'assets/clashframe-thumbnail.jpg',
+      mobileWebp: 'assets/clashframe-mobile.webp',
+      desktopAlt: 'CLASHFRAME esports clip battle arena desktop view showing angular Anton typography, orange and cyan accents, live feed ticker, and animated 3D golden championship trophy',
+      mobileAlt: 'CLASHFRAME mobile interface showing responsive headline, Viewer role controls, CTA stack, and 3D championship trophy',
+      caseStudy: {
+        overview:
+          'CLASHFRAME is a self-initiated esports broadcast and community clip competition platform where creators organize head-to-head video battles, run single-elimination tournaments, inspect 3D trophies, manage live overlays, and let audiences vote inside an arena interface.',
+        disclosure:
+          'Concept project running in client-side Demo Mode with fictional competitors, procedural gameplay clips, and browser localStorage persistence (clashframe_demo_state_v4). No real-money wagering, deposits, or live backend database are connected in the hosted preview.',
+        objectives: [
+          'Build an authentic esports broadcast identity powered by angular panels, industrial grids, Anton display type, and opposing Orange vs. Blue team polarity.',
+          'Deliver a complete end-to-end competition lifecycle — from 5-step creation wizard and dual-player voting to reconciled brackets, rankings, trophies, and OBS overlays.',
+          'Keep default visitors safely in Viewer Mode while offering optional Creator and Moderator demo perspectives without exposing developer jargon.',
+        ],
+        audience:
+          'Streamers, gaming creators, esports organizers, and community managers looking for interactive clip battle hubs and broadcast overlays.',
+        role: 'Product Architecture, Esports UI/UX Design, 3D Trophy Integration & Full-Stack Frontend Engineering',
+        features: [
+          'Animated `ClashFrame.glb` 3D championship trophy with Victory animation, dual orange/cyan PMREM studio lighting, drag-to-rotate, fullscreen Inspect mode, and PNG fallback',
+          '12 distinct procedural 720p H.264 gameplay clips with extracted posters, WebVTT captions, and muxed procedural AAC sound effects (muted by default)',
+          'Cinematic head-to-head Battle Arena with synced opposing-player auto-pause, Cinema Mode, mobile clip switcher, and 5 consistent battle states (`scheduled`, `active`, `completed`, `draw`, `cancelled`)',
+          'Single-source tournament bracket engine (`tournamentEngine.ts`) supporting 4/8/16/32 teams with full non-truncated round labels, zoom/pan, and verified winner advancement',
+          '16 fictional competitors with custom illustrated SVG avatars, searchable Community Rankings, and a Trophy Room with 6 distinct 3D trophy geometries',
+          '5-step Host a Battle creation wizard with live preview, Creator Control Room analytics, and transparent OBS Overlay Studio supporting `1920×1080` and `1280×720` previews',
+        ],
+        stack: ['React 19', 'TypeScript', 'Vite', 'Three.js', 'Tailwind CSS v4', 'Supabase SQL (Migrations)'],
+        designDecisions: [
+          'Native Three.js + GLTFLoader with PMREM 8-panel studio lighting renders the supplied `ClashFrame.glb` faithfully on a transparent background while capping DPR on mobile.',
+          'All match records, vote counts, advancing winners, rankings, and trophy totals derive from one authoritative dataset so battle pages, brackets, dashboards, and overlays never drift.',
+          'Public UI copy replaces internal database jargon with clear viewer-facing language (`One vote per participant`, `Battle started`, `Voting ends in`).',
+        ],
+        challenges: [
+          {
+            title: 'Eliminating bracket and battle data drift',
+            solution:
+              'Replaced hardcoded bracket overrides with a single-source `tournamentEngine.ts` + auto-reconciling demo store (`clashframe_demo_state_v4`). Verified across 9/9 automated logic tests simulating 4/8/16/32-team tournaments, draws, duplicate votes, double-advancement guards, and refresh persistence.',
+          },
+          {
+            title: 'Replacing abstract placeholders with real moving footage',
+            solution:
+              'Generated 12 distinct 720p procedural 3D gameplay clips matching their titles and categories, complete with poster frames, WebVTT captions, and original procedural AAC SFX audio tracks that remain muted until toggled.',
+          },
+          {
+            title: 'Keeping the 3D hero trophy responsive without blocking mobile controls',
+            solution:
+              'Integrated the embedded `Victory` clip with clean Play/Pause and fullscreen Inspect controls anchored off the trophy rim on mobile, DPR clamping (`1.35×`), and an automatic static PNG fallback if WebGL is unavailable.',
+          },
+        ],
+        simulationNote: {
+          simulated: [
+            'Demo Mode runs locally in localStorage with 16 fictional competitors, simulated vote histories, and role switching (Viewer / Creator / Moderator)',
+            'Procedural gameplay clips stand in for user-uploaded creator footage; no external media servers or live viewer WebSockets are connected',
+            'OBS overlay settings synchronize locally in browser storage rather than across separate devices in the hosted demo',
+          ],
+          ready: [
+            'Supabase PostgreSQL schema and SQL migrations (001–003) prepared with RLS policies, unique vote constraints, cancelled status support, and DB double-advance guards',
+            'Automated tournament logic verification suite (npm test) passing 9/9 simulations across 4–32 competitor brackets',
+            'Relative-path Vite build deployed cleanly under /projects/clashframe/ with transparent OBS overlay routes',
+          ],
+        },
+      },
+    },
   ],
 
   // 5 Services advertised honestly (no fake pricing or guaranteed timelines).
