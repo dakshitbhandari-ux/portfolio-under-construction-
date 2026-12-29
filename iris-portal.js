@@ -13,7 +13,14 @@
   if (!trigger || !hero || !irisBall || !irisPivot) return;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Update resting pupil reflection if visitor completed the Secret Ending!
+  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=9';
+  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=9';
+  const WARP_VIDEO_URL = './assets/beyond-the-iris/warp-transition.mp4?v=5';
+  const BRIDGE_IMG_URL = './assets/beyond-the-iris/video-bridge.jpg?v=1';
+  const FALLBACK_BG_URL = './assets/beyond-the-iris/fallback-forest.jpg?v=1';
+  const STORAGE_KEY = 'pixelhaus_beyond_the_iris_v1';
+
+  // Restore subtle universe reflection inside resting pupil if Secret Ending was completed!
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
     if (saved && saved.secretSeen) {
@@ -22,13 +29,6 @@
   } catch {}
 
   window.__IRIS_MARK_AWAKENED__ = () => hero.classList.add('iris-universe-awakened');
-
-  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=8';
-  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=8';
-  const WARP_VIDEO_URL = './assets/beyond-the-iris/warp-transition.mp4?v=5';
-  const BRIDGE_IMG_URL = './assets/beyond-the-iris/video-bridge.jpg?v=1';
-  const FALLBACK_BG_URL = './assets/beyond-the-iris/fallback-forest.jpg?v=1';
-  const STORAGE_KEY = 'pixelhaus_beyond_the_iris_v1';
 
   const ICON_VOL_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
   const ICON_VOL_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
@@ -67,7 +67,7 @@
   const hoverCue = document.createElement('div');
   hoverCue.className = 'iris-hover-cue';
   hoverCue.setAttribute('aria-hidden', 'true');
-  hoverCue.textContent = 'Enter Beyond the Iris';
+  hoverCue.innerHTML = '<span>Enter Beyond the Iris</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
   document.body.appendChild(hoverCue);
 
   let preloadedMod = null;
@@ -554,8 +554,19 @@
       fx.appendChild(entryHud);
 
       let skippedEarly = false;
+      let abortedEarly = false;
+      const onEntryKey = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          abortedEarly = true;
+        } else if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          skippedEarly = true;
+        }
+      };
+      window.addEventListener('keydown', onEntryKey);
       entrySkip.addEventListener('click', () => { skippedEarly = true; });
-      window.setTimeout(() => { if (!skippedEarly && entryHud.isConnected) entryHud.classList.add('is-visible'); }, 260);
+      window.setTimeout(() => { if (!skippedEarly && !abortedEarly && entryHud.isConnected) entryHud.classList.add('is-visible'); }, 260);
 
       document.body.appendChild(fx);
       const ctx = cv.getContext('2d');
@@ -682,7 +693,12 @@
           }
         }
 
-        if (skippedEarly || elapsed >= 2.38) {
+        if (abortedEarly) {
+          window.removeEventListener('keydown', onEntryKey);
+          fx.remove();
+          resolve(null);
+        } else if (skippedEarly || elapsed >= 2.38) {
+          window.removeEventListener('keydown', onEntryKey);
           resolve(fx);
         } else {
           window.requestAnimationFrame(step);
@@ -1045,6 +1061,10 @@
     if (!prefersReducedMotion) {
       // Phase 2: Continuous shot from eyeball -> darkness -> distant starlight
       const fx = await playChoreographedEntry();
+      if (!fx) {
+        restorePortfolio({ blink: true, focusTrigger: true });
+        return;
+      }
 
       // Single soft moonlight flash bridging directly into the cycling cinematic
       const softFlash = document.createElement('div');

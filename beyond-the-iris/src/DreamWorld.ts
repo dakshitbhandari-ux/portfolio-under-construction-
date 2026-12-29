@@ -62,6 +62,7 @@ export class DreamWorldController {
   private boundResize = () => this.onResize();
   private boundPointerLockChange = () => this.onPointerLockChange();
   private boundMouseMove = (e: MouseEvent) => this.onMouseMove(e);
+  private boundMouseUp = () => { this.isDragging = false; };
   private boundContextLost = (e: Event) => {
     e.preventDefault();
     if (this.disposed) return;
@@ -246,9 +247,17 @@ export class DreamWorldController {
   private setupPostProcessing(): void {
     if (this.composer) { this.composer.dispose(); this.composer = null; this.bloomPass = null; }
     if (this.save.quality === 'low' || this.opts.reducedMotion) return;
-    const composer = new EffectComposer(this.renderer);
+    const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+      type: THREE.HalfFloatType,
+    });
+    const composer = new EffectComposer(this.renderer, rt);
     composer.addPass(new RenderPass(this.scene, this.camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), this.save.quality === 'high' ? 0.34 : 0.22, 0.48, 0.85);
+    const bloom = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      this.save.quality === 'high' ? 0.28 : 0.18,
+      0.42,
+      1.05
+    );
     composer.addPass(bloom);
     this.composer = composer;
     this.bloomPass = bloom;
@@ -276,7 +285,7 @@ export class DreamWorldController {
     this.composer?.setSize(w, h);
     this.bloomPass?.setSize(w, h);
     if (this.world.flowerMat.uniforms.uPixelRatio) this.world.flowerMat.uniforms.uPixelRatio.value = Math.min(pr, 2);
-    if (this.world.flowerMat.uniforms.uMaxPx) this.world.flowerMat.uniforms.uMaxPx.value = w <= 640 ? 11.0 : 15.0;
+    if (this.world.flowerMat.uniforms.uMaxPx) this.world.flowerMat.uniforms.uMaxPx.value = w <= 640 ? 8.0 : 11.5;
     this.ui.updateResponsiveUI();
   }
 
@@ -298,7 +307,7 @@ export class DreamWorldController {
       if (this.ui.isModalOpen()) return;
       this.audio.init(); this.isDragging = true; this.dragX = e.clientX; this.dragY = e.clientY;
     });
-    window.addEventListener('mouseup', () => { this.isDragging = false; });
+    window.addEventListener('mouseup', this.boundMouseUp);
     canvas.addEventListener('dblclick', () => this.requestPointerLook());
 
     let lookTouchId: number | null = null; let lastTx = 0; let lastTy = 0;
@@ -570,10 +579,10 @@ export class DreamWorldController {
         const d = Math.hypot(this.player.x - isl.x, this.player.z - isl.z);
         if (d <= isl.radius + 2.5 && d < bestIslDist) { bestIslDist = d; currentIsland = isl; }
       }
-      if (this.save.secretUnlocked && this.player.z < -111.5 && Math.abs(this.player.x) < 12) {
+      if (this.save.secretUnlocked && this.player.z < -108.5 && Math.abs(this.player.x) < 12) {
         currentIsland = { id: 'sanctuary', label: 'Lucid Sanctuary', subtitle: 'Heart of the Iris', x: 0, y: 9.8, z: -118, radius: 10, color: '#3DE0A8' };
-      } else if (currentIsland?.id === 'workshop-spire') {
-        currentIsland = { ...currentIsland, label: 'Chrono-Reverse Dial', subtitle: 'Where Time Runs Backwards' };
+      } else if (Math.hypot(this.player.x - 56.5, this.player.z + 26.5) < 9.5) {
+        currentIsland = { id: 'workshop-spire', label: 'Chrono-Reverse Dial', subtitle: 'Where Time Runs Backwards', x: 56.5, y: 4.0, z: -26.5, radius: 4, color: '#FFE6A3' };
       }
       if (currentIsland) this.ui.showZoneBanner(currentIsland);
       this.ui.updateMap(this.player.x, this.player.z, this.player.yaw);
@@ -623,6 +632,7 @@ export class DreamWorldController {
     window.removeEventListener('resize', this.boundResize);
     document.removeEventListener('pointerlockchange', this.boundPointerLockChange);
     document.removeEventListener('mousemove', this.boundMouseMove);
+    window.removeEventListener('mouseup', this.boundMouseUp);
     this.ui.canvas.removeEventListener('webglcontextlost', this.boundContextLost);
 
     this.envRT?.dispose();

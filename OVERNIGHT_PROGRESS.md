@@ -66,5 +66,25 @@
      - Mushrooms: clustered curved stems + varied angled caps + warm-cyan underside glow.
   9. **Material Diversity, Video-to-World Nebula Continuity & Props**: 4+ distinct dual-scale biome textures (zero universal quilted wave tile!), flat organic mossy flagstones with zero grid moiré, grass exclusion around every hard surface, overhead multicolored **nebula Milky Way ribbon** + **real sparkling wildflower dots** bridging `warp-transition.mp4` into `Origin`, tighter particle sizes + warm-gold/emerald bokeh, **GLSL swirling Origin Memory Portal**, **ornate beveled Clock with chapter ring, ticks & brass gears** (zero `VI` overlap), Archive concave pedestal arc + unobstructed `KAIRO`, Workshop glowing projector beams, crisp contrast-stroked center reticle, icon tooltips, and grounded contact shadows + rim-lit unobstructed bike.
 
-### Iteration 4 — Massive Environmental, Material, Continuity & Landmark Elevation
-- Status: In progress.
+### Iteration 4 — Massive Environmental, Material, Continuity & Landmark Elevation (Completed `03:09 IST`)
+- **Build:** `iris-world.js` `812K`, `iris-world.css` `12K`, `436ms`, `0` TS errors, `0` console errors.
+- **Matrix Result (`matrix_iter4.mjs`):** `18/18` shots captured in `iris-iter4/`:
+  - **ALL 4 viewfinder brackets** rendered cleanly (`998..1366` inside `1440px`, `bw: 3px`).
+  - **11/11 EXACT zone titles** (`Chrono-Reverse Dial`, `Lucid Sanctuary`, `Misty Waterfall`, `Hidden Grotto`, `Outer Drift Ledge`).
+  - `sanctuaryToastVisible: false`.
+  - `375×667`: `touchVisible: true`, `pillH: 44`, `useBtn: "Use"`, Welcome Stele 100% unclipped!
+  - `1920×1080`: `titleVisible: true`, `controlsVisible: true`, all 4 live projects visible in Archive (including ClashFrame).
+  - **`awakenedBeforeReload: true` AND `awakenedAfterReload: true`** (fixed `STORAGE_KEY` TDZ bug in `iris-portal.js`!).
+  - **`consoleErrors: []`**.
+- **Self-Audit Polish Queue for Iteration 5:**
+  - `00-eye-hover.png`: drop `.iris-hover-cue` ~28px below 4th bracket `┘`.
+  - `00b-entry-mid.png`: hide `.iris-hover-cue` during `body.iris-entry-dim` & lock radial streaks to `startCoords`.
+  - `isl-07-waterfall.png` & `isl-03-archive.png`: swap non-indexed `IcosahedronGeometry` rocks to smooth displaced `SphereGeometry(r, 24, 18)`.
+  - `isl-08-hidden-grotto.png`: replace `ConeGeometry` crystal with bicone prism jewel + raise crystal slightly & refine grotto backdrop sightline.
+  - `isl-09-astronaut.png`: smooth tapered capsule limbs + rounded shoulder/helmet ear pods + gentle zero-G lean.
+  - `isl-11-sanctuary.png`: add slim gold pin cradles under the 4 floating monolith orbs.
+  - `isl-03-archive.png`: widen grass exclusion radius to `2.8` so zero blades graze `CLASHFRAME` nameplate.
+  - Capture actual mid-pullback `12-secret-ending-mid.png` in dedicated `no-preference` run + run full Iteration 5 stress/leak/audio/Escape/fallback/7-viewport hardening suite!
+
+### Iteration 5 — Micro-Polish, Secret Ending Mid-Shot & Stress/Hardening Suite
+- Status: In progress (awaiting independent `iris-reviewer` #4 scorecard).

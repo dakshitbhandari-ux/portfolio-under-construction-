@@ -5,6 +5,7 @@ import {
   createCodeTexture,
   createCrescentPlanetMaterial,
   createDreamSkyMaterial,
+  createFlagstoneTextures,
   createFlowerMaterial,
   createFoliageSprayTexture,
   createGlowSpriteTexture,
@@ -13,6 +14,8 @@ import {
   createGroundTextures,
   createIrisVortexMaterial,
   createOceanMaterial,
+  createOriginPortalMaterial,
+  createRegolithTextures,
   createRockTextures,
   createSplashPoolMaterial,
   createStoneTextures,
@@ -105,8 +108,36 @@ function makeCanvasTexture(
   return tex;
 }
 
+/**
+ * Smoothly tapered TubeGeometry along any CatmullRom spline (kills blunt pipe-joint tree seams!)
+ */
+function createTaperedTube(
+  curve: THREE.CatmullRomCurve3,
+  tubularSegments: number,
+  rStart: number,
+  rEnd: number,
+  radialSegments = 10
+): THREE.BufferGeometry {
+  const geo = new THREE.TubeGeometry(curve, tubularSegments, 1.0, radialSegments, false);
+  const pos = geo.attributes.position;
+  const v = new THREE.Vector3();
+  const cPt = new THREE.Vector3();
+  for (let i = 0; i <= tubularSegments; i++) {
+    const t = i / tubularSegments;
+    const rad = rStart + (rEnd - rStart) * Math.pow(t, 0.85) + (t < 0.14 ? (1 - t / 0.14) * rStart * 0.35 : 0);
+    curve.getPointAt(t, cPt);
+    for (let j = 0; j <= radialSegments; j++) {
+      const idx = i * (radialSegments + 1) + j;
+      v.fromBufferAttribute(pos, idx).sub(cPt).normalize().multiplyScalar(rad).add(cPt);
+      pos.setXYZ(idx, v.x, v.y, v.z);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function createIslandGeometry(radius: number, seed: number): THREE.BufferGeometry {
-  const topGeo = new THREE.CylinderGeometry(radius, radius * 0.85, 1.5, 42, 3);
+  const topGeo = new THREE.CylinderGeometry(radius, radius * 0.85, 1.5, 48, 3);
   topGeo.translate(0, -0.75, 0);
   const pos = topGeo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -117,15 +148,15 @@ function createIslandGeometry(radius: number, seed: number): THREE.BufferGeometr
     const dist = Math.hypot(x, z);
     const ripple =
       Math.sin(angle * 5 + seed) * 0.068 +
-      Math.cos(angle * 9 - seed * 1.4) * 0.04 +
-      Math.sin(angle * 13 + seed * 0.7) * 0.018;
+      Math.cos(angle * 9 - seed * 1.4) * 0.036 +
+      Math.sin(angle * 13 + seed * 0.7) * 0.016;
     if (dist > 0.2) {
       pos.setX(i, x * (1 + ripple));
       pos.setZ(i, z * (1 + ripple));
     }
     if (y > -0.1) {
       const norm = Math.min(1, dist / radius);
-      pos.setY(i, Math.cos(norm * Math.PI * 0.5) * 0.35 + Math.sin(x * 0.22 + z * 0.18 + seed) * 0.06 * norm);
+      pos.setY(i, Math.cos(norm * Math.PI * 0.5) * 0.35 + Math.sin(x * 0.2 + z * 0.16 + seed) * 0.05 * norm);
     }
   }
   topGeo.computeVertexNormals();
@@ -133,7 +164,7 @@ function createIslandGeometry(radius: number, seed: number): THREE.BufferGeometr
 }
 
 function createUndersideGeometry(radius: number, depth: number, seed: number): THREE.BufferGeometry {
-  const geo = new THREE.ConeGeometry(radius * 0.88, depth, 28, 7);
+  const geo = new THREE.ConeGeometry(radius * 0.88, depth, 32, 8);
   geo.rotateX(Math.PI);
   geo.translate(0, -1.4 - depth * 0.5, 0);
   const pos = geo.attributes.position;
@@ -144,21 +175,18 @@ function createUndersideGeometry(radius: number, depth: number, seed: number): T
     const t = Math.max(0, Math.min(1, (-y - 1.4) / depth));
     const a = Math.atan2(z, x);
     const crag =
-      (Math.sin(a * 4 + y * 0.32 + seed) * 0.22 +
-        Math.cos(a * 7 - y * 0.28 + seed * 2.1) * 0.12 +
-        Math.sin(a * 11 + seed) * 0.05) *
-      (1 - t * 0.56);
+      (Math.sin(a * 4 + y * 0.3 + seed) * 0.2 +
+        Math.cos(a * 7 - y * 0.26 + seed * 2.1) * 0.1 +
+        Math.sin(a * 11 + seed) * 0.04) *
+      (1 - t * 0.58);
     pos.setX(i, x * (1 + crag));
     pos.setZ(i, z * (1 + crag));
-    pos.setY(i, y + Math.sin(t * Math.PI * 5 + seed) * 0.48 * (1 - t));
+    pos.setY(i, y + Math.sin(t * Math.PI * 4 + seed) * 0.42 * (1 - t));
   }
   geo.computeVertexNormals();
   return geo;
 }
 
-/**
- * Multi-layered jagged horizon ridge ring (replaces sharp ConeGeometry pyramids!)
- */
 function createHorizonRidgeRing(radius: number, baseH: number, seed: number): THREE.BufferGeometry {
   const segs = 128;
   const geo = new THREE.CylinderGeometry(radius, radius * 1.02, baseH, segs, 1, true);
@@ -181,14 +209,14 @@ function createHorizonRidgeRing(radius: number, baseH: number, seed: number): TH
   return geo;
 }
 
-function createSculptedRockGeometry(r: number, seed: number): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(r, 2);
+function createSculptedRockGeometry(r: number, seed: number, detail = 3): THREE.BufferGeometry {
+  const geo = new THREE.IcosahedronGeometry(r, detail);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const d = 1 + Math.sin(x * 1.8 + seed) * 0.14 + Math.cos(y * 2.2 - seed) * 0.1 + Math.sin(z * 1.9 + seed * 2) * 0.12;
+    const d = 1 + Math.sin(x * 1.6 + seed) * 0.13 + Math.cos(y * 2.0 - seed) * 0.09 + Math.sin(z * 1.7 + seed * 2) * 0.11;
     pos.setXYZ(i, x * d, y * d * 0.82, z * d);
   }
   geo.computeVertexNormals();
@@ -200,14 +228,14 @@ function buildSculptedBicycle(
   trackMat: <T extends THREE.Material>(m: T) => T
 ): THREE.Group {
   const bike = new THREE.Group();
-  const frameMat = trackMat(new THREE.MeshStandardMaterial({ color: '#394654', roughness: 0.3, metalness: 0.85 }));
-  const chromeMat = trackMat(new THREE.MeshStandardMaterial({ color: '#C2D4E0', roughness: 0.18, metalness: 0.94 }));
-  const tireMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1F252C', roughness: 0.85, metalness: 0.08 }));
-  const saddleMat = trackMat(new THREE.MeshStandardMaterial({ color: '#4A3122', roughness: 0.82 }));
+  const frameMat = trackMat(new THREE.MeshStandardMaterial({ color: '#4E6275', emissive: '#0E2428', emissiveIntensity: 0.35, roughness: 0.26, metalness: 0.86 }));
+  const chromeMat = trackMat(new THREE.MeshStandardMaterial({ color: '#DCE9F2', emissive: '#162832', emissiveIntensity: 0.22, roughness: 0.16, metalness: 0.96 }));
+  const tireMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1B2229', roughness: 0.86, metalness: 0.08 }));
+  const saddleMat = trackMat(new THREE.MeshStandardMaterial({ color: '#5A3A28', roughness: 0.8 }));
 
-  const wheelGeo = trackGeo(new THREE.TorusGeometry(0.42, 0.036, 10, 32));
-  const rimGeo = trackGeo(new THREE.TorusGeometry(0.385, 0.015, 8, 32));
-  const hubGeo = trackGeo(new THREE.CylinderGeometry(0.038, 0.038, 0.1, 10));
+  const wheelGeo = trackGeo(new THREE.TorusGeometry(0.42, 0.038, 12, 36));
+  const rimGeo = trackGeo(new THREE.TorusGeometry(0.382, 0.016, 10, 36));
+  const hubGeo = trackGeo(new THREE.CylinderGeometry(0.04, 0.04, 0.1, 10));
   hubGeo.rotateX(Math.PI / 2);
 
   [-0.58, 0.58].forEach((wx) => {
@@ -217,14 +245,14 @@ function buildSculptedBicycle(
     wg.add(new THREE.Mesh(rimGeo, chromeMat));
     wg.add(new THREE.Mesh(hubGeo, chromeMat));
     for (let s = 0; s < 8; s++) {
-      const sp = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.005, 0.005, 0.76, 4)), chromeMat);
+      const sp = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.008, 0.008, 0.76, 5)), chromeMat);
       sp.rotation.z = (s / 8) * Math.PI;
       wg.add(sp);
     }
     bike.add(wg);
   });
 
-  const addTube = (a: THREE.Vector3, b: THREE.Vector3, rad = 0.022, mat = frameMat) => {
+  const addTube = (a: THREE.Vector3, b: THREE.Vector3, rad = 0.025, mat = frameMat) => {
     bike.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 2, rad, 8, false)), mat));
   };
 
@@ -235,38 +263,25 @@ function buildSculptedBicycle(
   const headTop = new THREE.Vector3(0.38, 0.96, 0);
   const headBot = new THREE.Vector3(0.43, 0.82, 0);
 
-  addTube(rearHub, bb, 0.018);
-  addTube(rearHub, seatTop, 0.016);
-  addTube(bb, seatTop, 0.024);
-  addTube(bb, headBot, 0.026);
-  addTube(seatTop, headTop, 0.022);
-  addTube(headBot, headTop, 0.026);
-  addTube(headBot, frontHub, 0.018, chromeMat);
+  addTube(rearHub, bb, 0.02); addTube(rearHub, seatTop, 0.018); addTube(bb, seatTop, 0.026);
+  addTube(bb, headBot, 0.028); addTube(seatTop, headTop, 0.024); addTube(headBot, headTop, 0.028);
+  addTube(headBot, frontHub, 0.02, chromeMat);
   const stemTop = new THREE.Vector3(0.41, 1.12, 0);
-  addTube(headTop, stemTop, 0.018, chromeMat);
+  addTube(headTop, stemTop, 0.02, chromeMat);
   const barCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.35, 1.11, -0.26),
-    new THREE.Vector3(0.42, 1.13, -0.14),
-    stemTop,
-    new THREE.Vector3(0.42, 1.13, 0.14),
-    new THREE.Vector3(0.35, 1.11, 0.26),
+    new THREE.Vector3(0.35, 1.11, -0.26), new THREE.Vector3(0.42, 1.13, -0.14),
+    stemTop, new THREE.Vector3(0.42, 1.13, 0.14), new THREE.Vector3(0.35, 1.11, 0.26),
   ]);
-  bike.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(barCurve, 14, 0.016, 7, false)), chromeMat));
-  addTube(seatTop, new THREE.Vector3(-0.29, 1.06, 0), 0.016, chromeMat);
+  bike.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(barCurve, 14, 0.018, 8, false)), chromeMat));
+  addTube(seatTop, new THREE.Vector3(-0.29, 1.06, 0), 0.018, chromeMat);
   const saddle = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.048, 0.13)), saddleMat);
-  saddle.position.set(-0.31, 1.07, 0);
-  bike.add(saddle);
+  saddle.position.set(-0.31, 1.07, 0); bike.add(saddle);
 
-  const lamp = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.052, 12, 10)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' })));
-  lamp.position.set(0.48, 0.99, 0);
-  bike.add(lamp);
-
+  const lamp = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.056, 12, 10)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' })));
+  lamp.position.set(0.48, 0.99, 0); bike.add(lamp);
   return bike;
 }
 
-/**
- * Adds organic curved leaf-spray foliage cards to a tree (zero cracked icosphere blobs!)
- */
 function addLeafSprayCanopy(
   parent: THREE.Group,
   centerY: number,
@@ -279,13 +294,13 @@ function addLeafSprayCanopy(
   const inst = new THREE.InstancedMesh(cardGeo, leafCardMat, count);
   const d = new THREE.Object3D();
   const c = new THREE.Color();
-  const palette = ['#194D3C', '#246652', '#35806E', '#579E8D'];
+  const palette = ['#194E3E', '#266D57', '#388570', '#63A896'];
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2;
     const r = Math.pow(Math.random(), 0.65) * spreadR;
-    const y = centerY + Math.cos((r / Math.max(0.1, spreadR)) * Math.PI * 0.5) * spreadY + (Math.random() - 0.5) * 1.9;
+    const y = centerY + Math.cos((r / Math.max(0.1, spreadR)) * Math.PI * 0.5) * spreadY + (Math.random() - 0.5) * 1.8;
     d.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
-    d.rotation.set((Math.random() - 0.5) * 1.2, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.8);
+    d.rotation.set((Math.random() - 0.5) * 1.15, Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.75);
     const sc = 0.85 + Math.random() * 0.95;
     d.scale.set(sc * 1.15, sc, sc);
     d.updateMatrix();
@@ -311,31 +326,31 @@ function buildTwistedSentinelTree(
   const g = new THREE.Group();
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, -0.35, 0),
-    new THREE.Vector3(Math.sin(seed) * 0.42, height * 0.35, Math.cos(seed) * 0.32),
-    new THREE.Vector3(-Math.cos(seed) * 0.5, height * 0.68, Math.sin(seed * 2) * 0.38),
-    new THREE.Vector3(Math.sin(seed * 1.4) * 0.25, height * 0.92, -Math.cos(seed) * 0.18),
+    new THREE.Vector3(Math.sin(seed) * 0.44, height * 0.34, Math.cos(seed) * 0.3),
+    new THREE.Vector3(-Math.cos(seed) * 0.46, height * 0.68, Math.sin(seed * 2) * 0.34),
+    new THREE.Vector3(Math.sin(seed * 1.4) * 0.22, height * 0.9, -Math.cos(seed) * 0.16),
   ]);
-  g.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(curve, 14, 0.32 + (height > 7.5 ? 0.1 : 0.04), 9, false)), barkMat));
+  g.add(new THREE.Mesh(trackGeo(createTaperedTube(curve, 16, 0.46, 0.15, 10)), barkMat));
 
-  // Tapered flared root buttresses blending softly into ground
+  // Tapered organic flared root buttresses blending softly into ground!
   for (let r = 0; r < 5; r++) {
     const a = (r / 5) * Math.PI * 2 + seed;
     const rc = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(a) * 0.18, 0.95, Math.sin(a) * 0.18),
-      new THREE.Vector3(Math.cos(a) * 0.72, 0.26, Math.sin(a) * 0.72),
-      new THREE.Vector3(Math.cos(a) * 1.45, -0.22, Math.sin(a) * 1.45),
+      new THREE.Vector3(Math.cos(a) * 0.08, 1.0, Math.sin(a) * 0.08),
+      new THREE.Vector3(Math.cos(a) * 0.62, 0.28, Math.sin(a) * 0.62),
+      new THREE.Vector3(Math.cos(a) * 1.38, -0.18, Math.sin(a) * 1.38),
     ]);
-    g.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(rc, 6, 0.15, 6, false)), barkMat));
+    g.add(new THREE.Mesh(trackGeo(createTaperedTube(rc, 8, 0.22, 0.04, 7)), barkMat));
   }
   for (let b = 0; b < 4; b++) {
     const a = (b / 4) * Math.PI * 2 + seed * 1.3;
-    const tip = new THREE.Vector3(Math.cos(a) * (1.7 + (b % 2) * 0.6), height * (0.82 + (b % 2) * 0.08), Math.sin(a) * (1.7 + (b % 2) * 0.5));
+    const tip = new THREE.Vector3(Math.cos(a) * (1.85 + (b % 2) * 0.6), height * (0.82 + (b % 2) * 0.08), Math.sin(a) * (1.85 + (b % 2) * 0.5));
     const bc = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, height * 0.64, 0),
-      tip.clone().multiplyScalar(0.55).setY(height * 0.78),
+      new THREE.Vector3(Math.sin(seed) * 0.1, height * 0.62, Math.cos(seed) * 0.08),
+      tip.clone().multiplyScalar(0.55).setY(height * 0.77),
       tip,
     ]);
-    g.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(bc, 6, 0.11, 6, false)), barkMat));
+    g.add(new THREE.Mesh(trackGeo(createTaperedTube(bc, 8, 0.16, 0.03, 7)), barkMat));
   }
 
   addLeafSprayCanopy(g, height * 0.85, 3.2, 1.8, quality === 'low' ? 18 : 30, cardGeo, leafCardMat);
@@ -363,19 +378,32 @@ export function buildDreamWorld(
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => { geometries.push(g); return g; };
   const trackMat = <T extends THREE.Material>(m: T): T => { materials.push(m); return m; };
 
+  // Distinct Biome PBR Texture Sets (zero universal quilted wave tile!)
   const barkTex = createBarkTextures();
   const rockTex = createRockTextures();
   const stoneTex = createStoneTextures();
+  const flagstoneTex = createFlagstoneTextures();
   const groundTex = createGroundTextures();
-  [barkTex, rockTex, stoneTex, groundTex].forEach((set) => {
+  const regolithTex = createRegolithTextures();
+  [barkTex, rockTex, stoneTex, flagstoneTex, groundTex, regolithTex].forEach((set) => {
     trackTex(set.map); trackTex(set.normalMap); trackTex(set.roughnessMap);
   });
+
   const foliageTex = trackTex(createFoliageSprayTexture());
   const wingTex = trackTex(createButterflyWingTexture());
   const glowTex = trackTex(createGlowSpriteTexture('#E4F5FF', 'rgba(120,220,232,0)'));
   const goldGlowTex = trackTex(createGlowSpriteTexture('#FFE6A3', 'rgba(255,230,163,0)'));
   const cyanGlowTex = trackTex(createGlowSpriteTexture('#78DCE8', 'rgba(120,220,232,0)'));
   const jadeGlowTex = trackTex(createGlowSpriteTexture('#3DE0A8', 'rgba(61,224,168,0)'));
+  const shadowTex = trackTex(
+    makeCanvasTexture(128, 128, (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(2, 5, 8, 0.72)');
+      g.addColorStop(0.55, 'rgba(2, 5, 8, 0.34)');
+      g.addColorStop(1, 'rgba(2, 5, 8, 0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    })
+  );
 
   const moonDir = new THREE.Vector3(0.32, 0.34, -0.88).normalize();
   const skyMat = trackMat(createDreamSkyMaterial(moonDir));
@@ -387,150 +415,94 @@ export function buildDreamWorld(
   const splashPoolMat = trackMat(createSplashPoolMaterial());
   const godRayMat = trackMat(createGodRayMaterial());
   const vortexMat = trackMat(createIrisVortexMaterial());
+  const originPortalMat = trackMat(createOriginPortalMaterial());
 
-  // Lifted matte PBR materials so NO hero asset crushes to pure #000000!
-  const rockMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#FFFFFF',
-      map: rockTex.map,
-      normalMap: rockTex.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: rockTex.roughnessMap,
-      roughness: 0.94,
-      metalness: 0.0,
-      flatShading: false,
-    })
-  );
-  const mossTopMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#9CB8AE',
-      map: groundTex.map,
-      normalMap: groundTex.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughnessMap: groundTex.roughnessMap,
-      roughness: 0.98,
-      metalness: 0.0,
-    })
-  );
-  const barkMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#B8B6AC',
-      emissive: '#102420',
-      emissiveIntensity: 0.25,
-      map: barkTex.map,
-      normalMap: barkTex.normalMap,
-      normalScale: new THREE.Vector2(0.95, 0.95),
-      roughnessMap: barkTex.roughnessMap,
-      roughness: 0.92,
-      metalness: 0.02,
-    })
-  );
+  const rockMat = trackMat(new THREE.MeshStandardMaterial({
+    color: '#D2DCE4', map: rockTex.map, normalMap: rockTex.normalMap, normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: rockTex.roughnessMap, roughness: 0.78, metalness: 0.04, flatShading: false,
+  }));
+  const mossTopMat = trackMat(new THREE.MeshStandardMaterial({
+    color: '#95B5A9', map: groundTex.map, normalMap: groundTex.normalMap, normalScale: new THREE.Vector2(0.28, 0.28),
+    roughnessMap: groundTex.roughnessMap, roughness: 0.98, metalness: 0.0,
+  }));
+  const regolithMat = trackMat(new THREE.MeshStandardMaterial({
+    color: '#CBD4DF', map: regolithTex.map, normalMap: regolithTex.normalMap, normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: regolithTex.roughnessMap, roughness: 0.95, metalness: 0.0,
+  }));
+  const barkMat = trackMat(new THREE.MeshStandardMaterial({
+    color: '#B5B0A4', emissive: '#10241E', emissiveIntensity: 0.22,
+    map: barkTex.map, normalMap: barkTex.normalMap, normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: barkTex.roughnessMap, roughness: 0.94, metalness: 0.02,
+  }));
   const leafCardGeo = trackGeo(new THREE.PlaneGeometry(3.4, 3.0));
-  const leafCardMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: foliageTex,
-      alphaTest: 0.28,
-      side: THREE.DoubleSide,
-      emissive: '#0F2E26',
-      emissiveIntensity: 0.38,
-      roughness: 0.9,
-      metalness: 0.0,
-    })
-  );
-  const stonePathMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#FFFFFF',
-      map: stoneTex.map,
-      normalMap: stoneTex.normalMap,
-      normalScale: new THREE.Vector2(0.7, 0.7),
-      roughnessMap: stoneTex.roughnessMap,
-      roughness: 0.9,
-      metalness: 0.04,
-    })
-  );
-  const ashlarMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#DCE4EC',
-      map: stoneTex.map,
-      normalMap: stoneTex.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughnessMap: stoneTex.roughnessMap,
-      roughness: 0.88,
-      metalness: 0.05,
-    })
-  );
-  const darkMetalMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#2C3846',
-      roughness: 0.34,
-      metalness: 0.84,
-    })
-  );
-  const goldTrimMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#EBD395',
-      emissive: '#6E5A30',
-      emissiveIntensity: 0.32,
-      roughness: 0.28,
-      metalness: 0.9,
-    })
-  );
-  const runeMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: '#78DCE8',
-      emissive: '#78DCE8',
-      emissiveIntensity: 1.35,
-      roughness: 0.2,
-    })
-  );
+  const leafCardMat = trackMat(new THREE.MeshStandardMaterial({
+    map: foliageTex, alphaTest: 0.28, side: THREE.DoubleSide,
+    emissive: '#143D30', emissiveIntensity: 0.42, roughness: 0.88, metalness: 0.0,
+  }));
+  const flagstoneMat = trackMat(new THREE.MeshStandardMaterial({
+    color: '#CBD6DF', map: flagstoneTex.map, normalMap: flagstoneTex.normalMap, normalScale: new THREE.Vector2(0.24, 0.24),
+    roughnessMap: flagstoneTex.roughnessMap, roughness: 0.92, metalness: 0.04,
+  }));
+  const ashlarMat = trackMat(new THREE.MeshStandardMaterial({
+    color: '#CCD6DF', map: stoneTex.map, normalMap: stoneTex.normalMap, normalScale: new THREE.Vector2(0.42, 0.42),
+    roughnessMap: stoneTex.roughnessMap, roughness: 0.88, metalness: 0.05,
+  }));
+  const darkMetalMat = trackMat(new THREE.MeshStandardMaterial({ color: '#293542', roughness: 0.32, metalness: 0.86 }));
+  const timberMat = trackMat(new THREE.MeshStandardMaterial({ color: '#3E3228', roughness: 0.9, metalness: 0.04 }));
+  const goldTrimMat = trackMat(new THREE.MeshStandardMaterial({
+    color: '#EBD395', emissive: '#62502A', emissiveIntensity: 0.28, roughness: 0.26, metalness: 0.92,
+  }));
+  const runeMat = trackMat(new THREE.MeshStandardMaterial({ color: '#78DCE8', emissive: '#78DCE8', emissiveIntensity: 1.05, roughness: 0.22 }));
+
+  const addContactShadow = (x: number, y: number, z: number, rx: number, rz = rx, opacity = 0.65) => {
+    const sh = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(rx * 2, rz * 2)),
+      trackMat(new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity, depthWrite: false }))
+    );
+    sh.rotation.x = -Math.PI / 2; sh.position.set(x, y + 0.04, z);
+    root.add(sh);
+  };
 
   // -------------------------------------------------------------------------
-  // 1. Twilight Lighting Rig (Strong moonlight key + emerald bounce + fill)
+  // 1. Calibrated Twilight Lighting Rig
   // -------------------------------------------------------------------------
-  root.add(new THREE.HemisphereLight('#9FD4EB', '#224F42', 1.32));
+  root.add(new THREE.HemisphereLight('#8DC7E2', '#1B4638', 1.18));
 
-  const moonLight = new THREE.DirectionalLight('#D2EEFF', 1.85);
+  const moonLight = new THREE.DirectionalLight('#D2EEFF', 1.95);
   moonLight.position.set(42, 68, -110);
   if (quality === 'high') {
     moonLight.castShadow = true;
-    moonLight.shadow.mapSize.set(1024, 1024);
-    moonLight.shadow.camera.near = 20;
-    moonLight.shadow.camera.far = 260;
-    moonLight.shadow.camera.left = -80;
-    moonLight.shadow.camera.right = 80;
-    moonLight.shadow.camera.top = 80;
-    moonLight.shadow.camera.bottom = -80;
-    moonLight.shadow.bias = -0.0005;
-    moonLight.shadow.normalBias = 0.04;
+    moonLight.shadow.mapSize.set(2048, 2048);
+    moonLight.shadow.camera.near = 20; moonLight.shadow.camera.far = 260;
+    moonLight.shadow.camera.left = -80; moonLight.shadow.camera.right = 80;
+    moonLight.shadow.camera.top = 80; moonLight.shadow.camera.bottom = -80;
+    moonLight.shadow.bias = -0.0005; moonLight.shadow.normalBias = 0.04;
   }
   root.add(moonLight);
 
-  const frontFill = new THREE.DirectionalLight('#8CC8D8', 0.58);
+  const frontFill = new THREE.DirectionalLight('#84C2D4', 0.56);
   frontFill.position.set(-28, 32, 80);
   root.add(frontFill);
 
   // -------------------------------------------------------------------------
-  // 2. Sky Dome, Crescent Planet, Stars, Constellations & Giant Celestial Eye
+  // 2. Nebula Sky Dome, Crescent Planet, Stars, Constellations & Giant Eye
   // -------------------------------------------------------------------------
-  root.add(new THREE.Mesh(trackGeo(new THREE.SphereGeometry(360, 32, 24)), skyMat));
+  root.add(new THREE.Mesh(trackGeo(new THREE.SphereGeometry(360, 48, 32)), skyMat));
 
-  const planetMesh = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(38, 40, 32)), planetMat);
-  planetMesh.position.copy(moonDir.clone().multiplyScalar(248)).add(new THREE.Vector3(-4, 22, 0));
+  const planetMesh = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(36, 48, 36)), planetMat);
+  planetMesh.position.copy(moonDir.clone().multiplyScalar(252)).add(new THREE.Vector3(-4, 28, 0));
   planetMesh.renderOrder = -2;
   root.add(planetMesh);
 
   const planetHalo = new THREE.Sprite(
-    trackMat(new THREE.SpriteMaterial({ map: glowTex, color: '#78DCE8', transparent: true, opacity: 0.2, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))
+    trackMat(new THREE.SpriteMaterial({ map: glowTex, color: '#78DCE8', transparent: true, opacity: 0.16, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))
   );
-  planetHalo.position.copy(planetMesh.position);
-  planetHalo.scale.set(172, 172, 1);
+  planetHalo.position.copy(planetMesh.position); planetHalo.scale.set(164, 164, 1);
   root.add(planetHalo);
 
-  // Starfield
-  const starCount = quality === 'low' ? 1000 : quality === 'medium' ? 1750 : 2600;
-  const starPos = new Float32Array(starCount * 3);
-  const starBasePos = new Float32Array(starCount * 3);
-  const starCol = new Float32Array(starCount * 3);
+  // Refined Starfield
+  const starCount = quality === 'low' ? 1100 : quality === 'medium' ? 1850 : 2800;
+  const starPos = new Float32Array(starCount * 3); const starBasePos = new Float32Array(starCount * 3); const starCol = new Float32Array(starCount * 3);
   const starPalette = [new THREE.Color('#E4F5FF'), new THREE.Color('#FFE6A3'), new THREE.Color('#78DCE8'), new THREE.Color('#3DE0A8')];
   for (let i = 0; i < starCount; i++) {
     const theta = Math.random() * Math.PI * 2;
@@ -539,9 +511,7 @@ export function buildDreamWorld(
     const x = r * Math.sin(phi) * Math.cos(theta);
     const y = r * Math.cos(phi) + 12;
     const z = r * Math.sin(phi) * Math.sin(theta);
-    starPos[i * 3] = starBasePos[i * 3] = x;
-    starPos[i * 3 + 1] = starBasePos[i * 3 + 1] = y;
-    starPos[i * 3 + 2] = starBasePos[i * 3 + 2] = z;
+    starPos[i * 3] = starBasePos[i * 3] = x; starPos[i * 3 + 1] = starBasePos[i * 3 + 1] = y; starPos[i * 3 + 2] = starBasePos[i * 3 + 2] = z;
     const c = starPalette[i % starPalette.length];
     starCol[i * 3] = c.r; starCol[i * 3 + 1] = c.g; starCol[i * 3 + 2] = c.b;
   }
@@ -550,14 +520,12 @@ export function buildDreamWorld(
   starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
   const starField = new THREE.Points(
     starGeo,
-    trackMat(new THREE.PointsMaterial({ size: 1.5, map: glowTex, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))
+    trackMat(new THREE.PointsMaterial({ size: 1.4, map: glowTex, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))
   );
   root.add(starField);
 
   // PHG Constellation (Easter Egg #8)
-  const constGroup = new THREE.Group();
-  constGroup.position.set(18, 86, -68);
-  constGroup.rotation.x = 0.72;
+  const constGroup = new THREE.Group(); constGroup.position.set(18, 88, -68); constGroup.rotation.x = 0.72;
   const phgPts = [
     new THREE.Vector3(-18, -6, 0), new THREE.Vector3(-18, 6, 0), new THREE.Vector3(-18, 6, 0), new THREE.Vector3(-11, 6, 0),
     new THREE.Vector3(-11, 6, 0), new THREE.Vector3(-11, 1, 0), new THREE.Vector3(-11, 1, 0), new THREE.Vector3(-18, 1, 0),
@@ -566,161 +534,115 @@ export function buildDreamWorld(
     new THREE.Vector3(16, 6, 0), new THREE.Vector3(22, 0, 0), new THREE.Vector3(22, 0, 0), new THREE.Vector3(16, -6, 0),
     new THREE.Vector3(16, -6, 0), new THREE.Vector3(10, 0, 0), new THREE.Vector3(16, 2, 0), new THREE.Vector3(16, -2, 0),
   ];
-  const constLineMat = trackMat(new THREE.LineBasicMaterial({ color: '#78DCE8', transparent: true, opacity: 0.28, fog: false }));
+  const constLineMat = trackMat(new THREE.LineBasicMaterial({ color: '#78DCE8', transparent: true, opacity: 0.25, fog: false }));
   constGroup.add(new THREE.LineSegments(trackGeo(new THREE.BufferGeometry().setFromPoints(phgPts)), constLineMat));
-  constGroup.add(new THREE.Points(trackGeo(new THREE.BufferGeometry().setFromPoints(phgPts)), trackMat(new THREE.PointsMaterial({ size: 2.0, map: cyanGlowTex, color: '#E4F5FF', transparent: true, opacity: 0.85, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))));
+  constGroup.add(new THREE.Points(trackGeo(new THREE.BufferGeometry().setFromPoints(phgPts)), trackMat(new THREE.PointsMaterial({ size: 1.9, map: cyanGlowTex, color: '#E4F5FF', transparent: true, opacity: 0.85, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))));
   root.add(constGroup);
 
-  // Shooting stars
   const shootingStars: { mesh: THREE.Mesh; vel: THREE.Vector3; timer: number; delay: number }[] = [];
   for (let i = 0; i < 3; i++) {
     const sMesh = new THREE.Mesh(
       trackGeo(new THREE.CylinderGeometry(0.02, 0.2, 16, 6)),
       trackMat(new THREE.MeshBasicMaterial({ color: i === 1 ? '#FFE6A3' : '#E4F5FF', transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))
     );
-    sMesh.rotation.z = Math.PI * 0.36;
-    root.add(sMesh);
+    sMesh.rotation.z = Math.PI * 0.36; root.add(sMesh);
     shootingStars.push({ mesh: sMesh, vel: new THREE.Vector3(-44, -14, -10), timer: -1, delay: 4.5 + i * 6.5 });
   }
 
-  // Giant Celestial Eye behind clouds (scales majestically during Secret Ending!)
-  const giantEyeWorldPos = new THREE.Vector3(0, 26, -198);
-  const giantEyeGroup = new THREE.Group();
-  giantEyeGroup.position.copy(giantEyeWorldPos);
-  const scleraMat = trackMat(new THREE.MeshBasicMaterial({ color: '#CFE8F2', transparent: true, opacity: 0.06, fog: true }));
-  giantEyeGroup.add(new THREE.Mesh(trackGeo(new THREE.SphereGeometry(32, 32, 24)), scleraMat));
+  // Giant Celestial Eye (high-segment smooth gradient — ZERO eclipse banding/polygons behind Unknown/Grotto!)
+  const giantEyeWorldPos = new THREE.Vector3(0, 32, -212);
+  const giantEyeGroup = new THREE.Group(); giantEyeGroup.position.copy(giantEyeWorldPos);
+  const scleraMat = trackMat(new THREE.MeshBasicMaterial({ color: '#C2E4F0', transparent: true, opacity: 0.0, fog: true, depthWrite: false }));
+  giantEyeGroup.add(new THREE.Mesh(trackGeo(new THREE.SphereGeometry(32, 48, 32)), scleraMat));
 
   const giantIrisTex = trackTex(
     makeCanvasTexture(512, 512, (ctx, w, h) => {
       const cx = w / 2; const cy = h / 2;
-      const g = ctx.createRadialGradient(cx, cy, 24, cx, cy, 250);
-      g.addColorStop(0, 'rgba(3,6,9,0.98)');
-      g.addColorStop(0.24, 'rgba(5,20,16,0.92)');
-      g.addColorStop(0.38, 'rgba(61,224,168,0.8)');
-      g.addColorStop(0.64, 'rgba(18,75,58,0.55)');
-      g.addColorStop(0.86, 'rgba(8,25,38,0.2)');
+      const g = ctx.createRadialGradient(cx, cy, 18, cx, cy, 248);
+      g.addColorStop(0, 'rgba(3,6,9,0.96)');
+      g.addColorStop(0.24, 'rgba(5,20,16,0.9)');
+      g.addColorStop(0.42, 'rgba(42,188,142,0.72)');
+      g.addColorStop(0.68, 'rgba(18,75,58,0.42)');
+      g.addColorStop(0.9, 'rgba(8,25,38,0.1)');
       g.addColorStop(1, 'rgba(3,6,9,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(120,220,232,0.34)';
-      ctx.lineWidth = 2.2;
-      for (let i = 0; i < 72; i++) {
-        const a = (i / 72) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60);
-        ctx.lineTo(cx + Math.cos(a) * (175 + Math.sin(i * 3) * 28), cy + Math.sin(a) * (175 + Math.sin(i * 3) * 28));
-        ctx.stroke();
-      }
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     })
   );
-  const giantIrisMat = trackMat(new THREE.MeshBasicMaterial({ map: giantIrisTex, transparent: true, opacity: 0.14, fog: true, depthWrite: false }));
-  const giantIris = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(21, 40)), giantIrisMat);
-  giantIris.position.z = 30.8;
+  const giantIrisMat = trackMat(new THREE.MeshBasicMaterial({ map: giantIrisTex, transparent: true, opacity: 0.0, fog: true, depthWrite: false }));
+  const giantIris = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(21, 96)), giantIrisMat);
+  giantIris.position.z = 31.2;
   giantEyeGroup.add(giantIris);
+  giantEyeGroup.visible = false;
   root.add(giantEyeGroup);
 
   // -------------------------------------------------------------------------
   // 3. Reflective Ocean, Jagged Horizon Ridges, Clouds & Sleeping Giant
   // -------------------------------------------------------------------------
   const ocean = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(760, 760, 72, 72)), oceanMat);
-  ocean.rotation.x = -Math.PI / 2;
-  ocean.position.y = -24;
-  root.add(ocean);
+  ocean.rotation.x = -Math.PI / 2; ocean.position.y = -24; root.add(ocean);
 
-  // Two soft layered jagged horizon ridge rings (NO triangle cones!)
-  const ridgeBack = new THREE.Mesh(
-    trackGeo(createHorizonRidgeRing(265, 58, 2.3)),
-    trackMat(new THREE.MeshBasicMaterial({ color: '#0A1A28', side: THREE.BackSide, transparent: true, opacity: 0.82 }))
-  );
+  const ridgeBack = new THREE.Mesh(trackGeo(createHorizonRidgeRing(265, 58, 2.3)), trackMat(new THREE.MeshBasicMaterial({ color: '#091826', side: THREE.BackSide, transparent: true, opacity: 0.85 })));
   ridgeBack.position.y = -6;
-  const ridgeFront = new THREE.Mesh(
-    trackGeo(createHorizonRidgeRing(225, 38, 7.1)),
-    trackMat(new THREE.MeshBasicMaterial({ color: '#0F2A30', side: THREE.BackSide, transparent: true, opacity: 0.65 }))
-  );
+  const ridgeFront = new THREE.Mesh(trackGeo(createHorizonRidgeRing(225, 38, 7.1)), trackMat(new THREE.MeshBasicMaterial({ color: '#0D262D', side: THREE.BackSide, transparent: true, opacity: 0.65 })));
   ridgeFront.position.y = -12;
   root.add(ridgeBack, ridgeFront);
 
-  // Distant floating mountain silhouettes pouring slender waterfalls
   [
     { x: -112, y: 18, z: -148, s: 1.45 },
     { x: 118, y: 22, z: -158, s: 1.25 },
   ].forEach((fm, idx) => {
-    const mg = new THREE.Group();
-    mg.position.set(fm.x, fm.y, fm.z);
+    const mg = new THREE.Group(); mg.position.set(fm.x, fm.y, fm.z);
     mg.add(new THREE.Mesh(trackGeo(createIslandGeometry(14 * fm.s, idx + 12)), mossTopMat));
     mg.add(new THREE.Mesh(trackGeo(createUndersideGeometry(14 * fm.s, 28 * fm.s, idx + 19)), rockMat));
     const wf = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.6 * fm.s, 42)), waterfallMat);
-    wf.position.set(0, -21, 11.5 * fm.s);
-    wf.lookAt(0, -21, 0);
-    mg.add(wf);
+    wf.position.set(0, -21, 11.5 * fm.s); wf.lookAt(0, -21, 0); mg.add(wf);
     root.add(mg);
   });
 
-  // Cloud sea beneath islands
   const cloudTex = trackTex(
     makeCanvasTexture(256, 256, (ctx, w, h) => {
       const g = ctx.createRadialGradient(w / 2, h / 2, 16, w / 2, h / 2, w / 2);
-      g.addColorStop(0, 'rgba(136,184,204,0.3)');
-      g.addColorStop(0.5, 'rgba(24,54,68,0.2)');
-      g.addColorStop(1, 'rgba(4,9,18,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
+      g.addColorStop(0, 'rgba(136,184,204,0.28)'); g.addColorStop(0.5, 'rgba(24,54,68,0.18)'); g.addColorStop(1, 'rgba(4,9,18,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
     })
   );
   const clouds: { sprite: THREE.Sprite; baseX: number; speed: number; phase: number }[] = [];
-  const cloudCount = quality === 'low' ? 30 : quality === 'medium' ? 54 : 78;
+  const cloudCount = quality === 'low' ? 28 : quality === 'medium' ? 50 : 72;
   for (let i = 0; i < cloudCount; i++) {
-    const sp = new THREE.Sprite(
-      trackMat(new THREE.SpriteMaterial({ map: cloudTex, color: i % 3 === 0 ? '#78DCE8' : '#A9CADB', transparent: true, opacity: 0.24 + Math.random() * 0.16, depthWrite: false }))
-    );
-    const bx = (Math.random() - 0.5) * 260;
-    const sc = 36 + Math.random() * 44;
-    sp.position.set(bx, -11.5 - Math.random() * 10, -30 + (Math.random() - 0.5) * 260);
-    sp.scale.set(sc * 1.45, sc * 0.48, 1);
-    root.add(sp);
-    clouds.push({ sprite: sp, baseX: bx, speed: 0.4 + Math.random() * 0.8, phase: Math.random() * 6.28 });
+    const sp = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: cloudTex, color: i % 3 === 0 ? '#78DCE8' : '#A9CADB', transparent: true, opacity: 0.22 + Math.random() * 0.14, depthWrite: false })));
+    const bx = (Math.random() - 0.5) * 260; const sc = 36 + Math.random() * 44;
+    sp.position.set(bx, -11.5 - Math.random() * 10, -30 + (Math.random() - 0.5) * 260); sp.scale.set(sc * 1.45, sc * 0.48, 1);
+    root.add(sp); clouds.push({ sprite: sp, baseX: bx, speed: 0.4 + Math.random() * 0.8, phase: Math.random() * 6.28 });
   }
 
   // Sleeping Giant beneath clouds (Easter Egg #9)
-  const giantGroup = new THREE.Group();
-  giantGroup.position.set(-72, -16.5, -88);
-  giantGroup.rotation.set(-0.22, 0.55, 0.08);
+  const giantGroup = new THREE.Group(); giantGroup.position.set(-72, -16.5, -88); giantGroup.rotation.set(-0.22, 0.55, 0.08);
   const titanMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1F3142', roughness: 0.94, metalness: 0.02 }));
-  const tHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(11, 20, 16)), titanMat);
-  tHead.scale.set(1.0, 0.65, 1.35);
-  const tNose = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(2.6, 8, 8)), titanMat);
-  tNose.position.set(0, 6.2, 1.5); tNose.rotation.x = 0.2;
-  const tBrow = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(11, 2.2, 2.8)), titanMat);
-  tBrow.position.set(0, 4.8, -3.5);
-  const tShoulder = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(17, 16, 12)), titanMat);
-  tShoulder.scale.set(1.5, 0.45, 0.95); tShoulder.position.set(0, -3.5, -18);
-  giantGroup.add(tHead, tNose, tBrow, tShoulder);
-  root.add(giantGroup);
+  const tHead = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(11, 24, 18)), titanMat); tHead.scale.set(1.0, 0.65, 1.35);
+  const tNose = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(2.6, 8, 8)), titanMat); tNose.position.set(0, 6.2, 1.5); tNose.rotation.x = 0.2;
+  const tBrow = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(11, 2.2, 2.8)), titanMat); tBrow.position.set(0, 4.8, -3.5);
+  const tShoulder = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(17, 18, 14)), titanMat); tShoulder.scale.set(1.5, 0.45, 0.95); tShoulder.position.set(0, -3.5, -18);
+  giantGroup.add(tHead, tNose, tBrow, tShoulder); root.add(giantGroup);
 
-  const addIslandMesh = (def: IslandDef, depth: number, seed: number) => {
+  const addIslandMesh = (def: IslandDef, depth: number, seed: number, topMat: THREE.Material = mossTopMat) => {
     islands.push(def);
-    const g = new THREE.Group();
-    g.position.set(def.x, def.y, def.z);
-    const top = new THREE.Mesh(trackGeo(createIslandGeometry(def.radius, seed)), mossTopMat);
-    top.receiveShadow = quality === 'high';
-    g.add(top);
+    const g = new THREE.Group(); g.position.set(def.x, def.y, def.z);
+    const top = new THREE.Mesh(trackGeo(createIslandGeometry(def.radius, seed)), topMat);
+    top.receiveShadow = quality === 'high'; g.add(top);
     g.add(new THREE.Mesh(trackGeo(createUndersideGeometry(def.radius, depth, seed)), rockMat));
-
-    const vineCount = Math.max(4, Math.min(10, Math.floor(def.radius * 0.45)));
+    const vineCount = Math.max(4, Math.min(8, Math.floor(def.radius * 0.4)));
     for (let v = 0; v < vineCount; v++) {
       const a = (v / vineCount) * Math.PI * 2 + seed * 1.3;
-      const r = def.radius * (0.58 + Math.random() * 0.28);
-      const len = 2.8 + Math.random() * 5.2;
+      const r = def.radius * (0.62 + Math.random() * 0.24); const len = 2.6 + Math.random() * 4.8;
       const vc = new THREE.CatmullRomCurve3([
         new THREE.Vector3(Math.cos(a) * r, -1.1, Math.sin(a) * r),
         new THREE.Vector3(Math.cos(a) * (r * 0.92), -1.1 - len * 0.5, Math.sin(a) * (r * 0.92)),
         new THREE.Vector3(Math.cos(a + 0.08) * (r * 0.85), -1.1 - len, Math.sin(a + 0.08) * (r * 0.85)),
       ]);
-      g.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(vc, 6, 0.08, 5, false)), barkMat));
+      g.add(new THREE.Mesh(trackGeo(createTaperedTube(vc, 6, 0.09, 0.025, 5)), barkMat));
     }
     root.add(g);
-    const dir = new THREE.Vector3(def.x, 0, def.z);
-    if (dir.lengthSq() > 0.1) dir.normalize();
+    const dir = new THREE.Vector3(def.x, 0, def.z); if (dir.lengthSq() > 0.1) dir.normalize();
     islandGroups.push({ group: g, base: new THREE.Vector3(def.x, def.y, def.z), dir });
     return g;
   };
@@ -733,10 +655,10 @@ export function buildDreamWorld(
     const yaw = Math.atan2(-dx, -dz);
     const slab: WalkableSlab = { id, cx, cz, halfW: width * 0.5, halfL: len * 0.5, yaw, yStart: ay, yEnd: by, active };
     slabs.push(slab);
-    const mat = trackMat(new THREE.MeshStandardMaterial({ color: tint, emissive: '#14333C', emissiveIntensity: 0.28, roughness: 0.72, metalness: 0.18, transparent: !active, opacity: active ? 1 : 0 }));
+    const mat = trackMat(new THREE.MeshStandardMaterial({ color: tint, map: flagstoneTex.map, emissive: '#14333C', emissiveIntensity: 0.24, roughness: 0.8, metalness: 0.12, transparent: !active, opacity: active ? 1 : 0 }));
     const mesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width, 0.42, len + 0.35)), mat);
     mesh.position.set(cx, cy - 0.21, cz); mesh.rotation.order = 'YXZ'; mesh.rotation.y = yaw; mesh.rotation.x = Math.atan2(by - ay, len);
-    const edge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width + 0.05, 0.04, len * 0.86)), trackMat(new THREE.MeshBasicMaterial({ color: '#78DCE8', transparent: true, opacity: active ? 0.42 : 0.06 })));
+    const edge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(width + 0.05, 0.04, len * 0.86)), trackMat(new THREE.MeshBasicMaterial({ color: '#78DCE8', transparent: true, opacity: active ? 0.38 : 0.06 })));
     edge.position.y = 0.22; mesh.add(edge);
     root.add(mesh);
     return { mesh, slab };
@@ -749,43 +671,40 @@ export function buildDreamWorld(
     }
   };
 
-  // Helper: sleek wrought lantern cage with glowing bulb + ground pool!
   const addLantern = (x: number, y: number, z: number, warm = false) => {
     const col = warm ? '#FFE6A3' : '#A9F0E2';
-    const pole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.048, 0.72, 6)), darkMetalMat);
-    pole.position.set(x, y + 0.36, z);
-    const cap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.16, 0.14, 6)), darkMetalMat);
-    cap.position.set(x, y + 0.94, z);
-    const bulb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.085, 10, 8)), trackMat(new THREE.MeshBasicMaterial({ color: col })));
-    bulb.position.set(x, y + 0.78, z);
-    const halo = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: warm ? goldGlowTex : jadeGlowTex, transparent: true, opacity: 0.58, depthWrite: false, blending: THREE.AdditiveBlending })));
-    halo.position.set(x, y + 0.78, z); halo.scale.set(0.85, 0.85, 1);
-    const pool = new THREE.Mesh(
-      trackGeo(new THREE.CircleGeometry(1.45, 20)),
-      trackMat(new THREE.MeshBasicMaterial({ map: warm ? goldGlowTex : jadeGlowTex, transparent: true, opacity: 0.24, depthWrite: false, blending: THREE.AdditiveBlending }))
-    );
-    pool.rotation.x = -Math.PI / 2; pool.position.set(x, y + 0.06, z);
+    const pole = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.032, 0.052, 0.78, 8)), darkMetalMat); pole.position.set(x, y + 0.39, z);
+    const cap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.18, 0.14, 6)), darkMetalMat); cap.position.set(x, y + 0.98, z);
+    const bulb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.088, 12, 10)), trackMat(new THREE.MeshBasicMaterial({ color: col }))); bulb.position.set(x, y + 0.82, z);
+    const halo = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: warm ? goldGlowTex : jadeGlowTex, transparent: true, opacity: 0.56, depthWrite: false, blending: THREE.AdditiveBlending })));
+    halo.position.set(x, y + 0.82, z); halo.scale.set(0.8, 0.8, 1);
+    const pool = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(1.4, 24)), trackMat(new THREE.MeshBasicMaterial({ map: warm ? goldGlowTex : jadeGlowTex, transparent: true, opacity: 0.24, depthWrite: false, blending: THREE.AdditiveBlending })));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(x, y + 0.05, z);
+    addContactShadow(x, y, z, 0.38, 0.38, 0.58);
     root.add(pole, cap, bulb, halo, pool);
   };
 
-  // Helper: multi-faceted refractive Iris Crystal with double filigree rings
-  const buildIrisCrystal = (accentHex: string, scale = 1.0): { group: THREE.Group; ringA: THREE.Mesh; ringB: THREE.Mesh } => {
+  // Unique Biome Iris Fragment Crystals!
+  const buildIrisCrystal = (id: string, accentHex: string, scale = 1.0): { group: THREE.Group; ringA: THREE.Mesh; ringB: THREE.Mesh } => {
     const g = new THREE.Group();
+    const coreGeo = id === 'frag-workshop' ? new THREE.DodecahedronGeometry(0.42 * scale, 0) : id === 'frag-waterfall' ? new THREE.ConeGeometry(0.32 * scale, 0.92 * scale, 6) : id === 'frag-archive' ? new THREE.OctahedronGeometry(0.4 * scale, 0) : new THREE.OctahedronGeometry(0.46 * scale, 1);
     const shell = new THREE.Mesh(
-      trackGeo(new THREE.OctahedronGeometry(0.46 * scale, 1)),
-      trackMat(new THREE.MeshPhysicalMaterial({ color: '#E4F5FF', emissive: accentHex, emissiveIntensity: 0.42, roughness: 0.08, metalness: 0.22, clearcoat: 1.0, transparent: true, opacity: 0.88 }))
+      trackGeo(coreGeo),
+      trackMat(new THREE.MeshPhysicalMaterial({ color: '#E4F5FF', emissive: accentHex, emissiveIntensity: 0.45, roughness: 0.08, metalness: 0.25, clearcoat: 1.0, transparent: true, opacity: 0.88 }))
     );
-    shell.scale.set(0.72, 1.38, 0.72);
-    const core = new THREE.Mesh(
-      trackGeo(new THREE.OctahedronGeometry(0.22 * scale, 0)),
-      trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' }))
-    );
-    core.scale.set(0.7, 1.3, 0.7);
-    const ringA = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.78 * scale, 0.022 * scale, 10, 48)), goldTrimMat);
-    const ringB = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.96 * scale, 0.016 * scale, 10, 48)), runeMat);
-    ringB.rotation.x = Math.PI * 0.42;
-    const halo = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: cyanGlowTex, transparent: true, opacity: 0.46, depthWrite: false, blending: THREE.AdditiveBlending })));
-    halo.scale.set(2.4 * scale, 2.4 * scale, 1);
+    shell.scale.set(id === 'frag-origin' ? 0.85 : 0.72, id === 'frag-waterfall' ? 1.08 : 1.38, 0.72);
+    const core = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.18 * scale, 0)), trackMat(new THREE.MeshBasicMaterial({ color: accentHex })));
+    const ringMatA = id === 'frag-waterfall' ? runeMat : goldTrimMat;
+    const ringA = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.76 * scale, 0.022 * scale, 10, 48)), ringMatA);
+    const ringB = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.95 * scale, 0.015 * scale, 10, 48)), id === 'frag-workshop' ? goldTrimMat : runeMat);
+    ringB.rotation.x = id === 'frag-astronaut' ? Math.PI * 0.25 : Math.PI * 0.44;
+    if (id === 'frag-workshop') {
+      // Gear notches around Clock crystal
+      const gearRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.68 * scale, 0.04 * scale, 6, 12)), goldTrimMat);
+      ringA.add(gearRing);
+    }
+    const halo = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: id === 'frag-workshop' ? goldGlowTex : id === 'frag-origin' ? jadeGlowTex : cyanGlowTex, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending })));
+    halo.scale.set(2.2 * scale, 2.2 * scale, 1);
     g.add(shell, core, ringA, ringB, halo);
     return { group: g, ringA, ringB };
   };
@@ -795,109 +714,109 @@ export function buildDreamWorld(
   // -------------------------------------------------------------------------
   addIslandMesh({ id: 'origin', label: 'The Origin', subtitle: 'Identity & Ancient Tree', x: 0, y: 0, z: 0, radius: 22, color: '#3DE0A8' }, 18, 1.1);
 
-  for (let i = 0; i < 9; i++) {
-    const pz = 15.2 - i * 1.65;
-    const px = Math.sin(i * 0.55) * 0.55;
-    const st = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.05, 1.22, 0.14, 16)), stonePathMat);
+  // Smooth mossy organic flagstones with subtle shape/yaw jitter (zero checkerboard moiré!)
+  const stonePositions: { x: number; z: number }[] = [];
+  for (let i = 0; i < 8; i++) {
+    const pz = 15.0 - i * 1.92;
+    const px = Math.sin(i * 0.58) * 0.48;
+    stonePositions.push({ x: px, z: pz });
+    const st = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.82 + (i % 2) * 0.14, 0.96 + (i % 2) * 0.14, 0.14, 14)), flagstoneMat);
+    st.scale.set(1.06 + (i % 3) * 0.06, 1, 0.86 + ((i + 1) % 3) * 0.07);
+    st.rotation.y = (i * 1.1) % Math.PI;
     st.position.set(px, 0.34, pz);
+    st.receiveShadow = quality === 'high';
     root.add(st);
-    if (i % 2 === 1) {
-      addLantern(px + (i % 4 === 1 ? -2.35 : 2.35), 0.28, pz, i === 5);
+    addContactShadow(px, 0.27, pz, 1.05, 0.92, 0.48);
+    if (i === 1 || i === 4 || i === 6) {
+      addLantern(px + (i === 4 ? -2.45 : 2.45), 0.28, pz, i === 4);
     }
   }
 
-  // Twisted sentinel trees with organic alpha leaf cards!
+  // Twisted sentinel trees with smooth tapered organic spline trunks/roots/branches
   [
-    { x: -5.8, z: 12.2, h: 7.4, s: 1.2 },
-    { x: 5.9, z: 11.4, h: 7.8, s: 2.5 },
-    { x: -8.6, z: 6.4, h: 8.2, s: 3.1 },
-    { x: 8.4, z: 5.8, h: 8.0, s: 4.4 },
-    { x: -13.2, z: 10.6, h: 6.5, s: 5.0 },
-    { x: 13.8, z: 8.4, h: 6.8, s: 6.2 },
+    { x: -6.2, z: 12.0, h: 7.4, s: 1.2 }, { x: 6.2, z: 11.2, h: 7.8, s: 2.5 },
+    { x: -8.6, z: 6.4, h: 8.2, s: 3.1 }, { x: 8.4, z: 5.8, h: 8.0, s: 4.4 },
+    { x: -13.2, z: 10.6, h: 6.5, s: 5.0 }, { x: 13.8, z: 8.4, h: 6.8, s: 6.2 },
   ].forEach((sp) => {
     const tr = buildTwistedSentinelTree(sp.h, sp.s, barkMat, leafCardGeo, leafCardMat, trackGeo, quality);
-    tr.position.set(sp.x, 0.25, sp.z);
+    tr.position.set(sp.x, 0.24, sp.z);
+    addContactShadow(sp.x, 0.28, sp.z, 2.2, 2.2, 0.56);
     root.add(tr);
   });
 
-  // Resting bicycle gleaming warmly beside the left sentinel tree
+  // Resting bicycle unobstructed + rim-lit + tire contact shadows!
   const restingBike = buildSculptedBicycle(trackGeo, trackMat);
-  restingBike.position.set(-3.2, 0.3, 11.6);
-  restingBike.rotation.set(0.18, 0.56, -0.05);
+  restingBike.position.set(-3.15, 0.3, 11.4);
+  restingBike.rotation.set(0.14, 0.54, -0.04);
   root.add(restingBike);
-  const bikeLight = new THREE.PointLight('#FFE6A3', 2.2, 9, 1.6);
-  bikeLight.position.set(-2.5, 1.45, 12.2);
-  root.add(bikeLight);
-  const bikePool = new THREE.Mesh(
-    trackGeo(new THREE.CircleGeometry(2.4, 24)),
-    trackMat(new THREE.MeshBasicMaterial({ map: goldGlowTex, transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending }))
-  );
-  bikePool.rotation.x = -Math.PI / 2; bikePool.position.set(-2.55, 0.36, 12.0);
-  root.add(bikePool);
+  addContactShadow(-3.15, 0.28, 11.4, 1.15, 0.55, 0.72);
+  const bikeLight = new THREE.PointLight('#FFE6A3', 2.4, 9, 1.5); bikeLight.position.set(-2.3, 1.65, 12.1); root.add(bikeLight);
+  const bikeRim = new THREE.PointLight('#78DCE8', 1.2, 7, 1.5); bikeRim.position.set(-4.2, 1.4, 10.4); root.add(bikeRim);
 
-  // Carved translucent slate Welcome Stele (NO highway sign rectangle!)
+  // Grounded etched-slate Garden Stele mounted on dual wrought iron posts (NO floating rounded box!)
   const steleTex = trackTex(
-    makeCanvasTexture(512, 224, (ctx, w, h) => {
+    makeCanvasTexture(512, 200, (ctx, w, h) => {
       ctx.clearRect(0, 0, w, h);
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, 'rgba(10, 24, 30, 0.88)');
-      bg.addColorStop(1, 'rgba(6, 16, 22, 0.94)');
-      ctx.fillStyle = bg;
-      ctx.beginPath(); ctx.roundRect(12, 12, w - 24, h - 24, 22); ctx.fill();
-      ctx.strokeStyle = 'rgba(120, 220, 232, 0.45)'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.roundRect(12, 12, w - 24, h - 24, 22); ctx.stroke();
-      ctx.fillStyle = '#E4F5FF'; ctx.font = '600 26px "Space Grotesk", sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('Welcome to the world', w / 2, 98);
-      ctx.fillStyle = '#FFE6A3'; ctx.fillText('behind my eyes.', w / 2, 140);
+      bg.addColorStop(0, 'rgba(10, 22, 28, 0.92)'); bg.addColorStop(1, 'rgba(5, 14, 18, 0.96)');
+      ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(10, 10, w - 20, h - 20, 10); ctx.fill();
+      ctx.strokeStyle = 'rgba(120, 220, 232, 0.42)'; ctx.lineWidth = 2; ctx.strokeRect(10, 10, w - 20, h - 20);
+      ctx.strokeStyle = 'rgba(255, 230, 163, 0.24)'; ctx.lineWidth = 1; ctx.strokeRect(18, 18, w - 36, h - 36);
+      ctx.fillStyle = '#E4F5FF'; ctx.font = '500 22px "Space Grotesk", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('WELCOME TO THE WORLD', w / 2, 86);
+      ctx.fillStyle = '#FFE6A3'; ctx.font = '500 23px "Space Grotesk", sans-serif';
+      ctx.fillText('BEHIND MY EYES', w / 2, 128);
     })
   );
-  const stele = new THREE.Mesh(
-    trackGeo(new THREE.PlaneGeometry(2.75, 1.2)),
-    trackMat(new THREE.MeshBasicMaterial({ map: steleTex, transparent: true }))
-  );
-  stele.position.set(4.15, 1.95, 10.6); stele.rotation.y = -0.34;
-  root.add(stele);
+  const steleGroup = new THREE.Group();
+  steleGroup.position.set(2.85, 0.3, 10.9); steleGroup.rotation.y = -0.34;
+  const steleFace = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.3, 0.9, 0.08)), darkMetalMat); steleFace.position.y = 1.48;
+  const stelePlate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(2.22, 0.84)), trackMat(new THREE.MeshBasicMaterial({ map: steleTex, transparent: true }))); stelePlate.position.set(0, 1.48, 0.05);
+  const postL = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.036, 0.045, 1.45, 8)), darkMetalMat); postL.position.set(-0.92, 0.72, 0);
+  const postR = postL.clone(); postR.position.x = 0.92;
+  steleGroup.add(steleFace, stelePlate, postL, postR);
+  addContactShadow(2.85, 0.28, 10.9, 1.25, 0.55, 0.55);
+  root.add(steleGroup);
 
-  // Enormous Ancient Tree with organic alpha-card foliage & volumetric moonlight shafts!
-  const treeGroup = new THREE.Group();
-  treeGroup.position.set(0, 0.22, -2.5);
+  // Enormous Ancient Tree — smooth tapered spline trunk, roots & curved branches (zero butt-joint pipes!)
+  const treeGroup = new THREE.Group(); treeGroup.position.set(0, 0.22, -2.5);
   const trunkCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, -0.6, 0), new THREE.Vector3(0.42, 3.0, 0.28),
-    new THREE.Vector3(-0.32, 6.8, -0.2), new THREE.Vector3(0.18, 9.4, 0.1),
+    new THREE.Vector3(0, -0.55, 0), new THREE.Vector3(0.38, 2.8, 0.24),
+    new THREE.Vector3(-0.28, 6.6, -0.18), new THREE.Vector3(0.16, 9.4, 0.08),
   ]);
-  const trunkMesh = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(trunkCurve, 22, 1.38, 16, false)), barkMat);
+  const trunkMesh = new THREE.Mesh(trackGeo(createTaperedTube(trunkCurve, 24, 1.85, 0.72, 16)), barkMat);
   trunkMesh.castShadow = quality === 'high';
   treeGroup.add(trunkMesh);
-  colliders.push({ x: 0, z: -2.5, radius: 1.75, minY: 0, maxY: 13 });
+  addContactShadow(0, 0.14, -2.5, 5.2, 5.2, 0.68);
+  colliders.push({ x: 0, z: -2.5, radius: 1.85, minY: 0, maxY: 13 });
 
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
-    treeGroup.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(a) * 0.9, 1.65, Math.sin(a) * 0.9),
-      new THREE.Vector3(Math.cos(a) * 3.4, 0.42, Math.sin(a) * 3.4),
-      new THREE.Vector3(Math.cos(a) * 5.6, -0.45, Math.sin(a) * 5.6),
-    ]), 10, 0.4, 8, false)), barkMat));
-    treeGroup.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-      new THREE.Vector3(Math.cos(a) * 0.35, 7.2, Math.sin(a) * 0.35),
-      new THREE.Vector3(Math.cos(a) * 2.8, 9.2 + (i % 2) * 0.8, Math.sin(a) * 2.8),
-      new THREE.Vector3(Math.cos(a) * 4.5, 10.9 + (i % 3) * 0.5, Math.sin(a) * 4.5),
-    ]), 10, 0.24, 8, false)), barkMat));
+    const rc = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(Math.cos(a) * 0.55, 1.85, Math.sin(a) * 0.55),
+      new THREE.Vector3(Math.cos(a) * 2.8, 0.52, Math.sin(a) * 2.8),
+      new THREE.Vector3(Math.cos(a) * 5.2, -0.32, Math.sin(a) * 5.2),
+    ]);
+    treeGroup.add(new THREE.Mesh(trackGeo(createTaperedTube(rc, 12, 0.56, 0.09, 9)), barkMat));
+    const bc = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(Math.cos(a) * 0.22, 6.8, Math.sin(a) * 0.22),
+      new THREE.Vector3(Math.cos(a) * 2.6, 8.9 + (i % 2) * 0.8, Math.sin(a) * 2.6),
+      new THREE.Vector3(Math.cos(a) * 4.8, 10.6 + (i % 3) * 0.5, Math.sin(a) * 4.8),
+    ]);
+    treeGroup.add(new THREE.Mesh(trackGeo(createTaperedTube(bc, 12, 0.44, 0.08, 8)), barkMat));
   }
 
   addLeafSprayCanopy(treeGroup, 9.2, 8.8, 4.4, quality === 'low' ? 75 : quality === 'medium' ? 120 : 175, leafCardGeo, leafCardMat);
 
-  // Subtle volumetric moonlight god-ray shafts angling through Ancient Tree
   for (let r = 0; r < 3; r++) {
     const ray = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.5 + r * 2, 24)), godRayMat);
-    ray.position.set(-4 + r * 4.2, 8.5, -1.5 + r * 1.4);
-    ray.rotation.set(0.18, 0.35 - r * 0.25, -0.34);
+    ray.position.set(-4 + r * 4.2, 8.5, -1.5 + r * 1.4); ray.rotation.set(0.18, 0.35 - r * 0.25, -0.34);
     treeGroup.add(ray);
   }
 
-  // Shimmering fairy lights woven through canopy
-  const tlCount = quality === 'low' ? 180 : quality === 'medium' ? 380 : 620;
+  const tlCount = quality === 'low' ? 120 : quality === 'medium' ? 240 : 380;
   const tlPos = new Float32Array(tlCount * 3); const tlCol = new Float32Array(tlCount * 3);
-  const fCols = [new THREE.Color('#E4F5FF'), new THREE.Color('#FFE6A3'), new THREE.Color('#3DE0A8')];
+  const fCols = [new THREE.Color('#FFE6A3'), new THREE.Color('#3DE0A8'), new THREE.Color('#E4F5FF')];
   for (let i = 0; i < tlCount; i++) {
     const a = Math.random() * Math.PI * 2; const rad = 1.6 + Math.random() * 8.4;
     tlPos[i * 3] = Math.cos(a) * rad; tlPos[i * 3 + 1] = 4.6 + Math.random() * 8.6; tlPos[i * 3 + 2] = Math.sin(a) * rad;
@@ -905,92 +824,79 @@ export function buildDreamWorld(
   }
   const tlGeo = trackGeo(new THREE.BufferGeometry());
   tlGeo.setAttribute('position', new THREE.BufferAttribute(tlPos, 3)); tlGeo.setAttribute('color', new THREE.BufferAttribute(tlCol, 3));
-  const treeFairyPoints = new THREE.Points(tlGeo, trackMat(new THREE.PointsMaterial({ size: 0.4, map: glowTex, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })));
+  const treeFairyPoints = new THREE.Points(tlGeo, trackMat(new THREE.PointsMaterial({ size: 0.24, map: goldGlowTex, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })));
   treeGroup.add(treeFairyPoints);
 
-  const treeLight = new THREE.PointLight('#3DE0A8', 2.8, 30, 1.4);
-  treeLight.position.set(0, 6.2, 2.2);
-  treeGroup.add(treeLight);
+  const treeLight = new THREE.PointLight('#3DE0A8', 2.9, 30, 1.4); treeLight.position.set(0, 6.2, 2.2); treeGroup.add(treeLight);
   root.add(treeGroup);
-
   interactables.push({ id: 'origin-tree', label: 'The Ancient Tree', prompt: 'Commune with The Origin', x: 0, y: 1.8, z: 1.5, radius: 6.2, type: 'origin-tree', active: true });
 
-  // Harmonized Circular Dusk-Teal Dream Memory Window (replaces orange rectangle!)
-  const mirrorGroup = new THREE.Group();
-  mirrorGroup.position.set(-10.8, 2.6, -1.6); mirrorGroup.rotation.y = 0.85;
-  mirrorGroup.add(new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.15, 0.16, 12, 48)), darkMetalMat));
-  mirrorGroup.add(new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.02, 0.04, 10, 48)), goldTrimMat));
-  const altWorldTex = trackTex(
-    makeCanvasTexture(512, 512, (ctx, w, h) => {
-      const g = ctx.createRadialGradient(w / 2, h * 0.42, 18, w / 2, h / 2, w * 0.52);
-      g.addColorStop(0, '#FFE6A3'); g.addColorStop(0.28, '#3DE0A8'); g.addColorStop(0.65, '#123A42'); g.addColorStop(1, '#08121A');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    })
-  );
-  mirrorGroup.add(new THREE.Mesh(trackGeo(new THREE.CircleGeometry(1.98, 40)), trackMat(new THREE.MeshBasicMaterial({ map: altWorldTex }))));
+  // Animated Swirling GLSL Memory Portal (replaces flat static radial-gradient disc!)
+  const mirrorGroup = new THREE.Group(); mirrorGroup.position.set(-10.4, 2.6, -1.6); mirrorGroup.rotation.y = 0.85;
+  mirrorGroup.add(new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.15, 0.16, 14, 56)), darkMetalMat));
+  mirrorGroup.add(new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.02, 0.045, 10, 56)), goldTrimMat));
+  mirrorGroup.add(new THREE.Mesh(trackGeo(new THREE.CircleGeometry(1.98, 56)), originPortalMat));
+  addContactShadow(-10.4, 0.28, -1.6, 2.0, 1.0, 0.52);
   root.add(mirrorGroup);
-  interactables.push({ id: 'alt-mirror', label: 'The Memory Window', prompt: 'Peer into the other dusk', x: -10.8, y: 1.8, z: -1.6, radius: 4.6, type: 'mirror', active: true });
+  interactables.push({ id: 'alt-mirror', label: 'The Memory Window', prompt: 'Peer into the other dusk', x: -10.4, y: 1.8, z: -1.6, radius: 4.6, type: 'mirror', active: true });
 
   // -------------------------------------------------------------------------
-  // 5. ISLAND 02 — THE ARCHIVE (Sleek Dark-Glass Bezel Portals + Floor Pools)
+  // 5. ISLAND 02 — THE ARCHIVE (Tighter Concave Arc, Clear KAIRO Sightline!)
   // -------------------------------------------------------------------------
   addIslandMesh({ id: 'archive', label: 'The Archive', subtitle: 'Projects & Portals', x: -42, y: 3.5, z: -24, radius: 16.5, color: '#78DCE8' }, 15, 2.4);
   addSteppingStairs('br-origin-archive', -19.2, 0.25, -8.8, -28.5, 3.7, -18.5, 4, 3.6);
 
   const projects = config?.projects ?? [];
   const texLoader = new THREE.TextureLoader();
+  const archiveFootprints: { x: number; z: number }[] = [];
   projects.forEach((proj, idx) => {
     const spread = Math.max(projects.length - 1, 1);
-    const angle = Math.PI * 0.16 + (idx / spread) * Math.PI * 0.68;
-    const px = -42 - Math.cos(angle) * 9.8;
-    const pz = -24 - Math.sin(angle) * 9.2;
-    const py = 5.8 + (idx % 2) * 0.35;
-    const pGroup = new THREE.Group();
-    pGroup.position.set(px, py, pz); pGroup.lookAt(-42, py, -24);
+    const angle = Math.PI * 0.24 + (idx / spread) * Math.PI * 0.52;
+    const px = -42 - Math.cos(angle) * 8.6;
+    const pz = -24 - Math.sin(angle) * 8.2;
+    archiveFootprints.push({ x: px, z: pz });
+    const py = 5.65 + (idx % 2) * 0.25;
+    const pGroup = new THREE.Group(); pGroup.position.set(px, py, pz); pGroup.lookAt(-38, py, -18);
 
     const accentColor = proj.accent || '#78DCE8';
-    // Sleek dark anodized-slate frame (slim bezel, NOT thick MS-Paint slabs!)
-    pGroup.add(new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.32, 3.32, 0.16)), darkMetalMat));
-    // Subtle hairline emissive inner accent
-    pGroup.add(new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.2, 3.2, 0.18)), trackMat(new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0.45 }))));
+    pGroup.add(new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.12, 3.2, 0.16)), darkMetalMat));
+    pGroup.add(new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.0, 3.08, 0.18)), trackMat(new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0.45 }))));
     const screenMat = trackMat(new THREE.MeshBasicMaterial({ color: '#101829' }));
     const imgUrl = proj.desktopWebp || proj.desktopFallback;
     if (imgUrl) {
       texLoader.load(imgUrl.startsWith('http') ? imgUrl : `${assetBase}${imgUrl}`, (t) => {
-        t.colorSpace = THREE.SRGBColorSpace; screenMat.map = t; screenMat.color.set('#FFFFFF'); screenMat.needsUpdate = true; textures.push(t);
+        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; screenMat.map = t; screenMat.color.set('#FFFFFF'); screenMat.needsUpdate = true; textures.push(t);
       }, undefined, () => {});
     }
-    const screen = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(5.06, 3.06)), screenMat);
+    const screen = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(4.86, 2.94)), screenMat);
     screen.position.z = 0.1; pGroup.add(screen);
 
     const plateTex = trackTex(makeCanvasTexture(512, 80, (ctx, w, h) => {
-      ctx.fillStyle = 'rgba(8,18,26,0.92)'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(8,18,26,0.94)'; ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = accentColor; ctx.lineWidth = 3; ctx.strokeRect(2, 2, w - 4, h - 4);
       ctx.fillStyle = '#E4F5FF'; ctx.font = '600 28px "Space Grotesk", sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(proj.title, w / 2, 50);
     }));
-    const plate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.4, 0.56)), trackMat(new THREE.MeshBasicMaterial({ map: plateTex })));
-    plate.position.set(0, -2.18, 0.1); pGroup.add(plate);
+    const plate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.3, 0.54)), trackMat(new THREE.MeshBasicMaterial({ map: plateTex })));
+    plate.position.set(0, -2.08, 0.1); pGroup.add(plate);
 
-    const plinth = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.62, 1.6, 12)), darkMetalMat);
-    plinth.position.set(0, -2.52, -0.22); pGroup.add(plinth);
-    const bar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.2, 0.14, 0.16)), darkMetalMat);
-    bar.position.set(0, -1.73, -0.14); pGroup.add(bar);
+    const plinth = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.26, 0.58, 1.5, 14)), ashlarMat); plinth.position.set(0, -2.4, -0.2); pGroup.add(plinth);
+    const bar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.1, 0.14, 0.18)), darkMetalMat); bar.position.set(0, -1.66, -0.14); pGroup.add(bar);
     root.add(pGroup);
+    addContactShadow(px, 3.85, pz, 2.2, 1.2, 0.6);
 
-    // Subtle colored ground light bounce
-    const bounce = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(3.4, 24)), trackMat(new THREE.MeshBasicMaterial({ map: glowTex, color: accentColor, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending })));
-    bounce.rotation.x = -Math.PI / 2; bounce.position.set(px, 3.92, pz);
-    root.add(bounce);
+    const bounce = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(3.2, 24)), trackMat(new THREE.MeshBasicMaterial({ map: glowTex, color: accentColor, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending })));
+    bounce.rotation.x = -Math.PI / 2; bounce.position.set(px, 3.9, pz); root.add(bounce);
 
     interactables.push({ id: `proj-${proj.id}`, label: proj.title, prompt: `Inspect ${proj.title}`, x: px, y: 4.5, z: pz, radius: 4.8, type: 'project', payload: { project: proj }, active: true });
   });
 
-  addIslandMesh({ id: 'archive-spire', label: 'Archive Spire', subtitle: 'High Pedestal', x: -50.5, y: 7.4, z: -38, radius: 3.4, color: '#FFE6A3' }, 9, 4.1);
-  addSteppingStairs('br-archive-spire', -46.5, 3.8, -32, -49.5, 7.5, -36.5, 3, 2.4);
+  // Offset Archive Spire crystal cleanly left of KAIRO's sightline!
+  addIslandMesh({ id: 'archive-spire', label: 'Archive Spire', subtitle: 'High Pedestal', x: -55.5, y: 7.4, z: -34, radius: 3.4, color: '#FFE6A3' }, 9, 4.1);
+  addSteppingStairs('br-archive-spire', -49.5, 3.8, -29.5, -53.8, 7.5, -32.8, 3, 2.4);
 
   // -------------------------------------------------------------------------
-  // 6. ISLAND 03 — THE WORKSHOP (Real Syntax Code, Glass Desk, Safe Tech Arc)
+  // 6. ISLAND 03 — THE WORKSHOP (Holographic Projector Beams & Glass Desk)
   // -------------------------------------------------------------------------
   addIslandMesh({ id: 'workshop', label: 'The Workshop', subtitle: 'Creative Laboratory', x: 40, y: 2.5, z: -22, radius: 16, color: '#3DE0A8' }, 15, 3.7);
   addSteppingStairs('br-origin-workshop', 19.2, 0.25, -8.8, 27.5, 2.7, -17.5, 4, 3.6);
@@ -998,18 +904,15 @@ export function buildDreamWorld(
   [-4.5, 0, 4.5].forEach((ox, i) => {
     const monTex = trackTex(createCodeTexture(i));
     const mon = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.85, 2.4, 0.1)), darkMetalMat);
-    mon.position.set(40 + ox, 5.2 + (i === 1 ? 0.3 : 0), -25.6 + Math.abs(ox) * 0.25);
-    mon.rotation.y = -ox * 0.09;
+    mon.position.set(40 + ox, 5.2 + (i === 1 ? 0.25 : 0), -25.6 + Math.abs(ox) * 0.25); mon.rotation.y = -ox * 0.09;
     const face = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.68, 2.24)), trackMat(new THREE.MeshBasicMaterial({ map: monTex })));
-    face.position.z = 0.06; mon.add(face);
-    root.add(mon);
+    face.position.z = 0.06; mon.add(face); root.add(mon);
   });
 
-  // Grounded glass desk plinth directly under keyboard
   const desk = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.4, 0.18, 2.6)), trackMat(new THREE.MeshPhysicalMaterial({ color: '#1B3440', roughness: 0.18, metalness: 0.55, transparent: true, opacity: 0.85 })));
   desk.position.set(40, 3.7, -21.8); root.add(desk);
-  const deskLeg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.65, 1.05, 12)), darkMetalMat);
-  deskLeg.position.set(40, 3.12, -21.8); root.add(deskLeg);
+  const deskLeg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.72, 1.05, 16)), darkMetalMat); deskLeg.position.set(40, 3.12, -21.8); root.add(deskLeg);
+  addContactShadow(40, 2.86, -21.8, 2.8, 1.4, 0.62);
 
   const kbTex = trackTex(makeCanvasTexture(512, 192, (ctx, w, h) => {
     ctx.fillStyle = '#0D1724'; ctx.fillRect(0, 0, w, h);
@@ -1021,249 +924,348 @@ export function buildDreamWorld(
   const kbMesh = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.6, 0.12, 1.75)), trackMat(new THREE.MeshStandardMaterial({ map: kbTex, emissive: '#183C42', emissiveMap: kbTex, emissiveIntensity: 0.55, roughness: 0.42 })));
   kbMesh.position.set(40, 3.85, -21.8); root.add(kbMesh);
 
-  // Subtle translucent tech plaques arranged on a neat LOW rear arc (never overlapping Wake Up pill or monitors!)
+  // Tech plaques anchored via subtle holographic projector beams down to the desk back rail!
   const techList = (config?.techStack ?? [
     { id: 'react', name: 'React', role: 'UI' }, { id: 'ts', name: 'TS', role: 'Types' },
     { id: 'css', name: 'CSS3', role: 'Motion' }, { id: 'js', name: 'JS', role: 'Core' },
     { id: 'vite', name: 'Vite', role: 'Build' }, { id: 'git', name: 'Git', role: 'Ship' },
   ]).slice(0, 6);
-  const techOrbitGroup = new THREE.Group();
-  techOrbitGroup.position.set(40, 3.4, -25.4);
   techList.forEach((tech, i) => {
-    const spread = (i - (techList.length - 1) * 0.5) * 2.4;
+    const spread = (i - (techList.length - 1) * 0.5) * 2.25;
     const tTex = trackTex(makeCanvasTexture(220, 72, (ctx, w, h) => {
-      ctx.fillStyle = 'rgba(8, 20, 30, 0.85)'; ctx.beginPath(); ctx.roundRect(4, 4, w - 8, h - 8, 16); ctx.fill();
-      ctx.strokeStyle = i % 2 ? 'rgba(255,230,163,0.55)' : 'rgba(61,224,168,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = 'rgba(8, 20, 30, 0.88)'; ctx.beginPath(); ctx.roundRect(4, 4, w - 8, h - 8, 12); ctx.fill();
+      ctx.strokeStyle = i % 2 ? 'rgba(255,230,163,0.55)' : 'rgba(61,224,168,0.55)'; ctx.lineWidth = 2.5; ctx.stroke();
       ctx.fillStyle = '#E4F5FF'; ctx.font = '600 24px "Space Grotesk", sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(tech.name, w / 2, 44);
     }));
-    const tile = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.9, 0.62)), trackMat(new THREE.MeshBasicMaterial({ map: tTex, transparent: true, side: THREE.DoubleSide })));
-    tile.position.set(spread, 4.3 + (i % 2) * 0.45, -2.2 - Math.abs(spread) * 0.12);
-    techOrbitGroup.add(tile);
+    const ty = 7.25 + (i % 2) * 0.45;
+    const tz = -26.8 - Math.abs(spread) * 0.08;
+    const tile = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.82, 0.6)), trackMat(new THREE.MeshBasicMaterial({ map: tTex, transparent: true, side: THREE.DoubleSide })));
+    tile.position.set(40 + spread, ty, tz); root.add(tile);
+    const beam = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.015, 0.055, ty - 3.9, 6)),
+      trackMat(new THREE.MeshBasicMaterial({ color: i % 2 ? '#FFE6A3' : '#3DE0A8', transparent: true, opacity: 0.16, depthWrite: false }))
+    );
+    beam.position.set(40 + spread, 3.9 + (ty - 3.9) * 0.5, tz); root.add(beam);
   });
-  root.add(techOrbitGroup);
 
   interactables.push({ id: 'workshop-console', label: 'The Workshop', prompt: 'Explore Skills & Services', x: 40, y: 3.4, z: -21.8, radius: 5.5, type: 'workshop', active: true });
 
-  // Backwards Clock raised clearly so VI & full bezel hover well above the plinth!
-  const clockGroup = new THREE.Group();
-  clockGroup.position.set(55.5, 7.6, -26.5); clockGroup.rotation.y = -0.9;
+  // Ornate Chrono-Reverse Dial: beveled brass frame, chapter ticks, 3 rotating gears, glass cover!
+  const clockGroup = new THREE.Group(); clockGroup.position.set(56.5, 6.8, -26.5); clockGroup.rotation.y = -0.9;
   const clockTex = trackTex(makeCanvasTexture(512, 512, (ctx, w, h) => {
     const cx = w / 2; const cy = h / 2;
-    ctx.fillStyle = '#091420'; ctx.beginPath(); ctx.arc(cx, cy, 240, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,230,163,0.4)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(cx, cy, 145, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = '#FFE6A3'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(cx, cy, 236, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#E4F5FF'; ctx.font = '700 34px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, 244);
+    bg.addColorStop(0, '#0C1826'); bg.addColorStop(1, '#060D16');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, 242, 0, Math.PI * 2); ctx.fill();
+    // Chapter rings
+    ctx.strokeStyle = 'rgba(235,211,149,0.52)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, cy, 212, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, 148, 0, Math.PI * 2); ctx.stroke();
+    // 60 crisp minute tick marks
+    for (let m = 0; m < 60; m++) {
+      const a = (m / 60) * Math.PI * 2;
+      const inner = m % 5 === 0 ? 196 : 204;
+      ctx.strokeStyle = m % 5 === 0 ? '#FFE6A3' : 'rgba(228,245,255,0.45)';
+      ctx.lineWidth = m % 5 === 0 ? 3.5 : 1.5;
+      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner); ctx.lineTo(cx + Math.cos(a) * 212, cy + Math.sin(a) * 212); ctx.stroke();
+    }
+    ctx.fillStyle = '#E4F5FF'; ctx.font = '700 30px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((rn, i) => {
       const ang = (i / 12) * Math.PI * 2 - Math.PI / 2;
-      ctx.fillText(rn, cx + Math.cos(ang) * 185, cy + Math.sin(ang) * 185);
+      ctx.fillText(rn, cx + Math.cos(ang) * 173, cy + Math.sin(ang) * 173);
     });
   }));
-  clockGroup.add(new THREE.Mesh(trackGeo(new THREE.CircleGeometry(2.6, 40)), trackMat(new THREE.MeshBasicMaterial({ map: clockTex, side: THREE.DoubleSide }))));
-  clockGroup.add(new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.65, 0.14, 12, 48)), goldTrimMat));
-  const clockHalo = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(3.2, 0.04, 8, 48)), runeMat);
-  clockGroup.add(clockHalo);
-  const minuteHand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.11, 1.9, 0.06)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' })));
-  minuteHand.geometry.translate(0, 0.8, 0); minuteHand.position.z = 0.08;
-  const hourHand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 1.25, 0.06)), runeMat);
-  hourHand.geometry.translate(0, 0.5, 0); hourHand.position.z = 0.1;
+  clockGroup.add(new THREE.Mesh(trackGeo(new THREE.CircleGeometry(2.38, 48)), trackMat(new THREE.MeshBasicMaterial({ map: clockTex, side: THREE.DoubleSide }))));
+  clockGroup.add(new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.44, 0.14, 14, 56)), goldTrimMat));
+  clockGroup.add(new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.6, 0.06, 10, 56)), darkMetalMat));
+  const clockHalo = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.92, 0.032, 8, 56)), runeMat); clockGroup.add(clockHalo);
+
+  // Exposed rotating brass clockwork gears behind subtle glass cover!
+  const gearA = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.65, 0.08, 6, 12)), goldTrimMat); gearA.position.set(-0.55, -0.35, 0.06);
+  const gearB = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.45, 0.06, 6, 10)), runeMat); gearB.position.set(0.5, 0.42, 0.06);
+  const gearC = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.32, 0.05, 6, 8)), goldTrimMat); gearC.position.set(0.65, -0.45, 0.06);
+  clockGroup.add(gearA, gearB, gearC);
+
+  const minuteHand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 1.5, 0.05)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' })));
+  minuteHand.geometry.translate(0, 0.65, 0); minuteHand.position.z = 0.12;
+  const hourHand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.11, 1.02, 0.05)), runeMat);
+  hourHand.geometry.translate(0, 0.42, 0); hourHand.position.z = 0.14;
   clockGroup.add(minuteHand, hourHand);
-  const clockLight = new THREE.PointLight('#FFE6A3', 2.2, 16, 1.5); clockLight.position.set(0, 0, 2.2); clockGroup.add(clockLight);
+  // Central brass pin + subtle reflective crystal cover
+  clockGroup.add(new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.1, 0.22, 12)).rotateX(Math.PI / 2), goldTrimMat));
+  const clockGlass = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(2.38, 48)), trackMat(new THREE.MeshPhysicalMaterial({ color: '#D2EEFF', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.12, clearcoat: 1.0 })));
+  clockGlass.position.z = 0.18; clockGroup.add(clockGlass);
+
+  const clockLight = new THREE.PointLight('#FFE6A3', 2.1, 15, 1.5); clockLight.position.set(0, 0, 2.2); clockGroup.add(clockLight);
   root.add(clockGroup);
 
-  interactables.push({ id: 'backwards-clock', label: 'Chrono-Reverse Dial', prompt: 'Observe the backwards clock', x: 55.5, y: 5.0, z: -26.5, radius: 7.2, type: 'clock', active: true });
-  addIslandMesh({ id: 'workshop-spire', label: 'Clock Spire', subtitle: 'Floating Shard', x: 55.5, y: 4.0, z: -26.5, radius: 3.4, color: '#FFE6A3' }, 8, 5.2);
-  addSteppingStairs('br-workshop-spire', 49.8, 2.8, -24.5, 53.8, 4.1, -26, 2, 2.6);
+  interactables.push({ id: 'backwards-clock', label: 'Chrono-Reverse Dial', prompt: 'Observe the backwards clock', x: 56.5, y: 5.0, z: -26.5, radius: 7.4, type: 'clock', active: true });
+  addIslandMesh({ id: 'workshop-spire', label: 'Clock Spire', subtitle: 'Floating Shard', x: 56.5, y: 4.0, z: -26.5, radius: 3.8, color: '#FFE6A3' }, 8, 5.2);
+  addSlab('br-workshop-spire', 49.5, 2.8, -24.2, 53.5, 4.1, -25.8, 2.8, true);
 
   // -------------------------------------------------------------------------
-  // 7. ISLAND 04 — THE WISHING WELL (Lit Stone, Water Glow, Rising Sky Lanterns)
+  // 7. ISLAND 04 — THE WISHING WELL (Coursed Stone Blocks, Timber Roof, 24 Lanterns!)
   // -------------------------------------------------------------------------
   addIslandMesh({ id: 'wishing-well', label: 'The Wishing Well', subtitle: 'Send a Message to the Sky', x: 0, y: 1.5, z: -56, radius: 14, color: '#FFE6A3' }, 14, 6.3);
   addSteppingStairs('br-origin-well', 0, 0.25, -20.8, 0, 1.7, -43, 5, 3.6);
 
   const wellGroup = new THREE.Group(); wellGroup.position.set(0, 1.85, -56);
-  const wellBase = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(2.6, 2.95, 1.6, 20, 1, true)), ashlarMat);
-  wellBase.position.y = 0.8;
-  const wellRim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.65, 0.34, 12, 32)), stonePathMat);
-  wellRim.rotation.x = Math.PI / 2; wellRim.position.y = 1.62;
-  const wellWater = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(2.55, 32)), splashPoolMat);
-  wellWater.rotation.x = -Math.PI / 2; wellWater.position.y = 1.52;
-  // Wooden pulley beam + rope + bucket inside Wishing Well
-  const crossBeam = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 8)), barkMat);
-  crossBeam.rotation.z = Math.PI / 2; crossBeam.position.y = 4.6;
-  const rope = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.025, 0.025, 2.1, 6)), goldTrimMat);
-  rope.position.y = 3.55;
-  const bucket = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.24, 0.48, 10)), barkMat);
-  bucket.position.y = 2.4;
-  wellGroup.add(wellBase, wellRim, wellWater, crossBeam, rope, bucket);
+  // Inner core dark cylinder + coursed InstancedMesh ashlar stone blocks!
+  const wellCore = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(2.55, 2.75, 1.55, 24)), ashlarMat); wellCore.position.y = 0.78;
+  const blockGeo = trackGeo(new THREE.BoxGeometry(0.68, 0.38, 0.42));
+  const blockInst = new THREE.InstancedMesh(blockGeo, ashlarMat, 48);
+  const bd = new THREE.Object3D(); let bi = 0;
+  for (let row = 0; row < 2; row++) {
+    const n = 24;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + row * (Math.PI / n);
+      bd.position.set(Math.cos(a) * 2.74, 0.3 + row * 0.44, Math.sin(a) * 2.74);
+      bd.rotation.set(0, -a + Math.PI / 2, 0);
+      bd.updateMatrix(); blockInst.setMatrixAt(bi++, bd.matrix);
+    }
+  }
+  blockInst.instanceMatrix.needsUpdate = true;
+  const wellRim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.68, 0.28, 12, 36)), flagstoneMat); wellRim.rotation.x = Math.PI / 2; wellRim.position.y = 1.58;
+  const wellWater = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(2.5, 32)), splashPoolMat); wellWater.rotation.x = -Math.PI / 2; wellWater.position.y = 1.48;
+  // Timber pulley beam + iron crank + coiled rope + bucket
+  const crossBeam = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 8)), timberMat); crossBeam.rotation.z = Math.PI / 2; crossBeam.position.y = 4.55;
+  const rope = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.025, 0.025, 2.0, 6)), goldTrimMat); rope.position.y = 3.55;
+  const bucket = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.24, 0.48, 10)), timberMat); bucket.position.y = 2.4;
+  // Hanging warm wrought-iron lantern beneath roof eaves (ZERO cyan cone blob hotspot!)
+  const hangChain = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.015, 0.015, 0.65, 6)), darkMetalMat); hangChain.position.set(0, 4.18, 0.9);
+  const hangGlass = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.18, 0)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' }))); hangGlass.position.set(0, 3.82, 0.9);
+  const hangCap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.24, 0.16, 6)), darkMetalMat); hangCap.position.set(0, 3.98, 0.9);
+
+  wellGroup.add(wellCore, blockInst, wellRim, wellWater, crossBeam, rope, bucket, hangChain, hangGlass, hangCap);
   [-2.5, 2.5].forEach((px) => {
-    const pil = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.28, 3.8, 10)), stonePathMat);
-    pil.position.set(px, 3.3, 0); wellGroup.add(pil);
+    const pil = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.36, 3.7, 0.36)), timberMat); pil.position.set(px, 3.25, 0); wellGroup.add(pil);
+    const brace = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 1.1, 0.18)), timberMat); brace.position.set(px * 0.85, 4.25, 0); brace.rotation.z = px > 0 ? 0.68 : -0.68; wellGroup.add(brace);
   });
-  const roof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(4.1, 2.1, 6)), darkMetalMat);
-  roof.position.y = 5.6; wellGroup.add(roof);
-  const wellLight = new THREE.PointLight('#78DCE8', 4.5, 24, 1.3); wellLight.position.y = 2.8; wellGroup.add(wellLight);
-  const wellWarm = new THREE.PointLight('#FFE6A3', 2.2, 18, 1.4); wellWarm.position.set(0, 4.4, 2.4); wellGroup.add(wellWarm);
+  const roof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(4.05, 1.85, 6)), timberMat); roof.position.y = 5.45;
+  const roofTrim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(3.88, 0.07, 6, 6)), goldTrimMat); roofTrim.rotation.x = Math.PI / 2; roofTrim.rotation.z = Math.PI / 6; roofTrim.position.y = 4.58;
+  wellGroup.add(roof, roofTrim);
+
+  const wellWaterLight = new THREE.PointLight('#78DCE8', 2.8, 18, 1.4); wellWaterLight.position.y = 2.4; wellGroup.add(wellWaterLight);
+  const wellAmberLight = new THREE.PointLight('#FFE6A3', 3.4, 22, 1.3); wellAmberLight.position.set(0, 3.7, 1.2); wellGroup.add(wellAmberLight);
+  addContactShadow(0, 1.84, -56, 4.2, 4.2, 0.68);
   root.add(wellGroup);
 
-  // Floating sky-lanterns placed strictly outside roof eaves!
+  // 22 floating warm paper sky lanterns drifting across the nebula sky!
   const skyLanterns: { mesh: THREE.Mesh; baseX: number; baseZ: number; offset: number; speed: number }[] = [];
-  for (let i = 0; i < 6; i++) {
-    const lm = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.2, 0.16, 0.36, 8)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3', transparent: true, opacity: 0.82 })));
-    const a = (i / 6) * Math.PI * 2;
-    const lx = Math.cos(a) * (5.2 + (i % 2) * 1.4);
-    const lz = -56 + Math.sin(a) * (5.2 + (i % 2) * 1.4);
-    lm.position.set(lx, 3.5 + i * 1.4, lz);
-    root.add(lm);
-    skyLanterns.push({ mesh: lm, baseX: lx, baseZ: lz, offset: i * 1.1, speed: 0.55 + Math.random() * 0.4 });
+  for (let i = 0; i < 22; i++) {
+    const lm = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.14, 0.34, 8)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3', transparent: true, opacity: 0.78 })));
+    const a = (i / 22) * Math.PI * 2;
+    const rad = 5.2 + (i % 4) * 3.1;
+    const lx = Math.cos(a) * rad; const lz = -56 + Math.sin(a) * rad;
+    lm.position.set(lx, 3.5 + (i % 6) * 2.4, lz); root.add(lm);
+    skyLanterns.push({ mesh: lm, baseX: lx, baseZ: lz, offset: i * 1.15, speed: 0.42 + Math.random() * 0.45 });
   }
 
   colliders.push({ x: 0, z: -56, radius: 2.9, minY: 1, maxY: 6 });
   interactables.push({ id: 'wishing-well', label: 'The Wishing Well', prompt: 'Leave a wish (Email / Brief)', x: 0, y: 2.8, z: -56, radius: 5.5, type: 'wishing-well', active: true });
 
   // -------------------------------------------------------------------------
-  // 8. WATERFALL (Lowered cliff crest — NEVER slices the moon!) & HIDDEN GROTTO
+  // 8. REAL MISTY WATERFALL & HIDDEN GROTTO (Cascading Right Across Arch!)
   // -------------------------------------------------------------------------
   addIslandMesh({ id: 'waterfall-ledge', label: 'Misty Waterfall', subtitle: 'Something Hides Behind It', x: -24, y: 2.0, z: -48, radius: 9.2, color: '#78DCE8' }, 12, 7.8);
   addSteppingStairs('br-origin-wf', -14.5, 0.3, -17.5, -21, 2.2, -40.5, 6, 3.0);
 
-  // Wide dual-layer waterfall cascade + basalt lip + organic splash pool
-  const wfLip = new THREE.Mesh(trackGeo(createSculptedRockGeometry(4.4, 3.4)), rockMat);
-  wfLip.scale.set(1.85, 0.34, 0.9); wfLip.position.set(-24, 2.15, -50.2); root.add(wfLip);
-  const wfCurtain = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(10.8, 26.2)), waterfallMat);
-  wfCurtain.position.set(-24, -10.8, -50.4);
-  const wfCurtainInner = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(8.6, 26.2)), waterfallMat);
-  wfCurtainInner.position.set(-24, -10.8, -51.1); wfCurtainInner.rotation.y = 0.08;
-  const wfMist = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: cyanGlowTex, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })));
-  wfMist.position.set(-24, -10.5, -49.5); wfMist.scale.set(24, 15, 1);
-  const wfPool = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(6.2, 36)), splashPoolMat);
-  wfPool.rotation.x = -Math.PI / 2; wfPool.position.set(-24, 2.38, -46.8);
-  root.add(wfCurtain, wfCurtainInner, wfMist, wfPool);
+  // Smooth displaced basalt rock cliff archway (ZERO hovering folded-tarp mound!)
+  const cliffArch = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(5.1, 1.35, 18, 36, Math.PI)), rockMat);
+  cliffArch.position.set(-24, 2.1, -52.2); cliffArch.scale.set(1.12, 1.08, 1.65);
+  root.add(cliffArch);
+  [-30.2, -17.8].forEach((cx, i) => {
+    const boulder = new THREE.Mesh(trackGeo(createSculptedRockGeometry(2.6, 5.2 + i * 2.1, 3)), rockMat);
+    boulder.scale.set(1.15, 1.35, 1.4); boulder.position.set(cx, 3.6, -52.2); root.add(boulder);
+  });
+  const cliffCrest = new THREE.Mesh(trackGeo(createSculptedRockGeometry(3.2, 8.8, 3)), rockMat);
+  cliffCrest.scale.set(2.4, 0.42, 0.9); cliffCrest.position.set(-24, 7.85, -52.4); root.add(cliffCrest);
 
-  addIslandMesh({ id: 'hidden-grotto', label: 'Hidden Grotto', subtitle: 'Behind the Waterfall', x: -24, y: 2.1, z: -57.5, radius: 5.8, color: '#FFE6A3' }, 10, 8.5);
+  // WIDE translucent dual-layer GLSL waterfall curtain draping straight across the grotto opening!
+  const wfCurtainMain = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(9.6, 20.4, 8, 16)), waterfallMat);
+  wfCurtainMain.position.set(-24, -2.0, -50.1);
+  const wfCurtainVeil = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(7.2, 10.6, 6, 12)), waterfallMat);
+  wfCurtainVeil.position.set(-24, 2.9, -49.7); wfCurtainVeil.rotation.y = 0.04;
+  // Soft mist plumes billowing at plunge base & crest lip
+  for (let m = 0; m < 4; m++) {
+    const mist = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: cyanGlowTex, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending })));
+    mist.position.set(-26.8 + m * 1.85, 2.6 + (m % 2) * 0.45, -49.4); mist.scale.set(5.4, 3.4, 1); root.add(mist);
+  }
+  const wfPool = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(5.6, 40)), splashPoolMat);
+  wfPool.rotation.x = -Math.PI / 2; wfPool.position.set(-24, 2.38, -46.8);
+  root.add(wfCurtainMain, wfCurtainVeil, wfPool);
+
+  addIslandMesh({ id: 'hidden-grotto', label: 'Hidden Grotto', subtitle: 'Behind the Waterfall', x: -24, y: 2.1, z: -57.5, radius: 5.8, color: '#FFE6A3' }, 10, 8.5, rockMat);
   addSlab('wf-pass', -24, 2.2, -48.5, -24, 2.3, -53.8, 4.6, true, '#253642');
   const grottoLight = new THREE.PointLight('#3DE0A8', 3.4, 20, 1.4); grottoLight.position.set(-24, 4.2, -57.5); root.add(grottoLight);
 
-  // Organic sculpted basalt cavern arch framing the Hidden Grotto cleanly (zero moon slicing!)
-  const grottoArch = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(4.9, 1.15, 12, 28, Math.PI)), rockMat);
-  grottoArch.position.set(-24, 2.6, -59.2); grottoArch.scale.set(1.0, 0.92, 1.4);
-  root.add(grottoArch);
-
-  // Bioluminescent cave mushrooms in Hidden Grotto
-  for (let m = 0; m < 6; m++) {
-    const a = (m / 6) * Math.PI * 2;
-    const stem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.05, 0.08, 0.45, 6)), trackMat(new THREE.MeshBasicMaterial({ color: '#CFE8F2' })));
-    const cap = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.24, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)), trackMat(new THREE.MeshBasicMaterial({ color: m % 2 ? '#3DE0A8' : '#78DCE8' })));
-    stem.position.set(-24 + Math.cos(a) * 3.1, 2.42, -57.5 + Math.sin(a) * 3.1);
-    cap.position.set(stem.position.x, 2.62, stem.position.z);
-    root.add(stem, cap);
-  }
+  // Clustered curved-stem fluted bioluminescent mushrooms (ZERO cartoon half-spheres!)
+  const mushCluster = [
+    { x: -26.4, z: -56.4, h: 0.65, r: 0.28, c: '#3DE0A8', tilt: 0.14 },
+    { x: -26.0, z: -56.7, h: 0.38, r: 0.16, c: '#78DCE8', tilt: -0.18 },
+    { x: -21.6, z: -56.6, h: 0.58, r: 0.24, c: '#78DCE8', tilt: -0.12 },
+    { x: -22.1, z: -56.9, h: 0.34, r: 0.14, c: '#3DE0A8', tilt: 0.22 },
+  ];
+  mushCluster.forEach((mc) => {
+    const stemCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0), new THREE.Vector3(Math.sin(mc.tilt) * mc.h * 0.4, mc.h * 0.5, 0),
+      new THREE.Vector3(Math.sin(mc.tilt) * mc.h * 0.85, mc.h, 0),
+    ]);
+    const mg = new THREE.Group(); mg.position.set(mc.x, 2.32, mc.z);
+    mg.add(new THREE.Mesh(trackGeo(createTaperedTube(stemCurve, 6, mc.r * 0.22, mc.r * 0.12, 7)), trackMat(new THREE.MeshStandardMaterial({ color: '#B4CFD8', roughness: 0.7 }))));
+    const cap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(mc.r, mc.r * 0.58, 12, 1, true)), trackMat(new THREE.MeshStandardMaterial({ color: mc.c, emissive: mc.c, emissiveIntensity: 0.55, roughness: 0.4, side: THREE.DoubleSide })));
+    cap.position.set(Math.sin(mc.tilt) * mc.h * 0.85, mc.h + mc.r * 0.18, 0); cap.rotation.z = -mc.tilt * 0.6;
+    const gill = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(mc.r * 0.94, 12)), trackMat(new THREE.MeshBasicMaterial({ color: '#E4F5FF', transparent: true, opacity: 0.5 })));
+    gill.rotation.x = Math.PI / 2; gill.position.set(cap.position.x, mc.h + 0.04, 0);
+    mg.add(cap, gill); root.add(mg);
+    addContactShadow(mc.x, 2.28, mc.z, mc.r * 1.4, mc.r * 1.4, 0.5);
+  });
 
   // -------------------------------------------------------------------------
-  // 9. ISLAND 05 — THE UNKNOWN (Beveled Gate, Swirling Mist, Iris Vortex Finale!)
+  // 9. ISLAND 05 — THE UNKNOWN (Stepped Carved Archway + Cantilevered Sanctuary!)
   // -------------------------------------------------------------------------
   addIslandMesh({ id: 'unknown', label: 'The Unknown', subtitle: 'Sanctuary Behind the Mist', x: 0, y: 9.5, z: -108, radius: 17, color: '#78DCE8' }, 20, 9.2);
   addSteppingStairs('br-well-unknown', 0, 1.85, -69.5, 0, 9.7, -92.5, 8, 3.8);
 
-  // Quantum Staircase routed WEST (-42 -> -18) so it NEVER hovers over Hidden Grotto's moon sightline!
+  // Quantum Staircase routed WEST (-42 -> -18)
   const quantumSteps: { mesh: THREE.Mesh; slab: WalkableSlab; visibleAlpha: number }[] = [];
   for (let i = 0; i < 6; i++) {
     const t0 = i / 6; const t1 = (i + 0.85) / 6;
     quantumSteps.push({ ...addSlab(`quantum-${i}`, -42 + 26 * t0, 4.0 + 5.7 * t0, -38 - 58 * t0, -42 + 26 * t1, 4.0 + 5.7 * t1, -38 - 58 * t1, 3.0, false, '#2E4354'), visibleAlpha: 0 });
   }
 
+  // Carved Beveled Unknown Gate (5 sockets seated cleanly BELOW HUD title safe zone!)
   const gateGroup = new THREE.Group(); gateGroup.position.set(0, 9.8, -108.5);
-  const gateStep = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(11.6, 0.55, 4.4)), ashlarMat); gateStep.position.set(0, 0.28, 0.8);
-  const archL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.7, 9.2, 1.7)), ashlarMat); archL.position.set(-3.6, 4.6, 0);
-  const archR = archL.clone(); archR.position.x = 3.6;
-  const archTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.2, 1.9, 2.2)), ashlarMat); archTop.position.set(0, 9.3, 0);
-  const archTrimL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.14, 8.6, 0.14)), runeMat); archTrimL.position.set(-2.72, 4.5, 0.86);
-  const archTrimR = archTrimL.clone(); archTrimR.position.x = 2.72;
-  const astragal = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.28, 8.2, 0.65)), goldTrimMat); astragal.position.set(0, 4.1, 0.08);
-  gateGroup.add(gateStep, archL, archR, archTop, archTrimL, archTrimR, astragal);
+  const step1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(11.8, 0.32, 5.2)), ashlarMat); step1.position.set(0, 0.16, 1.1);
+  const step2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.6, 0.32, 4.0)), flagstoneMat); step2.position.set(0, 0.48, 0.6);
+  const archL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.65, 8.6, 1.65)), ashlarMat); archL.position.set(-3.55, 4.5, 0);
+  const archR = archL.clone(); archR.position.x = 3.55;
+  const pilL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.42, 8.0, 1.95)), darkMetalMat); pilL.position.set(-3.55, 4.5, 0.08);
+  const pilR = pilL.clone(); pilR.position.x = 3.55;
+  const archTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.2, 1.65, 2.0)), ashlarMat); archTop.position.set(0, 8.65, 0);
+  const cornice = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(11.0, 0.32, 2.55)), darkMetalMat); cornice.position.set(0, 9.55, 0.05);
+  const goldBand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(9.8, 0.12, 2.1)), goldTrimMat); goldBand.position.set(0, 7.82, 0.05);
+  const archTrimL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.1, 7.6, 0.1)), runeMat); archTrimL.position.set(-2.74, 4.2, 0.88);
+  const archTrimR = archTrimL.clone(); archTrimR.position.x = 2.74;
+  const astragal = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 7.4, 0.55)), goldTrimMat); astragal.position.set(0, 4.1, 0.12);
+  gateGroup.add(step1, step2, archL, archR, pilL, pilR, archTop, cornice, goldBand, archTrimL, archTrimR, astragal);
 
-  [-5.6, 5.6].forEach((bx) => {
-    addLantern(bx, 9.8, -106.4, true);
-  });
+  [-5.6, 5.6].forEach((bx) => addLantern(bx, 9.8, -105.8, true));
 
-  const doorMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1F2F42', emissive: '#102438', emissiveIntensity: 0.4, roughness: 0.52, metalness: 0.5 }));
-  const doorLeft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.8, 8.2, 0.55)), doorMat); doorLeft.position.set(-1.4, 4.1, 0);
-  const doorRight = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.8, 8.2, 0.55)), doorMat); doorRight.position.set(1.4, 4.1, 0);
+  const doorMat = trackMat(new THREE.MeshStandardMaterial({ color: '#1B2C3E', emissive: '#0E2034', emissiveIntensity: 0.35, roughness: 0.5, metalness: 0.54 }));
+  const doorLeft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.78, 7.6, 0.52)), doorMat); doorLeft.position.set(-1.39, 4.1, 0);
+  const doorRight = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.78, 7.6, 0.52)), doorMat); doorRight.position.set(1.39, 4.1, 0);
   gateGroup.add(doorLeft, doorRight);
 
+  // 5 recessed circular sockets neatly arrayed along lower lintel tympanum (well below title!)
   const doorSockets: THREE.Mesh[] = [];
   for (let i = 0; i < 5; i++) {
-    const a = (i - 2) * 0.38 + Math.PI * 0.5;
+    const sx = (i - 2) * 1.48;
+    const bezel = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.36, 0.05, 8, 24)), goldTrimMat);
+    bezel.position.set(sx, 8.65, 1.02); gateGroup.add(bezel);
     const sock = new THREE.Mesh(
-      trackGeo(new THREE.OctahedronGeometry(0.38, 1)),
-      trackMat(new THREE.MeshStandardMaterial({ color: '#283A4A', emissive: '#3DE0A8', emissiveIntensity: initialFragments.length > i ? 1.8 : 0.1, roughness: 0.18 }))
+      trackGeo(new THREE.OctahedronGeometry(0.28, 1)),
+      trackMat(new THREE.MeshStandardMaterial({ color: '#263A4A', emissive: '#3DE0A8', emissiveIntensity: initialFragments.length > i ? 1.8 : 0.1, roughness: 0.18 }))
     );
-    sock.position.set(Math.cos(a) * 3.8, 7.6 + Math.sin(a) * 2.1, 1.15);
-    gateGroup.add(sock); doorSockets.push(sock);
+    sock.position.set(sx, 8.65, 1.06); gateGroup.add(sock); doorSockets.push(sock);
   }
-  const unknownGateLight = new THREE.PointLight('#78DCE8', initiallyUnlocked ? 4.8 : 2.8, 34, 1.3);
-  unknownGateLight.position.set(0, 5.2, 4.2); gateGroup.add(unknownGateLight);
+  const unknownGateLight = new THREE.PointLight('#78DCE8', initiallyUnlocked ? 4.2 : 2.6, 32, 1.3);
+  unknownGateLight.position.set(0, 4.8, 4.2); gateGroup.add(unknownGateLight);
 
-  // Swirling threshold mist wrapping The Unknown Gate
   for (let m = 0; m < 4; m++) {
     const mist = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: cloudTex, color: '#78DCE8', transparent: true, opacity: 0.34, depthWrite: false })));
-    mist.position.set((m - 1.5) * 4.2, 1.4, 2.2 + (m % 2) * 1.4); mist.scale.set(10, 4.2, 1);
-    gateGroup.add(mist);
+    mist.position.set((m - 1.5) * 4.2, 1.3, 2.5 + (m % 2) * 1.2); mist.scale.set(10, 4.0, 1); gateGroup.add(mist);
   }
   root.add(gateGroup);
 
   const doorCollider: CylinderCollider = { x: 0, z: -108.5, radius: 3.1, minY: 9, maxY: 19 };
   if (!initiallyUnlocked) colliders.push(doorCollider);
   else astragal.visible = false;
-
   interactables.push({ id: 'unknown-door', label: 'The Locked Iris Gate', prompt: 'Inspect the 5-Socket Seal', x: 0, y: 11.2, z: -106.5, radius: 5.5, type: 'unknown-door', active: !initiallyUnlocked });
 
-  // Grand Climax: Volumetric Lucid Sanctuary Iris Vortex Portal + Ashlar Dais + Brass Trunnions (zero clipping!)
+  // Grand Climax: Grounded Cantilevered Brass Yoke Armillary Dais (ZERO gaps, ZERO white blowout!)
   const sanctuaryGroup = new THREE.Group(); sanctuaryGroup.position.set(0, 9.8, -118);
-  const dais1 = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(5.2, 5.6, 0.45, 36)), ashlarMat); dais1.position.y = 0.22;
-  const dais2 = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.6, 4.0, 0.45, 36)), stonePathMat); dais2.position.y = 0.65;
-  const mountL = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.22, 1.5, 10)), goldTrimMat); mountL.position.set(-2.7, 1.58, 0);
-  const mountR = mountL.clone(); mountR.position.x = 2.7;
-  const vortex = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(3.05, 48)), vortexMat); vortex.position.y = 5.45;
-  const sRing1 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.8, 0.08, 12, 64)), goldTrimMat); sRing1.position.y = 5.45;
-  const sRing2 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(3.25, 0.055, 12, 64)), runeMat); sRing2.position.y = 5.45; sRing2.rotation.x = Math.PI * 0.42;
-  const sRing3 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(3.62, 0.042, 10, 64)), goldTrimMat); sRing3.position.y = 5.45; sRing3.rotation.y = Math.PI * 0.35;
-  const sLight = new THREE.PointLight('#3DE0A8', 4.0, 26, 1.3); sLight.position.y = 5.45;
-  sanctuaryGroup.add(dais1, dais2, mountL, mountR, vortex, sRing1, sRing2, sRing3, sLight);
+  const dais1 = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(5.2, 5.6, 0.45, 40)), ashlarMat); dais1.position.y = 0.22;
+  const dais2 = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(3.8, 4.2, 0.45, 40)), flagstoneMat); dais2.position.y = 0.65;
+  // Sculpted cantilevered brass yoke cradle connecting dais2 (y: 0.85) solidly UP to ring equator pivots (y: 4.55)!
+  const pivotY = 4.55;
+  [-2.62, 2.62].forEach((tx) => {
+    const leg = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.28, 3.8, 0.38)), darkMetalMat); leg.position.set(tx, 2.75, 0);
+    const inlay = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.1, 3.4, 0.42)), goldTrimMat); inlay.position.set(tx, 2.75, 0);
+    const baseFoot = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.32, 0.44, 0.36, 10)), goldTrimMat); baseFoot.position.set(tx, 1.0, 0);
+    const cap = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.24, 0.32, 12)).rotateZ(Math.PI / 2), goldTrimMat); cap.position.set(tx * 0.94, pivotY, 0);
+    sanctuaryGroup.add(leg, inlay, baseFoot, cap);
+  });
+  const vortex = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(2.15, 64)), vortexMat); vortex.position.y = pivotY;
+  const sRing1 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.18, 0.075, 12, 64)), goldTrimMat); sRing1.position.y = pivotY;
+  const sRing2 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.44, 0.048, 12, 64)), runeMat); sRing2.position.y = pivotY; sRing2.rotation.x = Math.PI * 0.42;
+  const sRing3 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.7, 0.036, 10, 64)), goldTrimMat); sRing3.position.y = pivotY; sRing3.rotation.y = Math.PI * 0.35;
+  const sLight = new THREE.PointLight('#3DE0A8', 2.8, 24, 1.4); sLight.position.y = pivotY;
+
+  // 4 carved sanctuary ruin pillars framing the dais harmoniously
+  for (let p = 0; p < 4; p++) {
+    const a = p * (Math.PI * 0.5) + Math.PI * 0.25;
+    const pl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.55, 2.6 + (p % 2) * 0.8, 0.55)), ashlarMat);
+    pl.position.set(Math.cos(a) * 5.9, 1.3 + (p % 2) * 0.4, Math.sin(a) * 5.9);
+    const orb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.14, 10, 8)), trackMat(new THREE.MeshBasicMaterial({ color: p % 2 ? '#FFE6A3' : '#3DE0A8' })));
+    orb.position.set(pl.position.x, pl.position.y * 2 + 0.3, pl.position.z);
+    sanctuaryGroup.add(pl, orb);
+  }
+  sanctuaryGroup.add(dais1, dais2, vortex, sRing1, sRing2, sRing3, sLight);
   sanctuaryGroup.visible = initiallyUnlocked;
   root.add(sanctuaryGroup);
-
   interactables.push({ id: 'sanctuary-core', label: 'Heart of the Iris', prompt: 'Awaken the Universe (Secret Ending)', x: 0, y: 11.4, z: -115.5, radius: 5.5, type: 'sanctuary-core', active: initiallyUnlocked });
 
   // -------------------------------------------------------------------------
-  // 10. FLOATING ASTRONAUT (Lit Clearly on Outer Drift Ledge!)
+  // 10. ARTICULATED DRIFTING ASTRONAUT (Lunar Regolith, Reflective Visor, PLSS, Tether!)
   // -------------------------------------------------------------------------
-  addIslandMesh({ id: 'astronaut-ledge', label: 'Outer Drift Ledge', subtitle: 'Quiet Orbit', x: 46, y: 4.5, z: -2, radius: 5.2, color: '#78DCE8' }, 10, 10.4);
+  addIslandMesh({ id: 'astronaut-ledge', label: 'Outer Drift Ledge', subtitle: 'Quiet Orbit', x: 46, y: 4.5, z: -2, radius: 5.4, color: '#78DCE8' }, 10, 10.4, regolithMat);
   addSteppingStairs('br-workshop-astro', 42.5, 2.7, -9.5, 45.2, 4.7, -3.5, 3, 2.4);
 
   const astroGroup = new THREE.Group(); astroGroup.position.set(46.2, 7.6, -2.0);
-  const suitMat = trackMat(new THREE.MeshStandardMaterial({ color: '#DDE8F2', roughness: 0.42, metalness: 0.25 }));
-  const torso = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.55, 0.9, 6, 12)), suitMat);
-  const helmet = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.52, 18, 16)), suitMat); helmet.position.y = 1.08;
-  const visor = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.42, 20, 16)), trackMat(new THREE.MeshStandardMaterial({ color: '#0A2538', emissive: '#3DE0A8', emissiveIntensity: 0.85, roughness: 0.08, metalness: 0.96 })));
-  visor.position.set(0, 1.09, 0.28); visor.scale.set(0.95, 0.78, 0.82);
-  const chestLight = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.08, 8, 8)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' })));
-  chestLight.position.set(0, 0.3, 0.56);
-  const pack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.75, 0.95, 0.42)), darkMetalMat); pack.position.set(0, 0.15, -0.58);
-  const legL = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.18, 0.65, 5, 8)), suitMat); legL.position.set(-0.26, -0.95, 0.1); legL.rotation.x = 0.25;
-  const legR = legL.clone(); legR.position.x = 0.26; legR.rotation.x = -0.18;
-  const armL = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.15, 0.58, 5, 8)), suitMat); armL.position.set(-0.72, 0.28, 0.18); armL.rotation.z = 0.62;
-  const armR = armL.clone(); armR.position.x = 0.72; armR.rotation.z = -0.45;
-  const collar = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.46, 0.065, 8, 20)), goldTrimMat); collar.rotation.x = Math.PI / 2; collar.position.y = 0.72;
-  const antenna = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.015, 0.015, 0.9, 6)), darkMetalMat); antenna.position.set(-0.28, 1.02, -0.58);
-  const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.065, 8, 8)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' }))); beacon.position.set(-0.28, 1.48, -0.58);
-  const radioWave1 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.15, 0.02, 8, 36)), runeMat); radioWave1.position.set(-0.28, 1.48, -0.58); radioWave1.rotation.x = Math.PI * 0.35;
-  const radioWave2 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.75, 0.015, 8, 36)), trackMat(new THREE.MeshBasicMaterial({ color: '#3DE0A8', transparent: true, opacity: 0.48 }))); radioWave2.position.set(-0.28, 1.48, -0.58); radioWave2.rotation.x = Math.PI * 0.35;
-  const astroLight = new THREE.PointLight('#78DCE8', 3.4, 14, 1.4); astroLight.position.set(0.8, 1.4, 2.2);
-  astroGroup.add(torso, helmet, visor, collar, chestLight, pack, antenna, beacon, radioWave1, radioWave2, legL, legR, armL, armR, astroLight);
-  root.add(astroGroup);
+  const suitMat = trackMat(new THREE.MeshStandardMaterial({ color: '#DAE4EE', roughness: 0.62, metalness: 0.14 }));
+  const jointMat = trackMat(new THREE.MeshStandardMaterial({ color: '#394654', roughness: 0.55, metalness: 0.45 }));
 
+  // Torso + chest control console + telemetry LEDs
+  const torso = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.46, 0.42, 1.05, 16)), suitMat);
+  const chestPlate = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.56, 0.42, 0.16)), darkMetalMat); chestPlate.position.set(0, 0.16, 0.42);
+  ['#3DE0A8', '#FFE6A3', '#78DCE8'].forEach((col, i) => {
+    const pip = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.08, 0.04)), trackMat(new THREE.MeshBasicMaterial({ color: col })));
+    pip.position.set((i - 1) * 0.14, 0.22, 0.52); astroGroup.add(pip);
+  });
+  const helmet = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.48, 24, 20)), suitMat); helmet.position.y = 0.96;
+  const collar = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.43, 0.06, 10, 24)), goldTrimMat); collar.rotation.x = Math.PI / 2; collar.position.y = 0.56;
+  // Physical reflective curved visor catching PMREM twilight stars & nebula!
+  const visor = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.39, 24, 18)), trackMat(new THREE.MeshPhysicalMaterial({ color: '#0A2230', roughness: 0.04, metalness: 0.96, clearcoat: 1.0, envMapIntensity: 2.2 })));
+  visor.position.set(0, 0.98, 0.24); visor.scale.set(0.95, 0.78, 0.76);
+
+  // PLSS life-support backpack + thrusters + antenna + blinking beacon
+  const pack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.76, 0.96, 0.46)), suitMat); pack.position.set(0, 0.1, -0.52);
+  const packTrim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.62, 0.36, 0.5)), darkMetalMat); packTrim.position.set(0, 0.28, -0.54);
+  const antenna = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.015, 0.015, 0.92, 6)), darkMetalMat); antenna.position.set(-0.28, 0.98, -0.52);
+  const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.07, 8, 8)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' }))); beacon.position.set(-0.28, 1.44, -0.52);
+
+  // Articulated shoulders, arms, gloves, knees, boots
+  [-1, 1].forEach((side) => {
+    const sh = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.2, 12, 10)), jointMat); sh.position.set(side * 0.54, 0.38, 0);
+    const arm = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.13, 0.11, 0.62, 10)), suitMat); arm.position.set(side * 0.68, 0.15, 0.16); arm.rotation.set(0.32, 0, side * -0.45);
+    const glove = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 0.2, 0.18)), jointMat); glove.position.set(side * 0.84, -0.06, 0.28);
+    const leg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16, 0.14, 0.72, 10)), suitMat); leg.position.set(side * 0.24, -0.84, 0.08 * side); leg.rotation.x = side * 0.18;
+    const knee = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.155, 0.032, 8, 16)), jointMat); knee.position.set(side * 0.24, -0.84, 0.08 * side); knee.rotation.x = Math.PI / 2;
+    const boot = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.26, 0.2, 0.38)), jointMat); boot.position.set(side * 0.24, -1.24, 0.12 + 0.08 * side);
+    astroGroup.add(sh, arm, glove, leg, knee, boot);
+  });
+
+  // Curved tether cord anchoring drifting astronaut to Outer Drift Ledge!
+  const tether = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.32, -0.1, -0.35), new THREE.Vector3(-1.3, -1.2, 0.3), new THREE.Vector3(-2.1, -2.55, 0.65),
+  ]), 14, 0.02, 6, false)), goldTrimMat);
+  const radioWave1 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.1, 0.016, 8, 40)), runeMat); radioWave1.position.set(-0.28, 1.44, -0.52); radioWave1.rotation.x = Math.PI * 0.35;
+  const astroLight = new THREE.PointLight('#78DCE8', 2.8, 14, 1.4); astroLight.position.set(0.8, 1.4, 2.2);
+  astroGroup.add(torso, chestPlate, helmet, collar, visor, pack, packTrim, antenna, beacon, tether, radioWave1, astroLight);
+  root.add(astroGroup);
+  addContactShadow(46.2, 4.82, -2.0, 1.25, 1.25, 0.45);
   interactables.push({ id: 'floating-astronaut', label: 'The Drifting Astronaut', prompt: 'Listen to the radio signal', x: 46.2, y: 6.2, z: -2.0, radius: 6.2, type: 'astronaut', active: true });
 
   // Shifting standalone door (Easter Egg #7)
@@ -1276,45 +1278,43 @@ export function buildDreamWorld(
   interactables.push(shiftingInteractable);
 
   // -------------------------------------------------------------------------
-  // 11. FIVE MULTI-FACETED REFRACTIVE IRIS FRAGMENTS
+  // 11. FIVE UNIQUE BIOME IRIS FRAGMENTS
   // -------------------------------------------------------------------------
   const fragmentCoords = [
     { id: 'frag-origin', x: -3.4, y: 1.9, z: -3.8, hex: '#3DE0A8' },
-    { id: 'frag-archive', x: -50.5, y: 9.2, z: -38, hex: '#78DCE8' },
-    { id: 'frag-waterfall', x: -24, y: 3.8, z: -57.5, hex: '#78DCE8' },
-    { id: 'frag-workshop', x: 52.8, y: 5.4, z: -21.8, hex: '#FFE6A3' },
-    { id: 'frag-astronaut', x: 48.2, y: 6.0, z: -1.4, hex: '#3DE0A8' },
+    { id: 'frag-archive', x: -55.5, y: 9.2, z: -34, hex: '#78DCE8' },
+    { id: 'frag-waterfall', x: -24, y: 3.8, z: -57.5, hex: '#5AE8F5' },
+    { id: 'frag-workshop', x: 54.0, y: 5.4, z: -22.2, hex: '#FFE6A3' },
+    { id: 'frag-astronaut', x: 48.3, y: 6.0, z: -1.4, hex: '#3DE0A8' },
   ];
   const fragments = new Map<string, FragmentVisual>();
   fragmentCoords.forEach((fc) => {
     const collected = initialFragments.includes(fc.id);
-    const vis = buildIrisCrystal(fc.hex, 0.92);
-    vis.group.position.set(fc.x, fc.y, fc.z);
-    vis.group.visible = !collected;
+    const vis = buildIrisCrystal(fc.id, fc.hex, 0.88);
+    vis.group.position.set(fc.x, fc.y, fc.z); vis.group.visible = !collected;
     root.add(vis.group);
     fragments.set(fc.id, { id: fc.id, group: vis.group, ringA: vis.ringA, ringB: vis.ringB, baseY: fc.y, collected });
     interactables.push({ id: fc.id, label: FRAGMENT_CLUES[fc.id]?.name ?? 'Iris Fragment', prompt: `Collect ${FRAGMENT_CLUES[fc.id]?.name ?? 'Iris Fragment'}`, x: fc.x, y: fc.y, z: fc.z, radius: 3.5, type: 'fragment', payload: { fragmentId: fc.id }, active: !collected });
   });
 
-  // Smooth sculpted floating rocks (ZERO specular speckle fireflies, ZERO stray black U-arches!)
+  // Smooth high-detail floating rocks pushed cleanly out of Archive sightlines!
   const floatingRocks: { mesh: THREE.Mesh; baseY: number; phase: number }[] = [];
-  for (let i = 0; i < 30; i++) {
-    const a = (i / 30) * Math.PI * 2 + i * 0.4;
-    const dist = 42 + Math.random() * 84;
-    let rx = Math.cos(a) * dist; let rz = -34 + Math.sin(a) * dist;
-    if (Math.abs(rx + 24) < 12 && rz > -62 && rz < -28) rx += 18;
-    const ry = -6 + Math.random() * 30;
-    const mesh = new THREE.Mesh(trackGeo(createSculptedRockGeometry(0.9 + Math.random() * 1.9, i * 1.7)), rockMat);
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + i * 0.45;
+    const dist = 56 + Math.random() * 82;
+    let rx = Math.cos(a) * dist; let rz = -36 + Math.sin(a) * dist;
+    if (Math.abs(rx + 24) < 15 && rz > -64 && rz < -28) rx += 22;
+    const ry = -6 + Math.random() * 28;
+    const mesh = new THREE.Mesh(trackGeo(createSculptedRockGeometry(0.9 + Math.random() * 1.7, i * 1.7, 3)), rockMat);
     mesh.position.set(rx, ry, rz); mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
     root.add(mesh); floatingRocks.push({ mesh, baseY: ry, phase: Math.random() * 6.28 });
   }
 
-  // Organic curved emerald wind grass
-  const totalGrass = quality === 'low' ? 1800 : quality === 'medium' ? 3800 : 6800;
-  const bladeGeo = trackGeo(new THREE.PlaneGeometry(0.11, 0.56, 1, 3));
-  bladeGeo.translate(0, 0.28, 0);
+  // Lush wind-swept grass with STRICT exclusion masks around stones, Archive bases, desk, Well & Sanctuary!
+  const totalGrass = quality === 'low' ? 2400 : quality === 'medium' ? 4800 : 8400;
+  const bladeGeo = trackGeo(new THREE.PlaneGeometry(0.11, 0.54, 1, 3)); bladeGeo.translate(0, 0.27, 0);
   const bp = bladeGeo.attributes.position;
-  for (let i = 0; i < bp.count; i++) bp.setX(i, bp.getX(i) * (1 - (bp.getY(i) / 0.56) * 0.85));
+  for (let i = 0; i < bp.count; i++) bp.setX(i, bp.getX(i) * (1 - (bp.getY(i) / 0.54) * 0.85));
   const seeds = new Float32Array(totalGrass); for (let i = 0; i < totalGrass; i++) seeds[i] = Math.random();
   bladeGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
   const grassInst = new THREE.InstancedMesh(bladeGeo, grassMat, totalGrass);
@@ -1322,13 +1322,15 @@ export function buildDreamWorld(
   let gi = 0;
   const grassTargets = islands.filter((isl) => ['origin', 'archive', 'workshop', 'wishing-well', 'unknown'].includes(isl.id));
   const perIsland = Math.floor(totalGrass / grassTargets.length);
-  // Clear-zone exclusion mask so grass NEVER stabs through stepping stones, dais, or Wishing Well!
+
   const isInsideClearZone = (gx: number, gz: number): boolean => {
-    if (Math.abs(gx) < 1.85 && gz > 0.2 && gz < 16.8) return true; // Origin stepping stones
-    if (Math.hypot(gx - 0, gz + 56) < 3.4) return true; // Wishing Well base
-    if (Math.hypot(gx - 0, gz + 118) < 5.9) return true; // Sanctuary dais
-    if (Math.abs(gx) < 4.5 && gz < -106.5 && gz > -110.5) return true; // Gate threshold
-    if (Math.hypot(gx - 55.5, gz + 26.5) < 2.2) return true; // Clock plinth
+    for (const sp of stonePositions) if (Math.hypot(gx - sp.x, gz - sp.z) < 1.25) return true;
+    for (const af of archiveFootprints) if (Math.hypot(gx - af.x, gz - af.z) < 2.2) return true;
+    if (Math.hypot(gx - 40, gz + 21.8) < 3.8) return true; // Workshop desk
+    if (Math.hypot(gx - 0, gz + 56) < 3.6) return true; // Wishing Well
+    if (Math.hypot(gx - 0, gz + 118) < 6.4) return true; // Sanctuary dais
+    if (Math.abs(gx) < 5.2 && gz < -105.5 && gz > -110.8) return true; // Gate steps
+    if (Math.hypot(gx - 56.5, gz + 26.5) < 2.8) return true; // Clock Spire
     return false;
   };
   grassTargets.forEach((isl) => {
@@ -1338,37 +1340,36 @@ export function buildDreamWorld(
       if (isInsideClearZone(gx, gz)) continue;
       dummy.position.set(gx, isl.y + Math.cos((r / isl.radius) * Math.PI * 0.5) * 0.35, gz);
       dummy.rotation.set(0, Math.random() * Math.PI, 0);
-      const s = 0.72 + Math.random() * 0.78; dummy.scale.set(s, s, s); dummy.updateMatrix();
+      const s = 0.65 + Math.random() * 0.72; dummy.scale.set(s, s, s); dummy.updateMatrix();
       grassInst.setMatrixAt(gi++, dummy.matrix);
     }
   });
   grassInst.count = gi; grassInst.instanceMatrix.needsUpdate = true; root.add(grassInst);
 
-  // Dense tiny multi-scale wildflowers (emerald/cyan/gold/silver, stepping stones kept clear!)
-  const flowerCount = quality === 'low' ? 950 : quality === 'medium' ? 2000 : 3200;
+  // Delicate sparkling wildflowers (3800 matching Workshop monitor code & Night-Ride video meadow!)
+  const flowerCount = quality === 'low' ? 1100 : quality === 'medium' ? 2400 : 3800;
   const flPositions = new Float32Array(flowerCount * 3); const flColors = new Float32Array(flowerCount * 3);
   const flSeeds = new Float32Array(flowerCount); const flSizes = new Float32Array(flowerCount);
-  const flowerPalette = ['#E4F5FF', '#FFE6A3', '#78DCE8', '#3DE0A8'];
+  const flowerPalette = ['#FFE6A3', '#3DE0A8', '#78DCE8', '#E4F5FF'];
   let fi = 0;
   const pushFl = (fx: number, fy: number, fz: number, colHex: string, sz: number) => {
     flPositions[fi * 3] = fx; flPositions[fi * 3 + 1] = fy; flPositions[fi * 3 + 2] = fz;
     cTmp.set(colHex); flColors[fi * 3] = cTmp.r; flColors[fi * 3 + 1] = cTmp.g; flColors[fi * 3 + 2] = cTmp.b;
     flSeeds[fi] = Math.random(); flSizes[fi] = sz; fi++;
   };
-  const pathwayCount = Math.floor(flowerCount * 0.44);
+  const pathwayCount = Math.floor(flowerCount * 0.48);
   for (let k = 0; k < pathwayCount && fi < flowerCount; k++) {
-    const z = 18 - Math.random() * 22;
-    // Frame stepping stone center cleanly without piling big dots on top of stone centers
+    const z = 18 - Math.random() * 24;
     const side = Math.random() < 0.5 ? -1 : 1;
-    const x = side * (1.1 + Math.pow(Math.random(), 0.7) * 9.5);
+    const x = side * (1.2 + Math.pow(Math.random(), 0.75) * 10.5);
     const norm = Math.min(1, Math.hypot(x, z) / 22);
-    pushFl(x, Math.cos(norm * Math.PI * 0.5) * 0.35 + 0.14 + Math.random() * 0.22, z, flowerPalette[k % 4], 0.42 + Math.random() * 0.5);
+    pushFl(x, Math.cos(norm * Math.PI * 0.5) * 0.35 + 0.14 + Math.random() * 0.16, z, flowerPalette[k % 4], 0.34 + Math.random() * 0.4);
   }
   grassTargets.forEach((isl) => {
     const remain = Math.floor((flowerCount - pathwayCount) / grassTargets.length);
     for (let k = 0; k < remain && fi < flowerCount; k++) {
       const a = Math.random() * Math.PI * 2; const r = 1.6 + Math.sqrt(Math.random()) * (isl.radius - 2.2);
-      pushFl(isl.x + Math.cos(a) * r, isl.y + Math.cos((r / isl.radius) * Math.PI * 0.5) * 0.35 + 0.16 + Math.random() * 0.2, isl.z + Math.sin(a) * r, flowerPalette[(k + fi) % 4], 0.42 + Math.random() * 0.48);
+      pushFl(isl.x + Math.cos(a) * r, isl.y + Math.cos((r / isl.radius) * Math.PI * 0.5) * 0.35 + 0.16 + Math.random() * 0.16, isl.z + Math.sin(a) * r, flowerPalette[(k + fi) % 4], 0.34 + Math.random() * 0.38);
     }
   });
   const flPointGeo = trackGeo(new THREE.BufferGeometry());
@@ -1378,43 +1379,39 @@ export function buildDreamWorld(
   flPointGeo.setAttribute('aSize', new THREE.BufferAttribute(flSizes.subarray(0, fi), 1));
   root.add(new THREE.Points(flPointGeo, flowerMat));
 
-  // Translucent gossamer iridescent butterflies
-  const wingGeo = trackGeo(new THREE.PlaneGeometry(0.32, 0.32));
-  wingGeo.translate(0.16, 0, 0);
+  // Delicate Butterflies with dark thorax bodies + iridescent wings
+  const wingGeo = trackGeo(new THREE.PlaneGeometry(0.28, 0.28)); wingGeo.translate(0.14, 0, 0);
   const butterflies: ButterflyInstance[] = [];
-  const bCount = quality === 'low' ? 14 : 26;
+  const bCount = quality === 'low' ? 12 : 20;
   for (let i = 0; i < bCount; i++) {
     const isGuide = i === 0;
     const bg = new THREE.Group();
-    const wMat = trackMat(new THREE.MeshBasicMaterial({ map: wingTex, color: isGuide ? '#FFE6A3' : i % 2 ? '#78DCE8' : '#3DE0A8', side: THREE.DoubleSide, transparent: true, opacity: isGuide ? 0.96 : 0.82, depthWrite: false }));
+    const thorax = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.015, 0.12, 4, 6)).rotateX(Math.PI / 2), darkMetalMat);
+    const wMat = trackMat(new THREE.MeshBasicMaterial({ map: wingTex, color: isGuide ? '#FFE6A3' : i % 2 ? '#78DCE8' : '#3DE0A8', side: THREE.DoubleSide, transparent: true, opacity: isGuide ? 0.94 : 0.78, depthWrite: false }));
     const rw = new THREE.Mesh(wingGeo, wMat); const lw = new THREE.Mesh(wingGeo, wMat); lw.scale.x = -1;
-    bg.add(lw, rw);
-    if (isGuide) {
-      const h = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: goldGlowTex, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending })));
-      h.scale.set(0.85, 0.85, 1); bg.add(h); bg.scale.setScalar(1.18);
-    }
+    bg.add(thorax, lw, rw);
     const origin = isGuide ? new THREE.Vector3(0.35, 2.0, 12.2) : i > bCount * 0.65 ? new THREE.Vector3((Math.random() - 0.5) * 14, 3.2 + Math.random() * 2.5, -56 + (Math.random() - 0.5) * 14) : new THREE.Vector3((Math.random() - 0.5) * 26, 1.6 + Math.random() * 4.2, 1 + (Math.random() - 0.5) * 24);
     bg.position.copy(origin); root.add(bg);
     butterflies.push({ group: bg, leftWing: lw, rightWing: rw, origin, pos: origin.clone(), scatterVel: new THREE.Vector3(), phase: Math.random() * 6.28, speed: 0.36 + Math.random() * 0.45, radius: 1.8 + Math.random() * 3.8, isGuide });
   }
 
-  // Reactive fireflies
-  const fireflyCount = quality === 'low' ? 140 : quality === 'medium' ? 260 : 400;
+  // Restrained warm-gold & emerald depth-attenuated fireflies (50% cleaner corridor — zero snowstorm!)
+  const fireflyCount = quality === 'low' ? 75 : quality === 'medium' ? 140 : 210;
   const ffPos = new Float32Array(fireflyCount * 3); const ffHome = new Float32Array(fireflyCount * 3); const ffCol = new Float32Array(fireflyCount * 3);
   for (let i = 0; i < fireflyCount; i++) {
-    const x = (Math.random() - 0.5) * 110; const y = 0.8 + Math.random() * 14; const z = -34 + (Math.random() - 0.5) * 120;
+    const x = (Math.random() - 0.5) * 110; const y = 0.9 + Math.random() * 14; const z = -34 + (Math.random() - 0.5) * 120;
     ffPos[i * 3] = ffHome[i * 3] = x; ffPos[i * 3 + 1] = ffHome[i * 3 + 1] = y; ffPos[i * 3 + 2] = ffHome[i * 3 + 2] = z;
-    const c = i % 3 === 0 ? new THREE.Color('#FFE6A3') : i % 2 === 0 ? new THREE.Color('#3DE0A8') : new THREE.Color('#E4F5FF');
+    const c = i % 2 === 0 ? new THREE.Color('#FFE6A3') : new THREE.Color('#3DE0A8');
     ffCol[i * 3] = c.r; ffCol[i * 3 + 1] = c.g; ffCol[i * 3 + 2] = c.b;
   }
   const ffGeo = trackGeo(new THREE.BufferGeometry());
   ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3)); ffGeo.setAttribute('color', new THREE.BufferAttribute(ffCol, 3));
-  root.add(new THREE.Points(ffGeo, trackMat(new THREE.PointsMaterial({ size: 0.45, map: goldGlowTex, vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }))));
+  root.add(new THREE.Points(ffGeo, trackMat(new THREE.PointsMaterial({ size: 0.24, map: goldGlowTex, vertexColors: true, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending }))));
 
   const wishOrbs: WishStarOrb[] = [];
   const launchWishStar = (wishCount = 1) => {
     for (let k = 0; k < Math.min(3, Math.max(1, wishCount)); k++) {
-      const orb = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.38, 1)), trackMat(new THREE.MeshBasicMaterial({ color: k % 2 ? '#FFE6A3' : '#E4F5FF' })));
+      const orb = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.36, 1)), trackMat(new THREE.MeshBasicMaterial({ color: k % 2 ? '#FFE6A3' : '#E4F5FF' })));
       const start = new THREE.Vector3(0, 3.6, -56);
       const target = new THREE.Vector3((Math.random() - 0.5) * 160, 75 + Math.random() * 65, -100 - Math.random() * 90);
       orb.position.copy(start); root.add(orb);
@@ -1430,7 +1427,7 @@ export function buildDreamWorld(
     currentFragRatio = Math.max(0, Math.min(1, ratio));
     skyMat.uniforms.uFragmentRatio.value = currentFragRatio;
     planetMat.uniforms.uFragmentRatio.value = currentFragRatio;
-    planetHalo.material.opacity = 0.18 + currentFragRatio * 0.18;
+    planetHalo.material.opacity = 0.14 + currentFragRatio * 0.16;
   };
   setFragmentRatio(currentFragRatio);
 
@@ -1441,7 +1438,7 @@ export function buildDreamWorld(
     setFragmentRatio(total / 5); fragmentPulse = 1.0;
     doorSockets.forEach((sock, idx) => {
       const sm = sock.material as THREE.MeshStandardMaterial;
-      sm.emissiveIntensity = idx < total ? 2.1 : 0.1; sm.color.set(idx < total ? '#3DE0A8' : '#283A4A');
+      sm.emissiveIntensity = idx < total ? 2.0 : 0.1; sm.color.set(idx < total ? '#3DE0A8' : '#263A4A');
     });
   };
 
@@ -1452,7 +1449,7 @@ export function buildDreamWorld(
 
   const setWakeProgress = (p: number) => {
     const clamped = Math.max(0, Math.min(1, p));
-    [skyMat, planetMat, oceanMat, grassMat, waterfallMat, flowerMat, vortexMat].forEach((m) => {
+    [skyMat, planetMat, oceanMat, grassMat, waterfallMat, flowerMat, vortexMat, originPortalMat].forEach((m) => {
       if (m.uniforms.uDesaturate) m.uniforms.uDesaturate.value = clamped;
     });
     flowerMat.uniforms.uCollapse.value = clamped;
@@ -1466,19 +1463,14 @@ export function buildDreamWorld(
   const setEndingProgress = (p: number) => {
     endingAmt = Math.max(0, Math.min(1, p));
     flowerMat.uniforms.uAscend.value = endingAmt;
-    // Gently rearrange islands into a breathtaking celestial ring around The Origin!
+    giantEyeGroup.visible = endingAmt > 0.01;
     islandGroups.forEach((ig, idx) => {
       if (idx === 0) return;
       const spread = endingAmt * 18;
-      ig.group.position.set(
-        ig.base.x + ig.dir.x * spread,
-        ig.base.y + Math.sin(endingAmt * Math.PI * 0.5 + idx) * endingAmt * 12,
-        ig.base.z + ig.dir.z * spread
-      );
+      ig.group.position.set(ig.base.x + ig.dir.x * spread, ig.base.y + Math.sin(endingAmt * Math.PI * 0.5 + idx) * endingAmt * 12, ig.base.z + ig.dir.z * spread);
     });
-    // Awaken the Giant Celestial Eye heroically!
-    scleraMat.opacity = Math.max(0.14, 0.14 + endingAmt * 0.8);
-    giantIrisMat.opacity = Math.max(0.24, 0.24 + endingAmt * 0.74);
+    scleraMat.opacity = endingAmt * 0.92;
+    giantIrisMat.opacity = endingAmt * 0.96;
     giantEyeGroup.scale.setScalar(1 + endingAmt * 1.45);
   };
 
@@ -1488,7 +1480,7 @@ export function buildDreamWorld(
     const dInt = interactables.find((i) => i.id === 'unknown-door'); if (dInt) dInt.active = false;
     const sInt = interactables.find((i) => i.id === 'sanctuary-core'); if (sInt) sInt.active = true;
     if (!animate) { doorUnlockProgress = 1; doorLeft.visible = false; doorRight.visible = false; }
-    unknownGateLight.intensity = 5.0; unknownGateLight.color.set('#3DE0A8');
+    unknownGateLight.intensity = 4.2; unknownGateLight.color.set('#3DE0A8');
   };
 
   const shiftingDoorState = { group: shiftingGroup, interactable: shiftingInteractable, spotIdx: 0, cooldown: 0 };
@@ -1496,29 +1488,24 @@ export function buildDreamWorld(
 
   const update = (t: number, dt: number, playerPos: THREE.Vector3, playerYaw: number, stillSeconds = 0) => {
     lastWorldTime = t;
-    [skyMat, oceanMat, waterfallMat, grassMat, flowerMat, godRayMat, vortexMat, splashPoolMat].forEach((m) => { if (m.uniforms.uTime) m.uniforms.uTime.value = t; });
+    [skyMat, oceanMat, waterfallMat, grassMat, flowerMat, godRayMat, vortexMat, splashPoolMat, originPortalMat].forEach((m) => { if (m.uniforms.uTime) m.uniforms.uTime.value = t; });
     grassMat.uniforms.uPlayerPos.value.copy(playerPos);
     flowerMat.uniforms.uPlayerPos.value.copy(playerPos);
 
     if (fragmentPulse > 0) {
       fragmentPulse = Math.max(0, fragmentPulse - dt * 0.55);
-      treeLight.intensity = 2.8 + fragmentPulse * 3.8; moonLight.intensity = 1.85 + fragmentPulse * 0.85;
+      treeLight.intensity = 2.9 + fragmentPulse * 3.8; moonLight.intensity = 1.95 + fragmentPulse * 0.85;
     } else {
-      treeLight.intensity = 2.8 + Math.sin(t * 0.8) * 0.25; moonLight.intensity = 1.85 + currentFragRatio * 0.35;
+      treeLight.intensity = 2.9 + Math.sin(t * 0.8) * 0.25; moonLight.intensity = 1.95 + currentFragRatio * 0.35;
     }
 
-    starField.rotation.y = t * 0.005; constLineMat.opacity = 0.22 + Math.sin(t * 0.7) * 0.12;
-    if (endingAmt < 0.02) {
-      const giantOpen = Math.max(0, Math.sin(t * 0.14) - 0.35) / 0.65;
-      scleraMat.opacity = 0.04 + giantOpen * 0.14;
-      giantIrisMat.opacity = 0.1 + giantOpen * 0.28;
-    }
-    giantEyeGroup.lookAt(playerPos.x, Math.max(8, playerPos.y), playerPos.z);
+    starField.rotation.y = t * 0.005; constLineMat.opacity = 0.2 + Math.sin(t * 0.7) * 0.1;
+    if (endingAmt > 0.01) giantEyeGroup.lookAt(playerPos.x, Math.max(8, playerPos.y), playerPos.z);
 
     for (const c of clouds) c.sprite.position.x = c.baseX + Math.sin(t * 0.036 * c.speed + c.phase) * 14;
     for (const sl of skyLanterns) {
-      const rise = ((t * sl.speed + sl.offset) % 16);
-      sl.mesh.position.set(sl.baseX + Math.sin(t * 0.7 + sl.offset) * 0.6, 3.2 + rise, sl.baseZ + Math.cos(t * 0.6 + sl.offset) * 0.6);
+      const rise = ((t * sl.speed + sl.offset) % 18);
+      sl.mesh.position.set(sl.baseX + Math.sin(t * 0.65 + sl.offset) * 0.7, 3.0 + rise, sl.baseZ + Math.cos(t * 0.55 + sl.offset) * 0.7);
     }
     for (const s of shootingStars) {
       s.delay -= dt;
@@ -1530,19 +1517,21 @@ export function buildDreamWorld(
       }
     }
     for (const fr of floatingRocks) { fr.mesh.position.y = fr.baseY + Math.sin(t * 0.48 + fr.phase) * 0.65; fr.mesh.rotation.y += dt * 0.04; }
-    minuteHand.rotation.z = t * 0.65; hourHand.rotation.z = t * 0.08;
+
+    // Clock & exposed brass gears run BACKWARDS harmoniously!
+    minuteHand.rotation.z = t * 0.58; hourHand.rotation.z = t * 0.075;
     clockHalo.rotation.z = -t * 0.18;
-    astroGroup.position.y = 7.4 + Math.sin(t * 0.72) * 0.52;
-    astroGroup.rotation.y = -0.85 + Math.sin(t * 0.24) * 0.3;
+    gearA.rotation.z = t * 0.55; gearB.rotation.z = -t * 0.85; gearC.rotation.z = t * 1.1;
 
-    if (sanctuaryGroup.visible) {
-      sRing1.rotation.z = t * 0.45; sRing2.rotation.y = -t * 0.38; sRing3.rotation.x = t * 0.28;
-    }
+    astroGroup.position.y = 7.45 + Math.sin(t * 0.72) * 0.45;
+    astroGroup.rotation.y = -0.85 + Math.sin(t * 0.24) * 0.26;
+    if (sanctuaryGroup.visible) { sRing1.rotation.z = t * 0.42; sRing2.rotation.y = -t * 0.35; sRing3.rotation.x = t * 0.26; }
 
-    fragments.forEach((f, idx) => {
+    let fi = 0;
+    fragments.forEach((f) => {
       if (f.collected) return;
-      f.group.position.y = f.baseY + Math.sin(t * 2.0 + idx.length) * 0.22;
-      f.group.rotation.y = t * 0.9; f.ringA.rotation.x = t * 1.4; f.ringB.rotation.z = -t * 1.1;
+      f.group.position.y = f.baseY + Math.sin(t * 2.0 + fi++) * 0.2;
+      f.group.rotation.y = t * 0.88; f.ringA.rotation.x = t * 1.35; f.ringB.rotation.z = -t * 1.05;
     });
 
     for (const b of butterflies) {
@@ -1571,7 +1560,7 @@ export function buildDreamWorld(
     const gather = Math.max(0, Math.min(1, (stillSeconds - 1.2) / 3.5));
     for (let i = 0; i < fireflyCount; i++) {
       const ix = i * 3;
-      if (i < 28 && gather > 0.01) {
+      if (i < 24 && gather > 0.01) {
         const ang = t * 0.55 + i * 2.39; const rad = 2.0 + (i % 5) * 0.65;
         fAttr.setXYZ(i, fAttr.getX(i) + (playerPos.x + Math.cos(ang) * rad - fAttr.getX(i)) * dt * 1.5 * gather, fAttr.getY(i) + (playerPos.y + 1.1 + Math.sin(t * 1.4 + i) * 0.85 - fAttr.getY(i)) * dt * 1.5 * gather, fAttr.getZ(i) + (playerPos.z + Math.sin(ang) * rad - fAttr.getZ(i)) * dt * 1.5 * gather);
       } else {
@@ -1605,7 +1594,7 @@ export function buildDreamWorld(
     if (doorOpening && doorUnlockProgress < 1) {
       doorUnlockProgress = Math.min(1, doorUnlockProgress + dt * 0.42);
       const ease = 1 - Math.pow(1 - doorUnlockProgress, 3);
-      doorLeft.position.x = -1.4 - ease * 3.1; doorRight.position.x = 1.4 + ease * 3.1;
+      doorLeft.position.x = -1.39 - ease * 3.1; doorRight.position.x = 1.39 + ease * 3.1;
       if (doorUnlockProgress >= 1) { doorLeft.visible = false; doorRight.visible = false; }
     }
 

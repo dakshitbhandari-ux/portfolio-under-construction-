@@ -114,6 +114,7 @@ export class DreamUI {
       <canvas class="bti-canvas"></canvas>
       <div class="bti-grain" aria-hidden="true"></div>
       <div class="bti-vignette" aria-hidden="true"></div>
+      <div class="bti-top-scrim" aria-hidden="true"></div>
 
       <div class="bti-arrival" aria-hidden="true" hidden>
         <div class="bti-arrival__text"></div>
@@ -122,13 +123,13 @@ export class DreamUI {
 
       <div class="bti-hud-top">
         <div class="bti-pill-group">
-          <button type="button" class="bti-pill bti-pill--icon" data-act="mute" aria-label="${muted ? 'Unmute audio' : 'Mute audio'}">${muted ? SVG_VOL_OFF : SVG_VOL_ON}</button>
-          <button type="button" class="bti-pill bti-pill--iris" data-act="fragments" aria-label="Iris fragments collected (${fragmentCount} of ${FRAGMENT_IDS.length})">
+          <button type="button" class="bti-pill bti-pill--icon" data-act="mute" title="${muted ? 'Unmute Audio' : 'Mute Audio'}" aria-label="${muted ? 'Unmute audio' : 'Mute audio'}">${muted ? SVG_VOL_OFF : SVG_VOL_ON}</button>
+          <button type="button" class="bti-pill bti-pill--iris" data-act="fragments" title="Iris Fragments" aria-label="Iris fragments collected (${fragmentCount} of ${FRAGMENT_IDS.length})">
             ${renderIrisRingSvg(fragmentCount)}
             <span class="bti-frag-count">${fragmentCount}/${FRAGMENT_IDS.length}</span>
           </button>
           <button type="button" class="bti-pill bti-pill--icon" data-act="map" title="Map (M)" aria-label="Toggle celestial constellation map">${SVG_MAP}</button>
-          <button type="button" class="bti-pill bti-pill--icon" data-act="settings" aria-label="Open dream world settings">${SVG_SLIDERS}</button>
+          <button type="button" class="bti-pill bti-pill--icon" data-act="settings" title="Atmosphere Settings" aria-label="Open dream world settings">${SVG_SLIDERS}</button>
         </div>
         <div class="bti-pill-group">
           <button type="button" class="bti-pill bti-pill--wake" data-act="wake">
@@ -428,11 +429,11 @@ export class DreamUI {
     this.fragBtn.onclick = () => this.showFragmentLog(collectedIds);
 
     const coords = [
-      { id: 'frag-origin', x: -3.2, z: -3.8 },
-      { id: 'frag-archive', x: -49, z: -36.5 },
+      { id: 'frag-origin', x: -3.4, z: -3.8 },
+      { id: 'frag-archive', x: -55.5, z: -34 },
       { id: 'frag-waterfall', x: -24, z: -57.5 },
-      { id: 'frag-workshop', x: 54.5, z: -26.5 },
-      { id: 'frag-astronaut', x: 46, z: -3.4 },
+      { id: 'frag-workshop', x: 54.0, z: -22.2 },
+      { id: 'frag-astronaut', x: 48.3, z: -1.4 },
     ];
     this.mapFragsGroup.innerHTML = coords
       .filter((c) => !collectedIds.includes(c.id))
@@ -461,9 +462,10 @@ export class DreamUI {
     this.zoneTitle.textContent = island.label;
     this.zoneSub.textContent = island.subtitle;
     this.zoneLabel.classList.add('is-visible');
+    this.zoneLabel.classList.remove('is-settled');
     if (this.zoneTimer !== null) window.clearTimeout(this.zoneTimer);
     this.zoneTimer = window.setTimeout(() => {
-      this.zoneLabel.classList.remove('is-visible');
+      this.zoneLabel.classList.add('is-settled');
     }, 3400);
   }
 
