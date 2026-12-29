@@ -1005,6 +1005,7 @@ section[id] {
   max-width: var(--container-max);
   margin-inline: auto;
   padding-inline: clamp(1.15rem, 4vw, 2.5rem);
+  pointer-events: none;
 }
 
 .ph-brand-stack {
@@ -1014,6 +1015,7 @@ section[id] {
   align-items: flex-start;
   text-align: left;
   will-change: transform;
+  pointer-events: auto;
 }
 
 .ph-brand-row {
@@ -2922,4 +2924,314 @@ section[id] {
   .process-timeline__fill {
     transform: none !important;
   }
+}
+
+/* =========================================================================
+   BEYOND THE IRIS — Minimal Invisible Eyeball Portal Trigger & Warp Effects
+   Zero visual change to the portfolio at rest.
+   ========================================================================= */
+.iris-portal-trigger {
+  position: absolute;
+  left: 76.6%;
+  top: 31.8%;
+  width: 24.2%;
+  height: 24.2%;
+  z-index: 6;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+  outline: none;
+}
+
+.iris-portal-trigger:focus-visible {
+  box-shadow: 0 0 0 2px #6CF5FF, 0 0 28px rgba(118, 84, 255, 0.75);
+}
+
+.iris-portal-particles {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 175%;
+  height: 175%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 7;
+}
+
+/* Hover state: luminous aura, pupil dilation, gravitational lensing ring */
+.iris-portal-hover .ph-iris-ball {
+  box-shadow:
+    0 0 42px rgba(99, 255, 40, 0.78),
+    0 0 84px rgba(118, 84, 255, 0.52),
+    inset 0 0 18px rgba(108, 245, 255, 0.45);
+  transition: box-shadow 0.45s ease, filter 0.45s ease;
+  filter: saturate(1.28) brightness(1.16);
+}
+
+.iris-portal-hover .ph-iris-img {
+  transform: scale(1.16);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.iris-portal-hover .iris-portal-trigger::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 68%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid rgba(108, 245, 255, 0.55);
+  box-shadow: 0 0 38px rgba(118, 84, 255, 0.55), inset 0 0 28px rgba(99, 255, 40, 0.22);
+  animation: irisLensPulse 1.9s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes irisLensPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.45; }
+  50% { transform: translate(-50%, -50%) scale(1.12); opacity: 0.92; }
+}
+
+.ph-eyelid-blink.is-portal-blink {
+  animation: irisSingleBlink 0.24s ease-in-out 1 !important;
+}
+
+@keyframes irisSingleBlink {
+  0% { transform: scaleY(0); }
+  48% { transform: scaleY(1); }
+  100% { transform: scaleY(0); }
+}
+
+/* Surrounding website stretches smoothly toward the pupil on portal enter (GPU-only) */
+body.iris-portal-zooming #main-content,
+body.iris-portal-zooming #site-nav {
+  transform-origin: var(--iris-ox, 80vw) var(--iris-oy, 42vh);
+  transform: scale(2.6);
+  opacity: 0;
+  transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.85s ease;
+}
+
+.iris-tunnel-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99985;
+  background: #080B1A;
+  pointer-events: all;
+}
+
+.iris-tunnel-overlay canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.iris-tunnel-memory {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0.92);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(18px, 3.2vw, 32px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #E8F4FF;
+  text-shadow: 0 0 28px rgba(108, 245, 255, 0.85), 0 0 64px rgba(118, 84, 255, 0.7);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.65s ease;
+  text-align: center;
+  padding-inline: 20px;
+}
+
+.iris-tunnel-memory.is-on {
+  opacity: 0.82;
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+/* Custom Night Ride Warp Video Overlay — edge-to-edge fullscreen on phone, tablet & laptop */
+.iris-video-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99986;
+  background: radial-gradient(circle at 50% 45%, #1F1648 0%, #0D0B24 55%, #050711 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.iris-video-overlay.is-active {
+  opacity: 1;
+}
+
+.iris-video-ambient {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  z-index: 1;
+  display: none;
+  object-fit: cover;
+  filter: blur(38px) saturate(1.42) brightness(0.76);
+  transform: scale(1.1);
+  pointer-events: none;
+}
+
+.iris-video-el {
+  position: relative;
+  z-index: 2;
+  width: 100vw;
+  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
+  object-fit: cover;
+  object-position: center 54%;
+}
+
+/* Optional Fit mode toggled via top-right pill: shows 100% uncropped vertical frame over ambient glow */
+.iris-video-overlay.is-fit .iris-video-ambient {
+  display: block;
+}
+
+.iris-video-overlay.is-fit .iris-video-el {
+  width: auto;
+  height: 100%;
+  max-width: 100dvw;
+  max-height: 100dvh;
+  object-fit: contain;
+  object-position: center center;
+}
+
+.iris-video-controls {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+}
+
+.iris-video-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 244, 255, 0.28);
+  background: rgba(8, 11, 26, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(232, 244, 255, 0.88);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.iris-video-btn:hover {
+  border-color: #6CF5FF;
+  background: rgba(16, 22, 54, 0.8);
+  color: #FFFFFF;
+}
+
+@media (max-width: 520px) {
+  .iris-video-controls {
+    gap: 5px;
+    right: max(10px, env(safe-area-inset-right));
+    top: max(12px, env(safe-area-inset-top));
+  }
+  .iris-video-btn {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 10px;
+  }
+  .iris-video-btn[aria-label="Toggle full frame or fill screen"] {
+    display: none;
+  }
+}
+
+/* Radiant White-Lavender Dream Flash Out Transition */
+.iris-dream-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 99998;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 50% 48%, #FFFFFF 0%, #FFF7FF 34%, #C6B5FF 72%, #6CF5FF 100%);
+  transform: scale(0.92);
+  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1), transform 0.72s ease;
+}
+
+.iris-dream-flash.is-peak {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+.iris-dream-flash.is-dissolve {
+  opacity: 0;
+  transform: scale(1.14);
+  transition: opacity 1.25s cubic-bezier(0.4, 0, 0.2, 1), transform 1.25s ease-out;
+}
+
+/* WebGL Fallback Modal */
+.iris-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 99995;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 11, 26, 0.86);
+  backdrop-filter: blur(12px);
+}
+
+.iris-fallback__card {
+  width: min(100%, 480px);
+  padding: 28px;
+  border-radius: 20px;
+  background: #12122A;
+  border: 1px solid rgba(198, 181, 255, 0.35);
+  color: #E8F4FF;
+}
+
+.iris-fallback__eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6CF5FF;
+  margin-bottom: 6px;
+}
+
+.iris-fallback__card h2 {
+  font-family: 'Space Grotesk', sans-serif;
+  margin: 0 0 10px;
+}
+
+.iris-fallback__card p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #C6B5FF;
+}
+
+.iris-fallback__card ul {
+  margin: 14px 0 18px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.iris-fallback__card a {
+  color: #6CF5FF;
+  text-decoration: none;
 }
