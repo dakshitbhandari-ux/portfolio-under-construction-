@@ -123,5 +123,19 @@
   - `vp-375x667.png`: Readable muted `USE` button (`0.56` alpha) + `3.2m` spawn foreground grass exclusion (**zero blades touching touch buttons!**).
   - `vp-1920x1080.png`: Subtle warm emerald-gold `5/5` Ancient Tree awakening glow + Memory Portal shifted clear of bike handlebar.
 
-### Final Morning Sign-Off & Honest Summary
-- Status: Awaiting final independent `iris-reviewer` #6 scorecard (no push/merge/deploy performed).
+### Final Morning Sign-Off & Honest Summary (Completed `04:55 IST`)
+- **Final Independent Reviewer #6 (`ec27c257`) Score:** **`4.3 / 10`** (`HUD/UI Controls 7.5/10`, `Typography 6.5/10`, `Iris Entry Affordance 6.0/10`, `Responsive 5.5/10`).
+- **Score Progression (Honest Independent Reviewers):**
+  - V2 Baseline (`46534af4`): `2.9 / 10`
+  - Iteration 2 (`bb7db122`): `2.5 / 10` *(caught bark UVs, Archive cones, Grotto slab, focus oval)*
+  - Iteration 3 (`727b7e91`): `3.3 / 10` *(+0.8)*
+  - Iteration 4 (`f95e9033`): `3.5 / 10` *(+0.2)*
+  - Iteration 5 (`63ecf80e`): `4.3 / 10` *(+0.8; HUD `7.0/10`)*
+  - Iteration 6 (`ec27c257`): **`4.3 / 10`** *(plateau confirmed; `HUD 7.5/10`)*
+- **Honest Conclusion — Why We Stopped Tweaking Primitives:** All functional/state/UX/leak/hardening bugs are green (`0` console errors, `0` TS errors, `7/7` viewports `hudOverflow: false`, `3/3` `AudioContext` closed, DOM nodes flat `754 → 754 → 754`, Escape works in every sub-phase, `STORAGE_KEY` TDZ persistence fixed, 4/4 Archive nameplates spotless, counter-clockwise Clock dial with real toothed gears, dark obsidian locked sockets at `0/5`). Crossing from `4.3/10` to `7.5–8.5+/10` requires a **Blender-authored Draco `.glb` + KTX2 PBR + native 16:9 intro asset pipeline** rather than more procedural primitive tweaking.
+- **Safety Guarantees Verified:**
+  - Local branch: `iris-overnight-dev` (`main` and `origin/main` completely untouched; rollback tag `portfolio-backup-pre-iris-v2` at `02b0cb7`).
+  - Zero push, zero merge, zero production deploy performed.
+  - Original user video `assets/beyond-the-iris/warp-transition.mp4` strictly preserved untouched.
+  - Unrelated `clashframe/` work, `fiverr-intro-video.mp4`, `instagram-posts/`, and `work/` strictly untouched.
+  - Local preview server live at `http://127.0.0.1:8090/`.
