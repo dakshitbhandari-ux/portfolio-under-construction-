@@ -2964,7 +2964,7 @@ body.iris-kb-focus .ph-iris-ball {
 .iris-hover-cue {
   position: fixed;
   left: var(--iris-ox, 82vw);
-  top: calc(var(--iris-oy, 42vh) + clamp(134px, 15.0vw, 190px));
+  top: calc(var(--iris-oy, 42vh) + clamp(148px, 16.4vw, 206px));
   transform: translate(-50%, 6px);
   z-index: 9;
   pointer-events: none;
@@ -2989,8 +2989,14 @@ body.iris-kb-focus .ph-iris-ball {
 }
 
 body.iris-entry-dim .iris-hover-cue,
-body.iris-entry-dim .ph-eye-brackets {
+body.iris-entry-dim .ph-eye-brackets,
+body.iris-entry-dim .ph-scroll-cue {
   opacity: 0 !important;
+}
+
+body.iris-hover-dim #site-nav {
+  opacity: 0.4;
+  transition: opacity 0.45s ease;
 }
 
 .iris-hover-cue svg {
@@ -3351,7 +3357,9 @@ body.iris-portal-dark {
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background: radial-gradient(ellipse 72% 100% at 50% 50%, transparent 46%, rgba(3, 6, 9, 0.68) 100%);
+  background:
+    linear-gradient(90deg, rgba(3, 6, 9, 0.78) 0%, rgba(3, 6, 9, 0.24) 24%, transparent 40%, transparent 60%, rgba(3, 6, 9, 0.24) 76%, rgba(3, 6, 9, 0.78) 100%),
+    radial-gradient(ellipse 76% 100% at 50% 50%, transparent 48%, rgba(3, 6, 9, 0.65) 100%);
 }
 
 .iris-video-el {
@@ -3436,11 +3444,11 @@ body.iris-portal-dark {
   height: 38px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid rgba(228, 245, 255, 0.28);
-  background: rgba(3, 8, 12, 0.72);
+  border: 1px solid rgba(228, 245, 255, 0.44);
+  background: rgba(8, 16, 22, 0.86);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: rgba(228, 245, 255, 0.94);
+  color: #FFFFFF;
   font-family: 'Inter', sans-serif;
   font-size: 12px;
   font-weight: 500;
@@ -3512,7 +3520,8 @@ body.iris-portal-dark {
   z-index: 99998;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(circle at 50% 48%, #E4F5FF 0%, rgba(228, 245, 255, 0.85) 38%, rgba(120, 220, 232, 0.46) 72%, rgba(8, 15, 33, 0.2) 100%);
+  background:
+    radial-gradient(circle at 50% 48%, rgba(228, 245, 255, 0.88) 0%, rgba(120, 220, 232, 0.48) 36%, rgba(18, 59, 45, 0.62) 72%, rgba(3, 6, 9, 0.92) 100%);
   transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 

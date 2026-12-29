@@ -13,8 +13,8 @@
   if (!trigger || !hero || !irisBall || !irisPivot) return;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=11';
-  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=11';
+  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=12';
+  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=12';
   const WARP_VIDEO_URL = './assets/beyond-the-iris/warp-transition.mp4?v=5';
   const BRIDGE_IMG_URL = './assets/beyond-the-iris/video-bridge.jpg?v=1';
   const FALLBACK_BG_URL = './assets/beyond-the-iris/fallback-forest.jpg?v=1';
@@ -838,7 +838,7 @@
         window.clearTimeout(idleTimer);
         idleTimer = window.setTimeout(() => {
           wrap.classList.add('is-idle');
-        }, 2600);
+        }, 5600);
       };
       wrap.addEventListener('pointermove', resetIdle, { passive: true });
       wrap.addEventListener('touchstart', resetIdle, { passive: true });

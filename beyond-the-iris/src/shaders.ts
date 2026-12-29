@@ -1003,7 +1003,7 @@ export function createWaterfallMaterial(): THREE.ShaderMaterial {
         float edgeFade = smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
         vec3 col = mix(uDeep, uCyan * 0.9, smoothstep(0.18, 0.82, streak));
         col = mix(col, uMoon * 0.94, clamp(foamTop * 0.8 + foamBot * 0.65 + pow(streak, 2.6) * 0.28, 0.0, 0.92));
-        float alpha = (0.36 + streak * 0.34 + foamTop * 0.24) * edgeFade * (1.0 - foamBot * 0.36);
+        float alpha = (0.36 + streak * 0.34) * smoothstep(1.0, 0.72, vUv.y) * smoothstep(0.0, 0.14, vUv.y) * edgeFade;
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(col, vec3(lum), uDesaturate);
         gl_FragColor = vec4(col, alpha);

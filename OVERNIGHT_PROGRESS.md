@@ -107,5 +107,21 @@
   - **7-Viewport Matrix (`1920×1080`..`375×667`):** `hudOverflow: false` on **7/7**, `touchVisible` exact on **7/7** (`minPillH: 40` on phones).
   - Secret Ending (`no-preference` run): exited cleanly back to `scrollY: 240` with persistent `iris-universe-awakened` resting pupil (note: SwiftShader software GL rendered >5.4s wall-clock before screenshot trigger so mid-pullback still was not visually captured; noted honestly).
 
-### Final Review & Morning Report
-- Status: Running independent `iris-reviewer` #5 + preparing final sign-off summary.
+### Iteration 6 — Final High-ROI P0/P1 Polish Sweep (Completed `04:55 IST`)
+- **Build:** `iris-world.js` `837K`, `iris-world.css` `13K`, `422ms`, `0` TS errors, `0` console errors (`matrix_iter6.mjs` exited `0` in `64s`).
+- **Reviewer #5 (`63ecf80e`) on Iteration 5:** **`4.3 / 10`** (+0.8 vs Iter 4's `3.5/10`; **HUD/Navigation UX `7.0/10`**!).
+- **Targeted P0/P1 Fixes Verified in `iris-iter6/`:**
+  - `00-eye-hover.png`: Navbar dims harmoniously (`opacity: 0.4`) with hero copy; `≥14px` clear margin between `┘` bracket and `ENTER BEYOND THE IRIS →` pill.
+  - `00a-entry-450ms.png`: `.ph-scroll-cue` hidden cleanly on click (**zero `SCROLL`/`SKIP` overlap!**).
+  - `14-video-desktop-matte.png`: Controls hold crisp WCAG AAA contrast (`rgba(8,16,22,0.86)` + white stroke, `5600ms` idle hide); symmetric dark nebula vignette matte + `3px` progress track.
+  - `isl-07-waterfall.png`: Top plane alpha feather (`smoothstep(1.0, 0.72, vUv.y)`) + tucked crest → **zero straight top plane seam!**
+  - `isl-08-hidden-grotto.png`: Damp emerald-teal cavern dome bounce lights + stalactites seated cleanly into actual dome ceiling curve (**zero pitch-black void, zero banding halo!**).
+  - `isl-05-clock.png`: **Counter-clockwise Roman numerals (`XII → XI → ... → I`)** matching `"WHERE TIME RUNS BACKWARDS"`, antique bronze secondary gear, crystal shifted cleanly right.
+  - `isl-09-astronaut.png`: Gold wrist gimbal cuffs sealing gloves flush to sleeve ends (**zero detached floating hands!**).
+  - `isl-03-archive.png`: Wider concave arc (`radius: 10.6`, `anisotropy: 8`) → **4/4 crisp separated project nameplates (`NovaWave`, `Kairo`, `Vexen Lowstack`, `CLASHFRAME`)!**
+  - `isl-11-sanctuary.png`: Flush `1.15m` dais rune conduits + downward emerald dais bounce `PointLight`.
+  - `vp-375x667.png`: Readable muted `USE` button (`0.56` alpha) + `3.2m` spawn foreground grass exclusion (**zero blades touching touch buttons!**).
+  - `vp-1920x1080.png`: Subtle warm emerald-gold `5/5` Ancient Tree awakening glow + Memory Portal shifted clear of bike handlebar.
+
+### Final Morning Sign-Off & Honest Summary
+- Status: Awaiting final independent `iris-reviewer` #6 scorecard (no push/merge/deploy performed).
