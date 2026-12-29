@@ -5,7 +5,7 @@ export default defineConfig({
   base: './',
   build: {
     outDir: resolve(__dirname, '../assets/beyond-the-iris'),
-    emptyOutDir: true,
+    emptyOutDir: false,
     target: 'es2022',
     sourcemap: false,
     minify: 'esbuild',

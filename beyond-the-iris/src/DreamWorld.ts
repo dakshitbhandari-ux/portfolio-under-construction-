@@ -32,6 +32,11 @@ export class DreamWorldController {
   private dragY = 0;
   private hasMoved = false;
   private pointerLocked = false;
+  private presented = false;
+  private wakingUp = false;
+  private wakeStart = 0;
+  private stillSeconds = 0;
+  private rippleTimer = 0;
 
   private activeInteractable: Interactable | null = null;
   private rafId = 0;
@@ -41,6 +46,8 @@ export class DreamWorldController {
   private fpsSamples: number[] = [];
   private dprScale = 1;
   private clockHintTimer: number | null = null;
+  private arrivalTimer: number | null = null;
+  private readyFired = false;
   private tmpPos = new THREE.Vector3();
 
   private boundKeyDown = (e: KeyboardEvent) => this.onKeyDown(e);
@@ -48,15 +55,26 @@ export class DreamWorldController {
   private boundResize = () => this.onResize();
   private boundPointerLockChange = () => this.onPointerLockChange();
   private boundMouseMove = (e: MouseEvent) => this.onMouseMove(e);
+  private boundContextLost = (e: Event) => {
+    e.preventDefault();
+    if (this.disposed) return;
+    this.opts.onFatalError?.('context-lost', 'WebGL2 context lost');
+    this.dispose();
+  };
 
   constructor(opts: LaunchOptions) {
     this.opts = opts;
     this.save = loadIrisSave();
+    if (typeof opts.initialMuted === 'boolean') {
+      this.save.muted = opts.initialMuted;
+    }
 
     this.physics = new DreamPhysics();
     this.audio = new DreamAudioEngine(this.save.muted);
-    this.audio.init();
-    this.audio.playPortalWhoosh(false);
+    if (!opts.silentMount) {
+      this.audio.init();
+      this.audio.playPortalWhoosh(false);
+    }
 
     this.player = {
       x: SPAWN_POS.x,
@@ -65,8 +83,8 @@ export class DreamWorldController {
       vx: 0,
       vy: 0,
       vz: 0,
-      yaw: 0, // facing -Z toward Ancient Tree
-      pitch: 0.06,
+      yaw: 0,
+      pitch: 0.08,
       grounded: true,
       coyoteTimer: 0.15,
       jumpBufferTimer: 0,
@@ -75,9 +93,8 @@ export class DreamWorldController {
       respawning: false,
     };
 
-    // Build Three.js world first so islands list feeds the Astral Map
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2('#160E34', 0.0085);
+    this.scene.fog = new THREE.FogExp2('#070F1C', 0.0082);
 
     this.camera = new THREE.PerspectiveCamera(68, window.innerWidth / Math.max(window.innerHeight, 1), 0.15, 440);
     this.camera.rotation.order = 'YXZ';
@@ -104,7 +121,8 @@ export class DreamWorldController {
       {
         onWakeUp: () => this.wakeUp(),
         onToggleMute: () => this.toggleMute(),
-        onCycleQuality: () => this.cycleQuality(),
+        onSetQuality: (q) => this.setQuality(q),
+        onResetProgress: () => this.resetProgress(),
         onInteract: () => this.triggerInteract(),
         onWishAction: (mode, name, msg) => this.handleWishAction(mode, name, msg),
         onModalToggle: (open) => {
@@ -117,30 +135,56 @@ export class DreamWorldController {
     );
     this.ui.setFragmentCount(this.save.fragments.length, this.save.fragments);
 
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.ui.canvas,
-      antialias: this.save.quality !== 'low',
-      powerPreference: 'high-performance',
-    });
+    if (opts.silentMount) {
+      this.ui.el.classList.add('is-silent-prep');
+    }
+
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.ui.canvas,
+        antialias: this.save.quality !== 'low',
+        powerPreference: 'high-performance',
+      });
+    } catch (err) {
+      this.world.dispose();
+      this.audio.dispose();
+      this.ui.dispose();
+      throw err;
+    }
+
+    this.ui.canvas.addEventListener('webglcontextlost', this.boundContextLost, false);
+
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
-    if (this.save.quality === 'high') {
+    this.renderer.toneMappingExposure = 1.12;
+    const gl = this.renderer.getContext();
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const unmasked = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+    const isSoftwareGL = /swiftshader|llvmpipe|software/i.test(unmasked);
+    if (this.save.quality === 'high' && !isSoftwareGL) {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     }
 
-    this.setupPostProcessing();
+    if (!isSoftwareGL) {
+      this.setupPostProcessing();
+    }
     this.onResize();
     this.bindEvents();
 
-    // Reveal world gracefully after portal cut
-    this.ui.revealScene();
-    this.ui.showZoneBanner(this.world.islands[0] ?? null);
-    this.clockHintTimer = window.setTimeout(() => {
-      if (!this.hasMoved) this.ui.showSpawnControlsHint(true);
-    }, 2600);
+    // Render frame 1 immediately for silent mount handshake
+    this.camera.position.set(this.player.x, this.player.y + PLAYER_EYE_HEIGHT, this.player.z);
+    this.camera.rotation.y = this.player.yaw;
+    this.camera.rotation.x = this.player.pitch;
+    this.tmpPos.set(this.player.x, this.player.y, this.player.z);
+    this.world.update(0, 0.016, this.tmpPos, this.player.yaw, 0);
+    if (this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
 
-    // Subtle test/debug hook for QA automation (read-only teleport helper only on dev inspection)
+    if (!opts.silentMount) {
+      this.presentWorld();
+    }
+
+    // Read-only QA inspection hook
     (window as Window & { __IRIS_WORLD__?: Record<string, unknown> }).__IRIS_WORLD__ = {
       getState: () => ({
         x: this.player.x,
@@ -151,6 +195,8 @@ export class DreamWorldController {
         fragments: [...this.save.fragments],
         secretUnlocked: this.save.secretUnlocked,
         quality: this.save.quality,
+        muted: this.save.muted,
+        presented: this.presented,
         interactable: this.activeInteractable?.id ?? null,
       }),
       teleport: (x: number, y: number, z: number, yaw = 0, pitch = 0) => {
@@ -172,6 +218,34 @@ export class DreamWorldController {
     this.rafId = window.requestAnimationFrame((now) => this.loop(now));
   }
 
+  public presentWorld(): void {
+    if (this.presented || this.disposed) return;
+    this.presented = true;
+    this.ui.el.classList.remove('is-silent-prep');
+    this.audio.init();
+    this.ui.revealScene();
+
+    // Phase 6: First 3s hide nonessential HUD & play "You've finally arrived." particle dissolve!
+    this.ui.setArrivalHidden(true);
+    this.ui.playArrivalTitle("You've finally arrived.", Boolean(this.opts.reducedMotion));
+
+    this.arrivalTimer = window.setTimeout(() => {
+      this.ui.setArrivalHidden(false);
+      this.ui.showZoneBanner(this.world.islands[0] ?? null);
+    }, this.opts.reducedMotion ? 900 : 3000);
+
+    this.clockHintTimer = window.setTimeout(() => {
+      if (!this.hasMoved && !this.disposed) this.ui.showSpawnControlsHint(true);
+    }, this.opts.reducedMotion ? 1600 : 4200);
+  }
+
+  public setMuted(muted: boolean): void {
+    this.save.muted = Boolean(muted);
+    this.audio.setMuted(this.save.muted);
+    this.ui.setMuted(this.save.muted);
+    saveIrisData(this.save);
+  }
+
   private setupPostProcessing(): void {
     if (this.composer) {
       this.composer.dispose();
@@ -183,9 +257,9 @@ export class DreamWorldController {
     composer.addPass(new RenderPass(this.scene, this.camera));
     const bloom = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      this.save.quality === 'high' ? 0.28 : 0.20,
-      0.42,
-      0.84
+      this.save.quality === 'high' ? 0.24 : 0.16,
+      0.38,
+      0.86
     );
     composer.addPass(bloom);
     this.composer = composer;
@@ -206,11 +280,10 @@ export class DreamWorldController {
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
-    if (this.composer) {
-      this.composer.setSize(w, h);
-    }
-    if (this.bloomPass) {
-      this.bloomPass.setSize(w, h);
+    this.composer?.setSize(w, h);
+    this.bloomPass?.setSize(w, h);
+    if (this.world.flowerMat.uniforms.uPixelRatio) {
+      this.world.flowerMat.uniforms.uPixelRatio.value = Math.min(pr, 2);
     }
   }
 
@@ -219,9 +292,7 @@ export class DreamWorldController {
     this.audio.init();
     try {
       this.ui.canvas.requestPointerLock?.();
-    } catch {
-      // Fallback drag-look works without pointer lock
-    }
+    } catch {}
   }
 
   private bindEvents(): void {
@@ -231,7 +302,6 @@ export class DreamWorldController {
     document.addEventListener('pointerlockchange', this.boundPointerLockChange);
     document.addEventListener('mousemove', this.boundMouseMove);
 
-    // Canvas click-to-look & drag fallback (works everywhere even when pointer lock is blocked)
     const canvas = this.ui.canvas;
     canvas.addEventListener('mousedown', (e) => {
       if (this.ui.isModalOpen()) return;
@@ -245,7 +315,6 @@ export class DreamWorldController {
     });
     canvas.addEventListener('dblclick', () => this.requestPointerLook());
 
-    // Mobile right-side touch-look
     let lookTouchId: number | null = null;
     let lastTx = 0;
     let lastTy = 0;
@@ -287,7 +356,6 @@ export class DreamWorldController {
     canvas.addEventListener('touchend', endLook, { passive: true });
     canvas.addEventListener('touchcancel', endLook, { passive: true });
 
-    // Mobile virtual joystick
     let joyId: number | null = null;
     let joyCenter = { x: 0, y: 0 };
     this.ui.joystick.addEventListener(
@@ -346,7 +414,7 @@ export class DreamWorldController {
   }
 
   private onMouseMove(e: MouseEvent): void {
-    if (this.ui.isModalOpen()) return;
+    if (this.ui.isModalOpen() || !this.presented) return;
     if (this.pointerLocked) {
       this.player.yaw -= e.movementX * 0.0022;
       this.player.pitch = Math.max(-1.28, Math.min(1.28, this.player.pitch - e.movementY * 0.002));
@@ -370,10 +438,12 @@ export class DreamWorldController {
     if (code === 'Escape') {
       if (this.ui.isModalOpen()) {
         this.ui.closeModal();
+      } else {
+        this.ui.closePopovers();
       }
       return;
     }
-    if (inField) return;
+    if (inField || !this.presented) return;
 
     this.keys.add(code);
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
@@ -402,31 +472,41 @@ export class DreamWorldController {
     this.audio.setMuted(this.save.muted);
     this.ui.setMuted(this.save.muted);
     saveIrisData(this.save);
+    this.opts.onMuteChange?.(this.save.muted);
   }
 
-  private cycleQuality(): void {
-    const order: QualityPreset[] = ['low', 'medium', 'high'];
-    const idx = order.indexOf(this.save.quality);
-    this.save.quality = order[(idx + 1) % order.length];
+  private setQuality(q: QualityPreset): void {
+    this.save.quality = q;
     this.dprScale = 1;
-    this.ui.setQuality(this.save.quality);
+    this.ui.setQuality(q);
     this.setupPostProcessing();
     this.onResize();
     saveIrisData(this.save);
-    this.ui.showToast(`Graphics: ${this.save.quality.toUpperCase()}`);
+    this.ui.showToast(`Graphics: ${q.toUpperCase()}`);
+  }
+
+  private resetProgress(): void {
+    this.save.fragments = [];
+    this.save.secretUnlocked = false;
+    this.save.secretSeen = false;
+    this.save.wishesSent = 0;
+    saveIrisData(this.save);
+    this.ui.setFragmentCount(0, []);
+    this.ui.showToast('Fragment progress reset — re-enter to restore every orb.');
   }
 
   private collectFragment(fragId: string): void {
     if (this.save.fragments.includes(fragId)) return;
     this.save.fragments.push(fragId);
     this.world.setFragmentCollected(fragId);
+    this.world.triggerRipple(this.player.x, this.player.z, 1.4);
     this.audio.playFragmentUnlock();
     this.ui.setFragmentCount(this.save.fragments.length, this.save.fragments);
 
     if (this.save.fragments.length >= FRAGMENT_IDS.length) {
       this.save.secretUnlocked = true;
       this.world.unlockUnknownDoor(true);
-      this.ui.showToast('All 5 Iris Fragments gathered! The Unknown Gate has opened.', 5200);
+      this.ui.showToast('All 5 Iris Fragments gathered. The Unknown Gate has opened.', 5200);
     } else {
       this.ui.showToast(`Iris Fragment collected (${this.save.fragments.length} / ${FRAGMENT_IDS.length})`);
     }
@@ -439,8 +519,7 @@ export class DreamWorldController {
     const body = `Hi Dakshit,\n\nName: ${name}\nMessage:\n${msg}\n\n— Sent from Beyond the Iris (dakshit.xyz)`;
 
     if (mode === 'mailto') {
-      const mailto = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      window.location.href = mailto;
+      window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       this.ui.showToast('Email draft opened — wish released into the stars.');
     } else {
       void navigator.clipboard?.writeText(`To: ${email}\nSubject: ${subject}\n\n${body}`).catch(() => {});
@@ -451,6 +530,7 @@ export class DreamWorldController {
     saveIrisData(this.save);
     this.audio.playWishRise();
     this.world.launchWishStar(1);
+    this.world.triggerRipple(0, -56, 1.2);
     this.ui.closeModal();
   }
 
@@ -466,7 +546,7 @@ export class DreamWorldController {
         break;
       case 'project':
         this.audio.playChime([523.25, 659.25, 987.77]);
-        this.ui.showProjectModal((item.payload as { project: LaunchOptions['config'] extends undefined ? never : NonNullable<NonNullable<LaunchOptions['config']>['projects']>[number] }).project);
+        this.ui.showProjectModal((item.payload as { project: NonNullable<NonNullable<LaunchOptions['config']>['projects']>[number] }).project);
         break;
       case 'workshop':
         this.audio.playChime();
@@ -474,6 +554,7 @@ export class DreamWorldController {
         break;
       case 'wishing-well':
         this.audio.playChime([440, 554.37, 659.25]);
+        this.world.triggerRipple(0, -56, 1.0);
         this.ui.showWishingWellModal(this.opts.config);
         break;
       case 'fragment':
@@ -511,7 +592,25 @@ export class DreamWorldController {
     this.lastFrameTime = now;
     const t = (now - this.startTime) / 1000;
 
-    // Gentle dynamic resolution scaling if desktop FPS drops persistently
+    if (this.wakingUp) {
+      const wp = Math.min(1, (now - this.wakeStart) / (this.opts.reducedMotion ? 320 : 980));
+      this.world.setWakeProgress(wp);
+      this.camera.fov = 68 + wp * 24;
+      this.camera.updateProjectionMatrix();
+      this.tmpPos.set(this.player.x, this.player.y, this.player.z);
+      this.world.update(t, dt, this.tmpPos, this.player.yaw, 0);
+      if (this.composer) this.composer.render();
+      else this.renderer.render(this.scene, this.camera);
+      if (wp >= 1) {
+        const finalMuted = this.save.muted;
+        this.dispose();
+        this.opts.onWakeUp?.({ muted: finalMuted });
+        return;
+      }
+      this.rafId = window.requestAnimationFrame((n) => this.loop(n));
+      return;
+    }
+
     this.fpsSamples.push(dt);
     if (this.fpsSamples.length >= 60) {
       const avgDt = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
@@ -522,7 +621,7 @@ export class DreamWorldController {
       }
     }
 
-    if (!this.ui.isModalOpen()) {
+    if (this.presented && !this.ui.isModalOpen()) {
       const fwd =
         (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
         (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0) +
@@ -543,7 +642,7 @@ export class DreamWorldController {
         dt,
         () => {
           this.ui.fadeToDark();
-          this.ui.showToast('You drifted into the clouds… waking back at The Origin.');
+          this.ui.showToast('You drifted into the clouds — waking back at The Origin.');
           window.setTimeout(() => {
             this.player.x = SPAWN_POS.x;
             this.player.y = SPAWN_POS.y;
@@ -558,10 +657,23 @@ export class DreamWorldController {
       );
     }
 
-    // Update camera with dreamy walking bob & sprint FOV warp
-    const bobOffset = this.player.grounded && this.player.movingSpeed > 0.6 && !this.opts.reducedMotion
-      ? Math.sin(this.player.bobPhase) * 0.055
-      : Math.sin(t * 1.1) * 0.025;
+    if (this.player.movingSpeed < 0.25 && this.presented) {
+      this.stillSeconds += dt;
+    } else {
+      this.stillSeconds = 0;
+    }
+
+    // Subtle periodic ocean ripple below islands while moving
+    this.rippleTimer += dt;
+    if (this.rippleTimer > 1.8 && this.player.movingSpeed > 1.0) {
+      this.rippleTimer = 0;
+      this.world.triggerRipple(this.player.x, this.player.z, 0.72);
+    }
+
+    const bobOffset =
+      this.player.grounded && this.player.movingSpeed > 0.6 && !this.opts.reducedMotion
+        ? Math.sin(this.player.bobPhase) * 0.055
+        : Math.sin(t * 1.1) * 0.02;
     this.camera.position.set(this.player.x, this.player.y + PLAYER_EYE_HEIGHT + bobOffset, this.player.z);
     this.camera.rotation.y = this.player.yaw;
     this.camera.rotation.x = this.player.pitch;
@@ -573,64 +685,70 @@ export class DreamWorldController {
     }
 
     this.tmpPos.set(this.player.x, this.player.y, this.player.z);
-    this.world.update(t, dt, this.tmpPos, this.player.yaw);
+    this.world.update(t, dt, this.tmpPos, this.player.yaw, this.stillSeconds);
 
-    // Spatial audio listener & gentle footsteps
-    this.audio.updateListener(
-      this.player.x,
-      this.player.y + PLAYER_EYE_HEIGHT,
-      this.player.z,
-      -Math.sin(this.player.yaw),
-      -Math.cos(this.player.yaw)
-    );
-    this.audio.tickFootsteps(dt, this.player.movingSpeed, this.player.grounded);
+    if (this.presented) {
+      this.audio.updateListener(
+        this.player.x,
+        this.player.y + PLAYER_EYE_HEIGHT,
+        this.player.z,
+        -Math.sin(this.player.yaw),
+        -Math.cos(this.player.yaw)
+      );
+      this.audio.tickFootsteps(dt, this.player.movingSpeed, this.player.grounded);
 
-    // Zone banner & map update
-    let currentIsland = null;
-    let bestIslDist = Infinity;
-    for (const isl of this.world.islands) {
-      const d = Math.hypot(this.player.x - isl.x, this.player.z - isl.z);
-      if (d <= isl.radius + 2 && d < bestIslDist) {
-        bestIslDist = d;
-        currentIsland = isl;
+      let currentIsland = null;
+      let bestIslDist = Infinity;
+      for (const isl of this.world.islands) {
+        const d = Math.hypot(this.player.x - isl.x, this.player.z - isl.z);
+        if (d <= isl.radius + 2 && d < bestIslDist) {
+          bestIslDist = d;
+          currentIsland = isl;
+        }
       }
-    }
-    if (currentIsland && ['origin', 'archive', 'workshop', 'wishing-well', 'unknown', 'hidden-grotto'].includes(currentIsland.id)) {
-      this.ui.showZoneBanner(currentIsland);
-    }
-    this.ui.updateMap(this.player.x, this.player.z, this.player.yaw);
-
-    // Proximity interactable check (nearest active item within radius)
-    let nearest: Interactable | null = null;
-    let bestD = Infinity;
-    for (const inter of this.world.interactables) {
-      if (!inter.active) continue;
-      const d = Math.hypot(this.player.x - inter.x, this.player.y + 1.2 - inter.y, this.player.z - inter.z);
-      if (d <= inter.radius && d < bestD) {
-        bestD = d;
-        nearest = inter;
+      if (currentIsland && ['origin', 'archive', 'workshop', 'wishing-well', 'unknown', 'hidden-grotto'].includes(currentIsland.id)) {
+        this.ui.showZoneBanner(currentIsland);
       }
+      this.ui.updateMap(this.player.x, this.player.z, this.player.yaw);
+
+      let nearest: Interactable | null = null;
+      let bestD = Infinity;
+      for (const inter of this.world.interactables) {
+        if (!inter.active) continue;
+        const d = Math.hypot(this.player.x - inter.x, this.player.y + 1.2 - inter.y, this.player.z - inter.z);
+        if (d <= inter.radius && d < bestD) {
+          bestD = d;
+          nearest = inter;
+        }
+      }
+      this.activeInteractable = nearest;
+      this.ui.setTargetInteractable(nearest);
     }
-    this.activeInteractable = nearest;
-    this.ui.setTargetInteractable(nearest);
 
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
+
+    // Fire onReady AFTER the first live frame finishes painting in silent mode
+    if (!this.readyFired) {
+      this.readyFired = true;
+      this.opts.onReady?.();
+    }
 
     this.rafId = window.requestAnimationFrame((n) => this.loop(n));
   }
 
   public wakeUp(): void {
-    if (this.disposed) return;
+    if (this.disposed || this.wakingUp) return;
+    this.wakingUp = true;
+    this.wakeStart = performance.now();
     if (document.pointerLockElement === this.ui.canvas) {
       document.exitPointerLock?.();
     }
     this.audio.playPortalWhoosh(true);
+    this.ui.closePopovers();
+    this.ui.closeModal();
+    this.ui.setArrivalHidden(true);
     this.ui.fadeToDark();
-    window.setTimeout(() => {
-      this.dispose();
-      this.opts.onWakeUp?.();
-    }, 680);
   }
 
   public dispose(): void {
@@ -638,12 +756,14 @@ export class DreamWorldController {
     this.disposed = true;
     window.cancelAnimationFrame(this.rafId);
     if (this.clockHintTimer !== null) window.clearTimeout(this.clockHintTimer);
+    if (this.arrivalTimer !== null) window.clearTimeout(this.arrivalTimer);
 
     window.removeEventListener('keydown', this.boundKeyDown);
     window.removeEventListener('keyup', this.boundKeyUp);
     window.removeEventListener('resize', this.boundResize);
     document.removeEventListener('pointerlockchange', this.boundPointerLockChange);
     document.removeEventListener('mousemove', this.boundMouseMove);
+    this.ui.canvas.removeEventListener('webglcontextlost', this.boundContextLost);
 
     this.world.dispose();
     this.audio.dispose();

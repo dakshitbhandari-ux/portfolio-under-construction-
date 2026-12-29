@@ -710,16 +710,24 @@
           targetNy = Math.cos(t * 0.38) * 0.14;
         }
 
-        curNx += (targetNx - curNx) * 0.085;
-        curNy += (targetNy - curNy) * 0.085;
-        curGx += (targetGx - curGx) * 0.12;
-        curGy += (targetGy - curGy) * 0.12;
+        if (window.__IRIS_EYE_OVERRIDE__) {
+          targetGx = window.__IRIS_EYE_OVERRIDE__.gx;
+          targetGy = window.__IRIS_EYE_OVERRIDE__.gy;
+          curGx += (targetGx - curGx) * 0.28;
+          curGy += (targetGy - curGy) * 0.28;
+        } else {
+          curNx += (targetNx - curNx) * 0.085;
+          curNy += (targetNy - curNy) * 0.085;
+          curGx += (targetGx - curGx) * 0.1;
+          curGy += (targetGy - curGy) * 0.1;
+        }
 
         if (irisPivot && irisBall) {
-          const sx = curGx < 0 ? curGx * 30 : curGx * 20;
-          const sy = curGy * 20;
+          // Constrained naturally inside eyelids so iris never clips awkwardly
+          const sx = Math.max(-24, Math.min(18, curGx < 0 ? curGx * 25 : curGx * 18));
+          const sy = Math.max(-14, Math.min(14, curGy * 14));
           irisPivot.style.transform = `translate3d(calc(-50% + ${sx.toFixed(2)}%), calc(-50% + ${sy.toFixed(2)}%), 0)`;
-          irisBall.style.transform = `rotateY(${(curGx * 22).toFixed(2)}deg) rotateX(${(-curGy * 18).toFixed(2)}deg) scale(1.02)`;
+          irisBall.style.transform = `rotateY(${(curGx * 18).toFixed(2)}deg) rotateX(${(-curGy * 15).toFixed(2)}deg) scale(1.02)`;
         }
         if (eyeReflections) {
           eyeReflections.style.transform = `translate3d(${(-curGx * 10).toFixed(2)}%, ${(-curGy * 8).toFixed(2)}%, 0)`;

@@ -2927,8 +2927,8 @@ section[id] {
 }
 
 /* =========================================================================
-   BEYOND THE IRIS — Minimal Invisible Eyeball Portal Trigger & Warp Effects
-   Zero visual change to the portfolio at rest.
+   BEYOND THE IRIS V2 — Alive Eyeball, Seamless Portal Entry, Fit-Full Video,
+   and Interactive 2.5D Fallback Dream World. Zero resting border/bubble.
    ========================================================================= */
 .iris-portal-trigger {
   position: absolute;
@@ -2947,57 +2947,157 @@ section[id] {
 }
 
 .iris-portal-trigger:focus-visible {
-  box-shadow: 0 0 0 2px #6CF5FF, 0 0 28px rgba(118, 84, 255, 0.75);
+  box-shadow: 0 0 0 2px rgba(120, 220, 232, 0.85), 0 0 22px rgba(120, 220, 232, 0.35);
 }
 
 .iris-portal-particles {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 175%;
-  height: 175%;
+  width: 210%;
+  height: 210%;
   transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 7;
 }
 
-/* Hover state: luminous aura, pupil dilation, gravitational lensing ring */
-.iris-portal-hover .ph-iris-ball {
-  box-shadow:
-    0 0 42px rgba(99, 255, 40, 0.78),
-    0 0 84px rgba(118, 84, 255, 0.52),
-    inset 0 0 18px rgba(108, 245, 255, 0.45);
-  transition: box-shadow 0.45s ease, filter 0.45s ease;
-  filter: saturate(1.28) brightness(1.16);
-}
-
-.iris-portal-hover .ph-iris-img {
-  transform: scale(1.16);
-  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.iris-portal-hover .iris-portal-trigger::before {
-  content: "";
+/* Inner pupil core with stars & miniature dream forest reflection */
+.ph-pupil-layer {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 68%;
-  aspect-ratio: 1 / 1;
-  transform: translate(-50%, -50%);
+  width: 34%;
+  height: 34%;
   border-radius: 50%;
-  border: 1.5px solid rgba(108, 245, 255, 0.55);
-  box-shadow: 0 0 38px rgba(118, 84, 255, 0.55), inset 0 0 28px rgba(99, 255, 40, 0.22);
-  animation: irisLensPulse 1.9s ease-in-out infinite;
+  transform: translate(-50%, -50%) scale(1);
+  background: radial-gradient(circle at 50% 48%, #020408 0%, #030609 72%, rgba(3, 6, 9, 0.88) 100%);
+  box-shadow: 0 0 10px 3px rgba(3, 6, 9, 0.92);
+  overflow: hidden;
   pointer-events: none;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
+  will-change: transform;
 }
 
-@keyframes irisLensPulse {
-  0%, 100% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.45; }
-  50% { transform: translate(-50%, -50%) scale(1.12); opacity: 0.92; }
+.ph-pupil-forest {
+  position: absolute;
+  inset: -14%;
+  background: url("assets/beyond-the-iris/fallback-forest.jpg") center / cover no-repeat;
+  opacity: 0;
+  filter: saturate(1.15) brightness(0.95) contrast(1.12);
+  transform: scale(1.28);
+  transition: opacity 0.85s ease, transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  mix-blend-mode: screen;
+}
+
+.ph-pupil-stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 26% 34%, #E4F5FF 65%, transparent 100%),
+    radial-gradient(1px 1px at 66% 28%, #FFE6A3 65%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 54% 62%, #78DCE8 65%, transparent 100%),
+    radial-gradient(0.9px 0.9px at 36% 72%, #E4F5FF 65%, transparent 100%),
+    radial-gradient(1px 1px at 74% 66%, #8885C9 65%, transparent 100%),
+    radial-gradient(0.8px 0.8px at 48% 22%, #FFFFFF 70%, transparent 100%);
+  transition: opacity 0.75s ease;
+  animation: irisPupilTwinkle 4.4s ease-in-out infinite;
+}
+
+@keyframes irisPupilTwinkle {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.1) rotate(8deg); }
+}
+
+/* Hover state: NO circular ring, NO purple bubble — subtle alive pupil & dark surroundings */
+.iris-portal-hover .ph-iris-ball {
+  box-shadow: 0 0 28px rgba(18, 59, 45, 0.65), 0 0 44px rgba(120, 220, 232, 0.22), inset 0 0 14px rgba(3, 6, 9, 0.85);
+  transition: box-shadow 0.55s ease, filter 0.55s ease;
+  filter: saturate(1.12) brightness(1.06);
+}
+
+.iris-portal-hover .ph-pupil-layer {
+  transform: translate(-50%, -50%) scale(1.42);
+  box-shadow: 0 0 12px 4px rgba(3, 6, 9, 0.96);
+}
+
+.iris-portal-hover .ph-pupil-forest {
+  opacity: 0.56;
+  transform: scale(1.04);
+}
+
+.iris-portal-hover .ph-pupil-stars {
+  opacity: 0.9;
+}
+
+.iris-portal-hover .ph-eye-glint::before {
+  opacity: 0.95;
+  filter: drop-shadow(0 0 6px rgba(228, 245, 255, 0.65));
+}
+
+/* Subtle pupil states choreographed by iris-portal.js during continuous entry */
+.iris-phase-contract .ph-pupil-layer {
+  transform: translate(-50%, -50%) scale(0.76) !important;
+  transition: transform 0.34s cubic-bezier(0.32, 0.04, 0.22, 1) !important;
+}
+
+.iris-phase-dilate .ph-pupil-layer {
+  transform: translate(-50%, -50%) scale(1.92) !important;
+  transition: transform 0.72s cubic-bezier(0.18, 0.86, 0.22, 1) !important;
+}
+
+.iris-phase-dilate .ph-pupil-forest {
+  opacity: 0.88 !important;
+  transform: scale(1.0) !important;
+}
+
+.iris-phase-dilate .ph-pupil-stars {
+  opacity: 1 !important;
+}
+
+/* Ambient darkening vignette around the eye on hover & portal entry */
+.iris-env-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle at var(--iris-ox, 80vw) var(--iris-oy, 42vh),
+    rgba(3, 6, 9, 0.0) 0%,
+    rgba(3, 6, 9, 0.16) 14%,
+    rgba(3, 6, 9, 0.62) 48%,
+    rgba(3, 6, 9, 0.86) 100%
+  );
+  transition: opacity 0.68s ease;
+}
+
+body.iris-hover-dim .iris-env-dim {
+  opacity: 0.62;
+}
+
+body.iris-entry-dim .iris-env-dim {
+  opacity: 1;
+  transition: opacity 0.55s ease;
+}
+
+/* JS-controlled irregular natural blinking */
+.ph-eyelid-blink.is-js-blink {
+  animation: none !important;
+}
+
+.ph-eyelid-blink.is-natural-blink {
+  animation: irisNaturalBlinkOnce 0.26s ease-in-out 1 !important;
 }
 
 .ph-eyelid-blink.is-portal-blink {
-  animation: irisSingleBlink 0.24s ease-in-out 1 !important;
+  animation: irisSingleBlink 0.22s ease-in-out 1 !important;
+}
+
+@keyframes irisNaturalBlinkOnce {
+  0% { transform: scaleY(0); }
+  45% { transform: scaleY(1); }
+  100% { transform: scaleY(0); }
 }
 
 @keyframes irisSingleBlink {
@@ -3006,20 +3106,74 @@ section[id] {
   100% { transform: scaleY(0); }
 }
 
-/* Surrounding website stretches smoothly toward the pupil on portal enter (GPU-only) */
+/* Continuous entry zoom & perspective stretch straight into the pupil */
 body.iris-portal-zooming #main-content,
 body.iris-portal-zooming #site-nav {
   transform-origin: var(--iris-ox, 80vw) var(--iris-oy, 42vh);
-  transform: scale(2.6);
+  transform: perspective(900px) scale(4.2) translateZ(120px);
   opacity: 0;
-  transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.85s ease;
+  filter: contrast(1.12) brightness(0.62);
+  transition:
+    transform 0.72s cubic-bezier(0.7, 0.02, 0.84, 0.35),
+    opacity 0.62s ease-in,
+    filter 0.62s ease-in;
+}
+
+body.iris-portal-dark {
+  background: #030609 !important;
+}
+
+/* Full-screen continuous lensing & single distant point-of-light stage */
+.iris-entry-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 99985;
+  pointer-events: all;
+  overflow: hidden;
+  background: transparent;
+}
+
+.iris-entry-fx canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.iris-entry-point {
+  position: absolute;
+  left: var(--dot-x, 50vw);
+  top: var(--dot-y, 50vh);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0);
+  background: #E4F5FF;
+  box-shadow:
+    0 0 18px 6px rgba(228, 245, 255, 0.88),
+    0 0 54px 18px rgba(120, 220, 232, 0.42),
+    0 0 110px 36px rgba(136, 133, 201, 0.18);
+  opacity: 0;
+  transition: opacity 0.35s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.iris-entry-point.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.15);
+}
+
+.iris-entry-point.is-bloom {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(44);
+  transition: transform 0.55s cubic-bezier(0.5, 0, 0.88, 0.4), opacity 0.45s ease;
 }
 
 .iris-tunnel-overlay {
   position: fixed;
   inset: 0;
   z-index: 99985;
-  background: #080B1A;
+  background: #030609;
   pointer-events: all;
 }
 
@@ -3029,42 +3183,21 @@ body.iris-portal-zooming #site-nav {
   display: block;
 }
 
-.iris-tunnel-memory {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%) scale(0.92);
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(18px, 3.2vw, 32px);
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #E8F4FF;
-  text-shadow: 0 0 28px rgba(108, 245, 255, 0.85), 0 0 64px rgba(118, 84, 255, 0.7);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.35s ease, transform 0.65s ease;
-  text-align: center;
-  padding-inline: 20px;
-}
-
-.iris-tunnel-memory.is-on {
-  opacity: 0.82;
-  transform: translate(-50%, -50%) scale(1.06);
-}
-
-/* Custom Night Ride Warp Video Overlay — edge-to-edge fullscreen on phone, tablet & laptop */
+/* Custom Night Ride Warp Video Overlay
+   - Landscape desktop: Fit-Full default (zero stretching/cropping of 1080×1920!)
+   - Mobile portrait: full portrait frame
+   - Auto-hiding minimal 3-button SVG controls */
 .iris-video-overlay {
   position: fixed;
   inset: 0;
   z-index: 99986;
-  background: radial-gradient(circle at 50% 45%, #1F1648 0%, #0D0B24 55%, #050711 100%);
+  background: radial-gradient(circle at 50% 42%, #080F21 0%, #050914 55%, #030609 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   opacity: 0;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .iris-video-overlay.is-active {
@@ -3073,165 +3206,422 @@ body.iris-portal-zooming #site-nav {
 
 .iris-video-ambient {
   position: absolute;
-  inset: -12%;
-  width: 124%;
-  height: 124%;
+  inset: -14%;
+  width: 128%;
+  height: 128%;
   z-index: 1;
-  display: none;
+  display: block;
   object-fit: cover;
-  filter: blur(38px) saturate(1.42) brightness(0.76);
-  transform: scale(1.1);
+  filter: blur(46px) saturate(1.18) brightness(0.48);
+  transform: scale(1.08);
   pointer-events: none;
+}
+
+.iris-video-edge-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse 68% 92% at 50% 50%, transparent 42%, rgba(3, 6, 9, 0.72) 100%);
 }
 
 .iris-video-el {
   position: relative;
-  z-index: 2;
-  width: 100vw;
-  height: 100vh;
-  width: 100dvw;
-  height: 100dvh;
-  object-fit: cover;
-  object-position: center 54%;
-}
-
-/* Optional Fit mode toggled via top-right pill: shows 100% uncropped vertical frame over ambient glow */
-.iris-video-overlay.is-fit .iris-video-ambient {
-  display: block;
-}
-
-.iris-video-overlay.is-fit .iris-video-el {
+  z-index: 3;
   width: auto;
   height: 100%;
   max-width: 100dvw;
   max-height: 100dvh;
   object-fit: contain;
   object-position: center center;
+  box-shadow: 0 0 90px rgba(3, 6, 9, 0.85);
+}
+
+/* On portrait screens (phones), fill naturally without shrinking height */
+@media (orientation: portrait) {
+  .iris-video-el {
+    width: 100vw;
+    width: 100dvw;
+    height: auto;
+    max-height: 100dvh;
+    object-fit: contain;
+    box-shadow: none;
+  }
+  .iris-video-edge-vignette {
+    background: radial-gradient(ellipse 94% 92% at 50% 50%, transparent 65%, rgba(3, 6, 9, 0.55) 100%);
+  }
 }
 
 .iris-video-controls {
   position: fixed;
   top: max(18px, env(safe-area-inset-top));
   right: max(18px, env(safe-area-inset-right));
-  z-index: 5;
+  z-index: 6;
   display: flex;
+  align-items: center;
   gap: 8px;
+  opacity: 1;
+  transition: opacity 0.45s ease;
+}
+
+.iris-video-overlay.is-idle .iris-video-controls {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .iris-video-btn {
-  min-height: 36px;
-  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid rgba(232, 244, 255, 0.28);
-  background: rgba(8, 11, 26, 0.56);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: rgba(232, 244, 255, 0.88);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  border: 1px solid rgba(228, 245, 255, 0.22);
+  background: rgba(3, 6, 9, 0.46);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(228, 245, 255, 0.88);
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
   cursor: pointer;
-  transition: border-color 0.2s, background 0.2s, color 0.2s;
+  transition: border-color 0.22s ease, background 0.22s ease, color 0.22s ease;
 }
 
-.iris-video-btn:hover {
-  border-color: #6CF5FF;
-  background: rgba(16, 22, 54, 0.8);
+.iris-video-btn--icon {
+  padding: 0;
+  width: 38px;
+}
+
+.iris-video-btn svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.iris-video-btn:hover,
+.iris-video-btn:focus-visible {
+  border-color: rgba(120, 220, 232, 0.72);
+  background: rgba(8, 15, 33, 0.78);
   color: #FFFFFF;
+  outline: none;
 }
 
-@media (max-width: 520px) {
-  .iris-video-controls {
-    gap: 5px;
-    right: max(10px, env(safe-area-inset-right));
-    top: max(12px, env(safe-area-inset-top));
-  }
-  .iris-video-btn {
-    min-height: 32px;
-    padding: 0 10px;
-    font-size: 10px;
-  }
-  .iris-video-btn[aria-label="Toggle full frame or fill screen"] {
-    display: none;
-  }
+/* Seamless Video-to-World Bridge (matches warp-transition.mp4 final frame) */
+.iris-bridge-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99997;
+  pointer-events: none;
+  background: #030609;
+  opacity: 0;
+  transition: opacity 0.6s ease;
 }
 
-/* Radiant White-Lavender Dream Flash Out Transition */
+.iris-bridge-overlay.is-visible {
+  opacity: 1;
+}
+
+.iris-bridge-overlay img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.9;
+}
+
+.iris-bridge-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, rgba(228, 245, 255, 0.94) 0%, rgba(120, 220, 232, 0.56) 44%, rgba(8, 15, 33, 0.48) 100%);
+  mix-blend-mode: screen;
+}
+
+.iris-bridge-overlay.is-dissolve {
+  opacity: 0;
+  transition: opacity 1.35s cubic-bezier(0.35, 0, 0.2, 1);
+}
+
+/* Soft Moonlight Flash (bridging pupil point-of-light -> opening frame of cycling video) */
 .iris-dream-flash {
   position: fixed;
   inset: 0;
   z-index: 99998;
   pointer-events: none;
   opacity: 0;
-  background:
-    radial-gradient(circle at 50% 48%, #FFFFFF 0%, #FFF7FF 34%, #C6B5FF 72%, #6CF5FF 100%);
-  transform: scale(0.92);
-  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1), transform 0.72s ease;
+  background: radial-gradient(circle at 50% 48%, #E4F5FF 0%, rgba(228, 245, 255, 0.85) 38%, rgba(120, 220, 232, 0.46) 72%, rgba(8, 15, 33, 0.2) 100%);
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .iris-dream-flash.is-peak {
   opacity: 1;
-  transform: scale(1.06);
 }
 
 .iris-dream-flash.is-dissolve {
   opacity: 0;
-  transform: scale(1.14);
-  transition: opacity 1.25s cubic-bezier(0.4, 0, 0.2, 1), transform 1.25s ease-out;
+  transition: opacity 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* WebGL Fallback Modal */
+/* Interactive 2.5D Fallback Dream World (shown gracefully when WebGL2 is unavailable/fails) */
 .iris-fallback {
   position: fixed;
   inset: 0;
   z-index: 99995;
+  background: #030609;
+  overflow-y: auto;
+  overflow-x: hidden;
+  color: #E4F5FF;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  animation: irisFallbackIn 0.6s ease;
+}
+
+@keyframes irisFallbackIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.iris-fallback__bg {
+  position: fixed;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
+  filter: brightness(0.62) saturate(1.05);
+  transform: translate3d(var(--fb-px, 0px), var(--fb-py, 0px), 0) scale(1.04);
+  transition: transform 0.25s ease-out;
+  pointer-events: none;
+}
+
+.iris-fallback__scrim {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(3, 6, 9, 0.56) 0%, rgba(8, 15, 33, 0.42) 45%, rgba(3, 6, 9, 0.88) 100%);
+  pointer-events: none;
+}
+
+.iris-fallback__canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.iris-fallback__inner {
+  position: relative;
+  z-index: 2;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: max(28px, env(safe-area-inset-top)) clamp(18px, 4vw, 36px) max(48px, env(safe-area-inset-bottom));
+}
+
+.iris-fallback__top {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(8, 11, 26, 0.86);
-  backdrop-filter: blur(12px);
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: clamp(28px, 5vw, 52px);
 }
 
-.iris-fallback__card {
-  width: min(100%, 480px);
-  padding: 28px;
-  border-radius: 20px;
-  background: #12122A;
-  border: 1px solid rgba(198, 181, 255, 0.35);
-  color: #E8F4FF;
-}
-
-.iris-fallback__eyebrow {
+.iris-fallback__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #6CF5FF;
-  margin-bottom: 6px;
+  color: #78DCE8;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(3, 6, 9, 0.55);
+  border: 1px solid rgba(120, 220, 232, 0.3);
+  backdrop-filter: blur(10px);
 }
 
-.iris-fallback__card h2 {
+.iris-fallback__wake {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 16px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(228, 245, 255, 0.28);
+  background: rgba(8, 15, 33, 0.62);
+  color: #E4F5FF;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.iris-fallback__wake svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.iris-fallback__wake:hover,
+.iris-fallback__wake:focus-visible {
+  border-color: #78DCE8;
+  background: rgba(18, 59, 45, 0.45);
+  outline: none;
+}
+
+.iris-fallback__hero {
+  max-width: 640px;
+  margin-bottom: clamp(28px, 5vw, 44px);
+}
+
+.iris-fallback__hero h2 {
   font-family: 'Space Grotesk', sans-serif;
-  margin: 0 0 10px;
+  font-size: clamp(28px, 4.6vw, 44px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: #E4F5FF;
+  margin: 0 0 12px;
+  text-shadow: 0 6px 28px rgba(3, 6, 9, 0.85);
 }
 
-.iris-fallback__card p {
-  font-size: 14px;
-  line-height: 1.6;
-  color: #C6B5FF;
+.iris-fallback__hero p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: rgba(228, 245, 255, 0.82);
+  margin: 0;
 }
 
-.iris-fallback__card ul {
-  margin: 14px 0 18px;
-  padding-left: 18px;
+.iris-fallback__reason {
+  margin-top: 10px !important;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px !important;
+  color: rgba(255, 230, 163, 0.86) !important;
+}
+
+.iris-fallback__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.iris-fallback__card {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: rgba(8, 15, 33, 0.56);
+  border: 1px solid rgba(228, 245, 255, 0.14);
+  backdrop-filter: blur(12px);
+  color: #E4F5FF;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
 }
 
-.iris-fallback__card a {
-  color: #6CF5FF;
+.iris-fallback__card:hover,
+.iris-fallback__card:focus-visible {
+  transform: translateY(-3px);
+  border-color: rgba(120, 220, 232, 0.55);
+  background: rgba(18, 59, 45, 0.34);
+  outline: none;
+}
+
+.iris-fallback__card-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #78DCE8;
+}
+
+.iris-fallback__card h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+  color: #FFFFFF;
+}
+
+.iris-fallback__card p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(228, 245, 255, 0.72);
+  margin: 0;
+}
+
+.iris-fallback__card-cta {
+  margin-top: auto;
+  padding-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #FFE6A3;
+}
+
+.iris-fallback__detail {
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: rgba(3, 6, 9, 0.74);
+  border: 1px solid rgba(120, 220, 232, 0.34);
+  backdrop-filter: blur(14px);
+  color: #E4F5FF;
+}
+
+.iris-fallback__detail h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  margin: 0 0 8px;
+}
+
+.iris-fallback__detail p {
+  font-size: 14px;
+  line-height: 1.6;
+  color: rgba(228, 245, 255, 0.8);
+  margin: 0 0 12px;
+}
+
+.iris-fallback__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.iris-fallback__detail-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(120, 220, 232, 0.16);
+  border: 1px solid rgba(120, 220, 232, 0.48);
+  color: #E4F5FF;
+  font-size: 12.5px;
+  font-weight: 500;
   text-decoration: none;
+  cursor: pointer;
+}
+
+.iris-fallback__detail-btn:hover {
+  background: rgba(120, 220, 232, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-fallback__bg {
+    transform: none !important;
+  }
+  .ph-pupil-stars {
+    animation: none !important;
+  }
 }

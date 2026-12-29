@@ -1,15 +1,220 @@
 import * as THREE from 'three';
 
 /**
- * Custom GLSL Shaders for Beyond the Iris
- * Palette:
- *   Deep Midnight  #080B1A
- *   Dream Purple   #7654FF
- *   Soft Lavender  #C6B5FF
- *   Celestial Pink #FF9EDB
- *   Moonlight      #E8F4FF
- *   Magical Cyan   #6CF5FF
+ * Custom GLSL Shaders & Procedural PBR Textures for Beyond the Iris V2
+ * Art Direction: Cinematic Magical Realism
+ *   Deep Space      #030609
+ *   Midnight Blue   #080F21
+ *   Forest Emerald  #123B2D
+ *   Moonlight       #E4F5FF
+ *   Starlight Gold  #FFE6A3
+ *   Celestial Cyan  #78DCE8
+ *   Dream Lavender  #8885C9
  */
+
+export interface PBRTextureSet {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+}
+
+function buildNormalFromHeight(heightData: Float32Array, w: number, h: number, strength: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  const at = (x: number, y: number) => heightData[((y + h) % h) * w + ((x + w) % w)];
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
+      const invLen = 1 / Math.hypot(dx, dy, 1);
+      const idx = (y * w + x) * 4;
+      d[idx] = Math.round((-dx * invLen * 0.5 + 0.5) * 255);
+      d[idx + 1] = Math.round((-dy * invLen * 0.5 + 0.5) * 255);
+      d[idx + 2] = Math.round((invLen * 0.5 + 0.5) * 255);
+      d[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createBarkTextures(): PBRTextureSet {
+  const size = 256;
+  const cDiff = document.createElement('canvas');
+  cDiff.width = size;
+  cDiff.height = size;
+  const ctx = cDiff.getContext('2d')!;
+  const imgD = ctx.createImageData(size, size);
+
+  const cRough = document.createElement('canvas');
+  cRough.width = size;
+  cRough.height = size;
+  const rCtx = cRough.getContext('2d')!;
+  const imgR = rCtx.createImageData(size, size);
+
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * Math.PI * 2;
+      const v = (y / size) * Math.PI * 2;
+      const ridge =
+        Math.sin(u * 14 + Math.sin(v * 2) * 1.4) * 0.45 +
+        Math.sin(u * 29 - Math.cos(v * 3) * 0.9) * 0.25 +
+        Math.sin(v * 7 + u * 5) * 0.12 +
+        (Math.random() - 0.5) * 0.18;
+      const h = Math.max(0, Math.min(1, 0.5 + ridge * 0.5));
+      heights[y * size + x] = h;
+      const moss = Math.max(0, Math.sin(u * 3 + v * 2.1) * Math.cos(v * 4 - u) - 0.35);
+      const idx = (y * size + x) * 4;
+      imgD.data[idx] = Math.round(30 + h * 36 - moss * 12);
+      imgD.data[idx + 1] = Math.round(34 + h * 42 + moss * 34);
+      imgD.data[idx + 2] = Math.round(38 + h * 36 + moss * 18);
+      imgD.data[idx + 3] = 255;
+
+      const rv = Math.round(180 + (1 - h) * 68);
+      imgR.data[idx] = rv;
+      imgR.data[idx + 1] = rv;
+      imgR.data[idx + 2] = rv;
+      imgR.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(imgD, 0, 0);
+  rCtx.putImageData(imgR, 0, 0);
+
+  const map = new THREE.CanvasTexture(cDiff);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 4);
+
+  const roughnessMap = new THREE.CanvasTexture(cRough);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(2, 4);
+
+  const normalMap = buildNormalFromHeight(heights, size, size, 3.8);
+  normalMap.repeat.set(2, 4);
+  return { map, normalMap, roughnessMap };
+}
+
+export function createRockTextures(): PBRTextureSet {
+  const size = 256;
+  const cDiff = document.createElement('canvas');
+  cDiff.width = size;
+  cDiff.height = size;
+  const ctx = cDiff.getContext('2d')!;
+  const imgD = ctx.createImageData(size, size);
+
+  const cRough = document.createElement('canvas');
+  cRough.width = size;
+  cRough.height = size;
+  const rCtx = cRough.getContext('2d')!;
+  const imgR = rCtx.createImageData(size, size);
+
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * Math.PI * 2;
+      const v = (y / size) * Math.PI * 2;
+      const strata =
+        Math.sin(v * 8 + Math.sin(u * 3) * 0.8) * 0.34 +
+        Math.cos(u * 6 - v * 5) * 0.28 +
+        Math.sin(u * 19 + v * 17) * 0.14 +
+        (Math.random() - 0.5) * 0.14;
+      const h = Math.max(0, Math.min(1, 0.5 + strata * 0.55));
+      heights[y * size + x] = h;
+      const idx = (y * size + x) * 4;
+      imgD.data[idx] = Math.round(12 + h * 26);
+      imgD.data[idx + 1] = Math.round(18 + h * 30);
+      imgD.data[idx + 2] = Math.round(28 + h * 38);
+      imgD.data[idx + 3] = 255;
+
+      const rv = Math.round(150 + (1 - h) * 86);
+      imgR.data[idx] = rv;
+      imgR.data[idx + 1] = rv;
+      imgR.data[idx + 2] = rv;
+      imgR.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(imgD, 0, 0);
+  rCtx.putImageData(imgR, 0, 0);
+
+  const map = new THREE.CanvasTexture(cDiff);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(3, 2);
+
+  const roughnessMap = new THREE.CanvasTexture(cRough);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(3, 2);
+
+  const normalMap = buildNormalFromHeight(heights, size, size, 4.2);
+  normalMap.repeat.set(3, 2);
+  return { map, normalMap, roughnessMap };
+}
+
+export function createGroundTextures(): PBRTextureSet {
+  const size = 256;
+  const cDiff = document.createElement('canvas');
+  cDiff.width = size;
+  cDiff.height = size;
+  const ctx = cDiff.getContext('2d')!;
+  const imgD = ctx.createImageData(size, size);
+
+  const cRough = document.createElement('canvas');
+  cRough.width = size;
+  cRough.height = size;
+  const rCtx = cRough.getContext('2d')!;
+  const imgR = rCtx.createImageData(size, size);
+
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = (x / size) * Math.PI * 2;
+      const v = (y / size) * Math.PI * 2;
+      const moss =
+        Math.sin(u * 5 + Math.cos(v * 4)) * 0.3 +
+        Math.cos(v * 9 - Math.sin(u * 6)) * 0.2 +
+        (Math.random() - 0.5) * 0.32;
+      const h = Math.max(0, Math.min(1, 0.5 + moss * 0.52));
+      heights[y * size + x] = h;
+      const sparkle = Math.random() > 0.996 ? 1 : 0;
+      const idx = (y * size + x) * 4;
+      imgD.data[idx] = Math.round(4 + h * 10 + sparkle * 45);
+      imgD.data[idx + 1] = Math.round(16 + h * 32 + sparkle * 72);
+      imgD.data[idx + 2] = Math.round(12 + h * 20 + sparkle * 64);
+      imgD.data[idx + 3] = 255;
+
+      const rv = Math.round(224 + (1 - h) * 30);
+      imgR.data[idx] = rv;
+      imgR.data[idx + 1] = rv;
+      imgR.data[idx + 2] = rv;
+      imgR.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(imgD, 0, 0);
+  rCtx.putImageData(imgR, 0, 0);
+
+  const map = new THREE.CanvasTexture(cDiff);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(6, 6);
+
+  const roughnessMap = new THREE.CanvasTexture(cRough);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(6, 6);
+
+  const normalMap = buildNormalFromHeight(heights, size, size, 2.2);
+  normalMap.repeat.set(6, 6);
+  return { map, normalMap, roughnessMap };
+}
 
 export function createDreamSkyMaterial(moonDir: THREE.Vector3): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -18,12 +223,15 @@ export function createDreamSkyMaterial(moonDir: THREE.Vector3): THREE.ShaderMate
     uniforms: {
       uTime: { value: 0 },
       uMoonDir: { value: moonDir.clone().normalize() },
-      uMidnight: { value: new THREE.Color('#080B1A') },
-      uPurple: { value: new THREE.Color('#4229A6') },
-      uLavender: { value: new THREE.Color('#8E74EA') },
-      uPink: { value: new THREE.Color('#FF8BD4') },
-      uCyan: { value: new THREE.Color('#6CF5FF') },
-      uMoonColor: { value: new THREE.Color('#E8F4FF') },
+      uDeepSpace: { value: new THREE.Color('#030609') },
+      uMidnight: { value: new THREE.Color('#080F21') },
+      uEmerald: { value: new THREE.Color('#123B2D') },
+      uMoonlight: { value: new THREE.Color('#E4F5FF') },
+      uCyan: { value: new THREE.Color('#78DCE8') },
+      uLavender: { value: new THREE.Color('#8885C9') },
+      uGold: { value: new THREE.Color('#FFE6A3') },
+      uFragmentRatio: { value: 0 },
+      uDesaturate: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldDir;
@@ -36,12 +244,15 @@ export function createDreamSkyMaterial(moonDir: THREE.Vector3): THREE.ShaderMate
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uMoonDir;
+      uniform vec3 uDeepSpace;
       uniform vec3 uMidnight;
-      uniform vec3 uPurple;
-      uniform vec3 uLavender;
-      uniform vec3 uPink;
+      uniform vec3 uEmerald;
+      uniform vec3 uMoonlight;
       uniform vec3 uCyan;
-      uniform vec3 uMoonColor;
+      uniform vec3 uLavender;
+      uniform vec3 uGold;
+      uniform float uFragmentRatio;
+      uniform float uDesaturate;
       varying vec3 vWorldDir;
 
       float hash(vec2 p) {
@@ -65,7 +276,7 @@ export function createDreamSkyMaterial(moonDir: THREE.Vector3): THREE.ShaderMate
         mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
         for (int i = 0; i < 4; i++) {
           v += a * noise(p);
-          p = rot * p * 2.03;
+          p = rot * p * 2.04;
           a *= 0.5;
         }
         return v;
@@ -75,29 +286,35 @@ export function createDreamSkyMaterial(moonDir: THREE.Vector3): THREE.ShaderMate
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y * 0.5 + 0.5, 0.0, 1.0);
 
-        // Surreal dreamy vertical gradient: abyss -> pink horizon -> purple -> midnight zenith
-        float horizonGlow = exp(-pow((dir.y - 0.04) * 5.2, 2.0));
-        vec3 col = mix(uMidnight * 0.85, uPurple * 0.9, smoothstep(0.18, 0.52, h));
-        col = mix(col, uMidnight * 0.58, smoothstep(0.56, 0.95, h));
-        col = mix(col, mix(uPink, uLavender, 0.45), horizonGlow * 0.62);
+        // Darkness-rich magical-realism night gradient
+        vec3 col = mix(uDeepSpace, uMidnight, smoothstep(0.0, 0.45, h));
+        col = mix(col, uDeepSpace * 0.72, smoothstep(0.62, 1.0, h));
 
-        // Subconscious aurora ribbons flowing overhead
-        vec2 uvSky = dir.xz / (abs(dir.y) + 0.45);
-        float neb1 = fbm(uvSky * 1.45 + vec2(uTime * 0.014, -uTime * 0.008));
-        float neb2 = fbm(uvSky * 2.6 - vec2(uTime * 0.01, uTime * 0.016));
-        float auroraBand = smoothstep(0.42, 0.88, neb1) * smoothstep(0.05, 0.45, dir.y) * smoothstep(0.95, 0.3, dir.y);
-        col += mix(uPurple, uCyan, neb2) * auroraBand * 0.36;
-        col += uPink * smoothstep(0.56, 0.92, neb2) * smoothstep(-0.08, 0.32, dir.y) * 0.22;
+        // Subtle emerald/midnight atmospheric horizon haze
+        float horizonGlow = exp(-pow((dir.y - 0.03) * 5.8, 2.0));
+        col += mix(uEmerald * 0.72, uMidnight * 1.15, 0.45) * horizonGlow * 0.52;
+        col += uLavender * horizonGlow * (0.09 + uFragmentRatio * 0.08);
 
-        // Luminous moon halo scatter
+        // Delicate high-altitude nebula wisps (restrained, photographic)
+        vec2 uvSky = dir.xz / (abs(dir.y) + 0.42);
+        float neb1 = fbm(uvSky * 1.35 + vec2(uTime * 0.008, -uTime * 0.005));
+        float neb2 = fbm(uvSky * 2.4 - vec2(uTime * 0.006, uTime * 0.01));
+        float veil = smoothstep(0.46, 0.9, neb1) * smoothstep(0.04, 0.42, dir.y) * smoothstep(0.92, 0.34, dir.y);
+        col += mix(uEmerald, uCyan, neb2) * veil * 0.14;
+        col += uLavender * smoothstep(0.58, 0.94, neb2) * veil * 0.1;
+
+        // Luminous moonlight & crescent planet halo
         float moonDot = max(dot(dir, normalize(uMoonDir)), 0.0);
-        col += uMoonColor * pow(moonDot, 12.0) * 0.28;
-        col += uLavender * pow(moonDot, 4.0) * 0.16;
-        col += uPink * pow(moonDot, 2.5) * 0.08;
+        col += uMoonlight * pow(moonDot, 16.0) * (0.2 + uFragmentRatio * 0.14);
+        col += uCyan * pow(moonDot, 5.5) * (0.08 + uFragmentRatio * 0.07);
+        col += uGold * pow(moonDot, 22.0) * (0.04 + uFragmentRatio * 0.1);
 
-        // Lower abyss fade matching fog
+        // Lower abyss fade matching atmospheric mist
         float below = smoothstep(0.02, -0.35, dir.y);
-        col = mix(col, vec3(0.06, 0.04, 0.14), below * 0.78);
+        col = mix(col, uDeepSpace, below * 0.85);
+
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(lum * 0.82), uDesaturate);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -105,16 +322,84 @@ export function createDreamSkyMaterial(moonDir: THREE.Vector3): THREE.ShaderMate
   });
 }
 
+export function createCrescentPlanetMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uLightDir: { value: new THREE.Vector3(0.66, 0.34, 0.66).normalize() },
+      uLitColor: { value: new THREE.Color('#E4F5FF') },
+      uAtmoColor: { value: new THREE.Color('#78DCE8') },
+      uGoldTint: { value: new THREE.Color('#FFE6A3') },
+      uFragmentRatio: { value: 0 },
+      uDesaturate: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vNormal;
+      varying vec3 vViewPos;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vNormal = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uLightDir;
+      uniform vec3 uLitColor;
+      uniform vec3 uAtmoColor;
+      uniform vec3 uGoldTint;
+      uniform float uFragmentRatio;
+      uniform float uDesaturate;
+      varying vec3 vNormal;
+      varying vec3 vViewPos;
+      varying vec2 vUv;
+
+      void main() {
+        vec3 n = normalize(vNormal);
+        vec3 v = normalize(vViewPos);
+        vec3 l = normalize(uLightDir);
+
+        float ndl = dot(n, l);
+        float crescent = smoothstep(-0.08, 0.58, ndl);
+        float bands = sin(vUv.y * 42.0 + sin(vUv.x * 9.0) * 1.6) * 0.08 + 0.92;
+        float rim = pow(1.0 - max(dot(n, v), 0.0), 3.4);
+
+        vec3 lit = mix(uLitColor, uGoldTint, uFragmentRatio * 0.38) * bands;
+        vec3 darkSide = vec3(0.025, 0.045, 0.095);
+        vec3 col = mix(darkSide, lit, crescent);
+        col += uAtmoColor * rim * (0.38 + crescent * 0.48);
+
+        float alpha = clamp(crescent * 0.94 + rim * 0.65 + 0.14, 0.0, 0.96);
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(lum), uDesaturate);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+}
+
 export function createOceanMaterial(moonDir: THREE.Vector3): THREE.ShaderMaterial {
+  const ripples = [
+    new THREE.Vector4(0, 0, -100, 0),
+    new THREE.Vector4(0, 0, -100, 0),
+    new THREE.Vector4(0, 0, -100, 0),
+    new THREE.Vector4(0, 0, -100, 0),
+  ];
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uMoonDir: { value: moonDir.clone().normalize() },
-      uDeep: { value: new THREE.Color('#090C24') },
-      uShallow: { value: new THREE.Color('#2D2170') },
-      uPink: { value: new THREE.Color('#FF9EDB') },
-      uCyan: { value: new THREE.Color('#6CF5FF') },
-      uMoon: { value: new THREE.Color('#E8F4FF') },
+      uDeep: { value: new THREE.Color('#030609') },
+      uShallow: { value: new THREE.Color('#0A1C26') },
+      uCyan: { value: new THREE.Color('#78DCE8') },
+      uMoon: { value: new THREE.Color('#E4F5FF') },
+      uGold: { value: new THREE.Color('#FFE6A3') },
+      uRipples: { value: ripples },
+      uDesaturate: { value: 0 },
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
@@ -122,8 +407,8 @@ export function createOceanMaterial(moonDir: THREE.Vector3): THREE.ShaderMateria
       varying float vWave;
       void main() {
         vec3 p = position;
-        float w1 = sin(p.x * 0.06 + uTime * 0.9) * cos(p.z * 0.05 + uTime * 0.7) * 0.32;
-        float w2 = sin((p.x + p.z) * 0.11 - uTime * 1.15) * 0.18;
+        float w1 = sin(p.x * 0.055 + uTime * 0.65) * cos(p.z * 0.048 + uTime * 0.52) * 0.24;
+        float w2 = sin((p.x + p.z) * 0.095 - uTime * 0.85) * 0.14;
         p.y += w1 + w2;
         vWave = w1 + w2;
         vec4 wp = modelMatrix * vec4(p, 1.0);
@@ -136,9 +421,11 @@ export function createOceanMaterial(moonDir: THREE.Vector3): THREE.ShaderMateria
       uniform vec3 uMoonDir;
       uniform vec3 uDeep;
       uniform vec3 uShallow;
-      uniform vec3 uPink;
       uniform vec3 uCyan;
       uniform vec3 uMoon;
+      uniform vec3 uGold;
+      uniform vec4 uRipples[4];
+      uniform float uDesaturate;
       varying vec3 vWorldPos;
       varying float vWave;
 
@@ -158,34 +445,46 @@ export function createOceanMaterial(moonDir: THREE.Vector3): THREE.ShaderMateria
       }
 
       void main() {
-        vec2 uv = vWorldPos.xz * 0.075;
-        float n1 = noise(uv + vec2(uTime * 0.08, uTime * 0.05));
-        float n2 = noise(uv * 2.2 - vec2(uTime * 0.11, -uTime * 0.07));
-        float caustic = smoothstep(0.66, 0.96, n1 * 0.55 + n2 * 0.45);
+        vec2 uv = vWorldPos.xz * 0.068;
+        float n1 = noise(uv + vec2(uTime * 0.055, uTime * 0.035));
+        float n2 = noise(uv * 2.3 - vec2(uTime * 0.075, -uTime * 0.045));
+        float caustic = smoothstep(0.7, 0.96, n1 * 0.55 + n2 * 0.45);
+
+        float rippleSum = 0.0;
+        for (int i = 0; i < 4; i++) {
+          float age = uTime - uRipples[i].z;
+          if (age > 0.0 && age < 4.5 && uRipples[i].w > 0.01) {
+            float d = length(vWorldPos.xz - uRipples[i].xy);
+            float ring = sin((d - age * 8.5) * 2.4) * exp(-pow(d - age * 8.5, 2.0) * 0.045);
+            rippleSum += ring * (1.0 - age / 4.5) * uRipples[i].w;
+          }
+        }
 
         vec3 normal = normalize(vec3(
-          (n1 - 0.5) * 0.24 + vWave * 0.14,
+          (n1 - 0.5) * 0.2 + vWave * 0.12 + rippleSum * 0.35,
           1.0,
-          (n2 - 0.5) * 0.24
+          (n2 - 0.5) * 0.2 + rippleSum * 0.35
         ));
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.2);
+        float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.6);
 
         vec3 reflDir = reflect(-viewDir, normal);
-        float moonSpec = pow(max(dot(reflDir, normalize(uMoonDir)), 0.0), 42.0);
-        float moonPath = pow(max(dot(reflDir, normalize(uMoonDir)), 0.0), 6.0);
+        float moonSpec = pow(max(dot(reflDir, normalize(uMoonDir)), 0.0), 56.0);
+        float moonPath = pow(max(dot(reflDir, normalize(uMoonDir)), 0.0), 9.0);
 
-        vec3 col = mix(uDeep, uShallow, 0.35 + fresnel * 0.55);
-        col = mix(col, mix(uPink, uCyan, 0.48), fresnel * 0.46);
-        col += uCyan * caustic * 0.26;
-        col += uMoon * moonPath * 0.26;
-        col += uMoon * moonSpec * 1.35;
+        vec3 col = mix(uDeep, uShallow, 0.35 + fresnel * 0.5);
+        col = mix(col, uCyan * 0.46, fresnel * 0.34);
+        col += uCyan * caustic * 0.14;
+        col += uCyan * abs(rippleSum) * 0.42;
+        col += uMoon * moonPath * 0.18;
+        col += mix(uMoon, uGold, 0.25) * moonSpec * 1.15;
 
-        // Soft circular distance mist fade
         float dist = length(vWorldPos.xz - cameraPosition.xz);
-        float fog = smoothstep(75.0, 290.0, dist);
-        col = mix(col, vec3(0.11, 0.08, 0.24), fog);
+        float fog = smoothstep(82.0, 290.0, dist);
+        col = mix(col, vec3(0.03, 0.055, 0.11), fog);
 
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(lum), uDesaturate);
         gl_FragColor = vec4(col, 0.94);
       }
     `,
@@ -199,16 +498,18 @@ export function createGrassMaterial(): THREE.ShaderMaterial {
     uniforms: {
       uTime: { value: 0 },
       uPlayerPos: { value: new THREE.Vector3(0, 0, 0) },
-      uBaseColor: { value: new THREE.Color('#13173A') },
-      uMidColor: { value: new THREE.Color('#3940A0') },
-      uTipColor: { value: new THREE.Color('#77F4FF') },
-      uPinkTip: { value: new THREE.Color('#FF9EDB') },
+      uBaseColor: { value: new THREE.Color('#06110D') },
+      uMidColor: { value: new THREE.Color('#123B2D') },
+      uTipColor: { value: new THREE.Color('#64A49A') },
+      uMoonTip: { value: new THREE.Color('#BFE8EE') },
+      uDesaturate: { value: 0 },
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uPlayerPos;
       varying float vH;
       varying float vSeed;
+      varying float vProx;
       attribute float aSeed;
 
       void main() {
@@ -218,22 +519,21 @@ export function createGrassMaterial(): THREE.ShaderMaterial {
         vec3 pos = position;
         vec4 instWorld = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
 
-        // Gentle dream-wind wave swaying tips
-        float wind = sin(uTime * 1.85 + instWorld.x * 0.42 + instWorld.z * 0.36 + aSeed * 6.28);
-        float gust = cos(uTime * 0.72 + instWorld.z * 0.18);
-        float bend = pow(uv.y, 1.6);
-        pos.x += (wind * 0.2 + gust * 0.09) * bend;
-        pos.z += (cos(uTime * 1.5 + instWorld.x * 0.38) * 0.12) * bend;
+        float wind = sin(uTime * 1.45 + instWorld.x * 0.36 + instWorld.z * 0.32 + aSeed * 6.28);
+        float gust = cos(uTime * 0.62 + instWorld.z * 0.18);
+        float bend = pow(uv.y, 1.65);
+        pos.x += (wind * 0.18 + gust * 0.08) * bend;
+        pos.z += (cos(uTime * 1.2 + instWorld.x * 0.34) * 0.11) * bend;
 
-        // Player step push ripple
         vec2 toPlayer = instWorld.xz - uPlayerPos.xz;
         float pd = length(toPlayer);
-        if (pd < 1.9 && abs(instWorld.y - uPlayerPos.y) < 2.2) {
-          float push = (1.0 - pd / 1.9) * bend * 0.52;
+        vProx = smoothstep(4.2, 0.6, pd) * step(abs(instWorld.y - uPlayerPos.y), 2.5);
+        if (pd < 2.25 && abs(instWorld.y - uPlayerPos.y) < 2.2) {
+          float push = (1.0 - pd / 2.25) * bend * 0.72;
           vec2 dir = normalize(toPlayer + vec2(0.0001));
           pos.x += dir.x * push;
           pos.z += dir.y * push;
-          pos.y -= push * 0.22;
+          pos.y -= push * 0.28;
         }
 
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(pos, 1.0);
@@ -243,17 +543,85 @@ export function createGrassMaterial(): THREE.ShaderMaterial {
       uniform vec3 uBaseColor;
       uniform vec3 uMidColor;
       uniform vec3 uTipColor;
-      uniform vec3 uPinkTip;
+      uniform vec3 uMoonTip;
+      uniform float uDesaturate;
       varying float vH;
       varying float vSeed;
+      varying float vProx;
 
       void main() {
-        vec3 tip = mix(uTipColor * 0.85, uPinkTip * 0.82, step(0.62, vSeed) * 0.85);
-        vec3 col = mix(uBaseColor, uMidColor * 0.82, smoothstep(0.0, 0.62, vH));
-        col = mix(col, tip, smoothstep(0.55, 1.0, vH));
-        // Subtle dreamy moonlight edge glow
-        col += tip * pow(vH, 3.2) * 0.18;
+        vec3 tip = mix(uTipColor, uMoonTip, step(0.68, vSeed) * 0.7);
+        vec3 col = mix(uBaseColor, uMidColor, smoothstep(0.0, 0.6, vH));
+        col = mix(col, tip, smoothstep(0.58, 1.0, vH));
+        col += tip * pow(vH, 3.0) * (0.1 + vProx * 0.26);
+
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(lum), uDesaturate);
         gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+}
+
+export function createFlowerMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uPlayerPos: { value: new THREE.Vector3(0, 0, 0) },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      uDesaturate: { value: 0 },
+      uCollapse: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uPlayerPos;
+      uniform float uPixelRatio;
+      uniform float uCollapse;
+      attribute vec3 aColor;
+      attribute float aSeed;
+      attribute float aSize;
+      varying vec3 vColor;
+      varying float vGlow;
+
+      void main() {
+        vColor = aColor;
+        vec3 wp = position;
+        float d = length(wp.xz - uPlayerPos.xz);
+        float stepGlow = smoothstep(5.5, 0.9, d) * step(abs(wp.y - uPlayerPos.y), 2.8);
+        float twinkle = 0.55 + 0.45 * sin(uTime * 1.9 + aSeed * 23.0);
+        vGlow = 0.46 + twinkle * 0.48 + stepGlow * 1.15;
+
+        wp.y += sin(uTime * 1.2 + aSeed * 15.0) * 0.025;
+        vec3 target = vec3(0.0, 10.0, -45.0);
+        wp = mix(wp, target, uCollapse * uCollapse);
+
+        vec4 mv = modelViewMatrix * vec4(wp, 1.0);
+        float dist = max(1.2, -mv.z);
+        gl_PointSize = clamp((aSize * (1.0 + stepGlow * 0.55) * 145.0 * uPixelRatio) / dist, 1.8, 22.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uDesaturate;
+      varying vec3 vColor;
+      varying float vGlow;
+
+      void main() {
+        vec2 uv = gl_PointCoord - vec2(0.5);
+        float r = length(uv);
+        if (r > 0.5) discard;
+        // Soft photographic radial blossom glow with pinpoint bright heart
+        float core = exp(-r * r * 38.0);
+        float halo = exp(-r * r * 9.5) * 0.48;
+        float alpha = clamp(core + halo, 0.0, 1.0);
+
+        vec3 col = mix(vColor, vec3(1.0), core * 0.45) * vGlow;
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(lum), uDesaturate);
+        gl_FragColor = vec4(col, alpha * 0.92);
       }
     `,
   });
@@ -266,9 +634,10 @@ export function createWaterfallMaterial(): THREE.ShaderMaterial {
     side: THREE.DoubleSide,
     uniforms: {
       uTime: { value: 0 },
-      uCyan: { value: new THREE.Color('#6CF5FF') },
-      uLavender: { value: new THREE.Color('#C6B5FF') },
-      uMoon: { value: new THREE.Color('#E8F4FF') },
+      uCyan: { value: new THREE.Color('#78DCE8') },
+      uMoon: { value: new THREE.Color('#E4F5FF') },
+      uDeep: { value: new THREE.Color('#080F21') },
+      uDesaturate: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -280,8 +649,9 @@ export function createWaterfallMaterial(): THREE.ShaderMaterial {
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uCyan;
-      uniform vec3 uLavender;
       uniform vec3 uMoon;
+      uniform vec3 uDeep;
+      uniform float uDesaturate;
       varying vec2 vUv;
 
       float hash(vec2 p) {
@@ -304,28 +674,30 @@ export function createWaterfallMaterial(): THREE.ShaderMaterial {
         vec2 s2 = vec2(vUv.x * 13.0 + 2.1, vUv.y * 3.8 + uTime * 1.85);
         float streak = noise(s1) * 0.6 + noise(s2) * 0.4;
         float foamTop = smoothstep(0.86, 1.0, vUv.y);
-        float foamBot = smoothstep(0.28, 0.0, vUv.y);
-        float edgeFade = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+        float foamBot = smoothstep(0.32, 0.0, vUv.y);
+        float edgeFade = smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
 
-        vec3 col = mix(uLavender * 0.65, uCyan * 0.72, smoothstep(0.25, 0.85, streak));
-        col = mix(col, uMoon * 0.78, clamp(foamTop * 0.65 + foamBot * 0.55 + pow(streak, 3.0) * 0.25, 0.0, 0.82));
+        vec3 col = mix(uDeep, uCyan * 0.78, smoothstep(0.22, 0.86, streak));
+        col = mix(col, uMoon * 0.82, clamp(foamTop * 0.62 + foamBot * 0.48 + pow(streak, 3.0) * 0.22, 0.0, 0.8));
 
-        float alpha = (0.34 + streak * 0.28 + foamTop * 0.16) * edgeFade * (1.0 - foamBot * 0.62);
+        float alpha = (0.3 + streak * 0.28 + foamTop * 0.16) * edgeFade * (1.0 - foamBot * 0.68);
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(lum), uDesaturate);
         gl_FragColor = vec4(col, alpha);
       }
     `,
   });
 }
 
-export function createGlowSpriteTexture(innerColor = '#E8F4FF', outerColor = 'rgba(118,84,255,0)'): THREE.CanvasTexture {
+export function createGlowSpriteTexture(innerColor = '#E4F5FF', outerColor = 'rgba(120,220,232,0)'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 128;
   const ctx = c.getContext('2d')!;
   const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
   g.addColorStop(0, innerColor);
-  g.addColorStop(0.28, innerColor + 'B0');
-  g.addColorStop(0.6, outerColor);
+  g.addColorStop(0.26, innerColor + 'AA');
+  g.addColorStop(0.58, outerColor);
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);

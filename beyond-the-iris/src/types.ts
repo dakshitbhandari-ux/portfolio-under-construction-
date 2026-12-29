@@ -121,5 +121,10 @@ export interface LaunchOptions {
   reducedMotion?: boolean;
   assetBase?: string; // e.g. './'
   originScreenPos?: { x: number; y: number };
-  onWakeUp?: () => void;
+  initialMuted?: boolean;
+  silentMount?: boolean; // prepare silently behind video until ready!
+  onReady?: () => void;
+  onMuteChange?: (muted: boolean) => void;
+  onWakeUp?: (finalState: { muted: boolean }) => void;
+  onFatalError?: (reason: 'webgl2-unsupported' | 'renderer-init-error' | 'context-lost', detail?: string) => void;
 }
