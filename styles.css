@@ -977,12 +977,28 @@ section[id] {
 
 .ph-eye-brackets {
   position: absolute;
-  left: 71.5%;
-  top: 23.5%;
-  width: 27%;
-  height: 41%;
+  left: 72.5%;
+  top: 26%;
+  width: 21%;
+  height: 36%;
   z-index: 4;
   will-change: transform;
+  transition: opacity 0.35s ease;
+}
+
+.ph-bracket {
+  position: absolute;
+  width: clamp(18px, 1.8vw, 30px);
+  height: clamp(18px, 1.8vw, 30px);
+  border: 0 solid rgba(245, 247, 245, 0.85);
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.65));
+}
+
+.ph-bracket--br {
+  right: 0;
+  bottom: 0;
+  border-right-width: 3px;
+  border-bottom-width: 3px;
 }
 
 .ph-bracket {
@@ -2947,7 +2963,42 @@ section[id] {
 }
 
 .iris-portal-trigger:focus-visible {
-  box-shadow: 0 0 0 2px rgba(120, 220, 232, 0.85), 0 0 22px rgba(120, 220, 232, 0.35);
+  outline: none;
+  box-shadow: none;
+}
+
+/* Circular focus indicator strictly on the round iris disc (zero stretched oval!) */
+body.iris-kb-focus .ph-iris-ball {
+  box-shadow: 0 0 0 3px rgba(120, 220, 232, 0.85), 0 0 32px rgba(61, 224, 168, 0.6) !important;
+}
+
+/* Subtle hover affordance micro-pill centered cleanly beneath lower eyelid */
+.iris-hover-cue {
+  position: fixed;
+  left: var(--iris-ox, 82vw);
+  top: calc(var(--iris-oy, 42vh) + clamp(68px, 8.8vw, 114px));
+  transform: translate(-50%, 6px);
+  z-index: 9;
+  pointer-events: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(3, 8, 12, 0.72);
+  border: 1px solid rgba(120, 220, 232, 0.34);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(228, 245, 255, 0.94);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.iris-hover-dim .iris-hover-cue {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 .iris-portal-particles {
@@ -3055,6 +3106,15 @@ section[id] {
   opacity: 1 !important;
 }
 
+/* Secret Ending completion payoff: subtle living universe stays inside the resting pupil */
+.iris-universe-awakened .ph-pupil-forest {
+  opacity: 0.32;
+  transform: scale(1.1);
+}
+.iris-universe-awakened .ph-pupil-stars {
+  opacity: 0.68;
+}
+
 /* Ambient darkening vignette around the eye on hover & portal entry */
 .iris-env-dim {
   position: fixed;
@@ -3133,6 +3193,56 @@ body.iris-portal-dark {
   background: transparent;
 }
 
+.iris-entry-fx::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.04;
+  background-image: radial-gradient(rgba(228, 245, 255, 0.85) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+}
+
+.iris-entry-hud {
+  position: fixed;
+  left: 50%;
+  bottom: max(36px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(228, 245, 255, 0.68);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.iris-entry-hud.is-visible {
+  opacity: 1;
+}
+
+.iris-entry-skip {
+  border: 1px solid rgba(228, 245, 255, 0.24);
+  background: rgba(3, 6, 9, 0.52);
+  color: rgba(228, 245, 255, 0.85);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.iris-entry-skip:hover {
+  border-color: #78DCE8;
+  color: #FFFFFF;
+}
+
 .iris-entry-fx canvas {
   position: absolute;
   inset: 0;
@@ -3191,7 +3301,7 @@ body.iris-portal-dark {
   position: fixed;
   inset: 0;
   z-index: 99986;
-  background: radial-gradient(circle at 50% 42%, #080F21 0%, #050914 55%, #030609 100%);
+  background: #030608;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3210,10 +3320,7 @@ body.iris-portal-dark {
   width: 128%;
   height: 128%;
   z-index: 1;
-  display: block;
-  object-fit: cover;
-  filter: blur(46px) saturate(1.18) brightness(0.48);
-  transform: scale(1.08);
+  display: none;
   pointer-events: none;
 }
 
@@ -3222,7 +3329,7 @@ body.iris-portal-dark {
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background: radial-gradient(ellipse 68% 92% at 50% 50%, transparent 42%, rgba(3, 6, 9, 0.72) 100%);
+  background: radial-gradient(ellipse 64% 96% at 50% 50%, transparent 55%, rgba(3, 6, 8, 0.85) 100%);
 }
 
 .iris-video-el {
@@ -3234,21 +3341,44 @@ body.iris-portal-dark {
   max-height: 100dvh;
   object-fit: contain;
   object-position: center center;
-  box-shadow: 0 0 90px rgba(3, 6, 9, 0.85);
+  border-left: 1px solid rgba(228, 245, 255, 0.08);
+  border-right: 1px solid rgba(228, 245, 255, 0.08);
+  box-shadow: 0 0 80px rgba(0, 0, 0, 0.85);
 }
 
-/* On portrait screens (phones), fill naturally without shrinking height */
+.iris-video-progress {
+  position: fixed;
+  left: 0;
+  bottom: env(safe-area-inset-bottom);
+  height: 2px;
+  width: 100%;
+  z-index: 7;
+  background: rgba(228, 245, 255, 0.14);
+  pointer-events: none;
+}
+
+.iris-video-progress__fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #3DE0A8 0%, #78DCE8 65%, #FFE6A3 100%);
+}
+
+/* On portrait screens (phones), fill 100% edge-to-edge with zero top/bottom dark bars */
 @media (orientation: portrait) {
   .iris-video-el {
     width: 100vw;
     width: 100dvw;
-    height: auto;
-    max-height: 100dvh;
-    object-fit: contain;
-    box-shadow: none;
+    height: 100vh;
+    height: 100dvh;
+    object-fit: cover;
+    object-position: center center;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
   .iris-video-edge-vignette {
-    background: radial-gradient(ellipse 94% 92% at 50% 50%, transparent 65%, rgba(3, 6, 9, 0.55) 100%);
+    background: radial-gradient(ellipse 96% 96% at 50% 50%, transparent 68%, rgba(3, 6, 9, 0.42) 100%);
   }
 }
 
@@ -3278,11 +3408,11 @@ body.iris-portal-dark {
   height: 38px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid rgba(228, 245, 255, 0.22);
-  background: rgba(3, 6, 9, 0.46);
+  border: 1px solid rgba(228, 245, 255, 0.28);
+  background: rgba(3, 8, 12, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  color: rgba(228, 245, 255, 0.88);
+  color: rgba(228, 245, 255, 0.94);
   font-family: 'Inter', sans-serif;
   font-size: 12px;
   font-weight: 500;

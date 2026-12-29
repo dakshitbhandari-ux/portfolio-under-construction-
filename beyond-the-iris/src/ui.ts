@@ -17,7 +17,7 @@ function esc(str: string): string {
 
 const SVG_VOL_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
 const SVG_VOL_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
-const SVG_MAP = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2"/><circle cx="5" cy="7" r="1.4"/><circle cx="19" cy="8" r="1.4"/><circle cx="7" cy="18" r="1.4"/><circle cx="18" cy="17" r="1.4"/><line x1="6.4" y1="7.8" x2="10.2" y2="10.6"/><line x1="13.8" y1="10.8" x2="17.6" y2="8.8"/><line x1="10.8" y1="13.7" x2="8.1" y2="16.9"/><line x1="13.5" y1="13.5" x2="16.8" y2="16.1"/></svg>`;
+const SVG_MAP = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>`;
 const SVG_SLIDERS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.2" fill="#080F21"/><circle cx="15" cy="17" r="2.2" fill="#080F21"/></svg>`;
 const SVG_WAKE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
 
@@ -127,7 +127,7 @@ export class DreamUI {
             ${renderIrisRingSvg(fragmentCount)}
             <span class="bti-frag-count">${fragmentCount}/${FRAGMENT_IDS.length}</span>
           </button>
-          <button type="button" class="bti-pill bti-pill--icon" data-act="map" aria-label="Toggle celestial constellation map">${SVG_MAP}</button>
+          <button type="button" class="bti-pill bti-pill--icon" data-act="map" title="Map (M)" aria-label="Toggle celestial constellation map">${SVG_MAP}</button>
           <button type="button" class="bti-pill bti-pill--icon" data-act="settings" aria-label="Open dream world settings">${SVG_SLIDERS}</button>
         </div>
         <div class="bti-pill-group">
@@ -165,13 +165,9 @@ export class DreamUI {
         <kbd>E</kbd><span class="bti-prompt__text"></span>
       </button>
 
-      <button type="button" class="bti-look-hint ${this.isTouch ? 'is-hidden' : ''}">
-        Drag to look · Double-click to lock view
-      </button>
-
       <div class="bti-controls-hint">
         <span><strong>WASD</strong> Move</span>
-        <span><strong>Mouse</strong> Look</span>
+        <span><strong>Drag</strong> Look</span>
         <span><strong>Space</strong> Jump</span>
         <span><strong>Shift</strong> Run</span>
         <span><strong>E</strong> Interact</span>
@@ -208,7 +204,7 @@ export class DreamUI {
       <div class="bti-touch" ${this.isTouch ? '' : 'hidden'}>
         <div class="bti-joystick"><div class="bti-joystick__knob"></div></div>
         <div class="bti-touch-actions">
-          <button type="button" class="bti-touch-btn bti-touch-btn--act" data-touch="interact">Act</button>
+          <button type="button" class="bti-touch-btn bti-touch-btn--act" data-touch="interact">Use</button>
           <button type="button" class="bti-touch-btn" data-touch="jump">Jump</button>
           <button type="button" class="bti-touch-btn" data-touch="sprint">Run</button>
         </div>
@@ -233,7 +229,8 @@ export class DreamUI {
     this.promptBtn = el.querySelector('.bti-prompt')!;
     this.promptText = el.querySelector('.bti-prompt__text')!;
     this.controlsHint = el.querySelector('.bti-controls-hint')!;
-    this.lookHint = el.querySelector('.bti-look-hint')!;
+    this.lookHint = document.createElement('button'); // retained dummy ref for compat
+    this.lookHint.hidden = true;
     this.zoneLabel = el.querySelector('.bti-zone-label')!;
     this.zoneTitle = el.querySelector('.bti-zone-label__title')!;
     this.zoneSub = el.querySelector('.bti-zone-label__sub')!;
@@ -285,11 +282,39 @@ export class DreamUI {
     });
 
     this.promptBtn.addEventListener('click', () => this.callbacks.onInteract());
-    this.lookHint.addEventListener('click', () => this.callbacks.onRequestLook());
     el.querySelector('.bti-modal__close')!.addEventListener('click', () => this.closeModal());
     this.modalWrap.addEventListener('click', (e) => {
       if (e.target === this.modalWrap) this.closeModal();
     });
+    // Strict Tab focus trap inside every in-world modal
+    this.modalWrap.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || !this.modalOpen) return;
+      const items = Array.from(this.modalWrap.querySelectorAll<HTMLElement>('button, a[href], input, textarea, [tabindex]:not([tabindex="-1"])')).filter((n) => !n.hasAttribute('disabled') && n.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0]; const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+    this.updateResponsiveUI();
+  }
+
+  public updateResponsiveUI(): void {
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    this.isTouch = coarse || window.innerWidth <= 768;
+    this.touchLayer.hidden = !this.isTouch;
+    if (this.isTouch) {
+      this.controlsHint.classList.remove('is-visible');
+    }
+  }
+
+  public enableTouchMode(): void {
+    this.isTouch = true;
+    this.touchLayer.hidden = false;
+    this.controlsHint.classList.remove('is-visible');
+  }
+
+  public dimControlsHint(): void {
+    this.controlsHint.classList.add('is-dim');
   }
 
   public revealScene(): void {
@@ -428,13 +453,18 @@ export class DreamUI {
   public showZoneBanner(island: IslandDef | null): void {
     if (!island || island.id === this.lastZoneId) return;
     this.lastZoneId = island.id;
+    // Clear stale zone-unrelated toasts when crossing into Sanctuary or a new landmark
+    if (island.id === 'sanctuary') {
+      this.toastEl.classList.remove('is-visible');
+      if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    }
     this.zoneTitle.textContent = island.label;
     this.zoneSub.textContent = island.subtitle;
     this.zoneLabel.classList.add('is-visible');
     if (this.zoneTimer !== null) window.clearTimeout(this.zoneTimer);
     this.zoneTimer = window.setTimeout(() => {
       this.zoneLabel.classList.remove('is-visible');
-    }, 3200);
+    }, 3400);
   }
 
   public updateMap(x: number, z: number, yaw: number): void {
@@ -492,6 +522,9 @@ export class DreamUI {
     this.modalOpen = true;
     this.setTargetInteractable(null);
     this.callbacks.onModalToggle(true);
+    window.setTimeout(() => {
+      (this.modalWrap.querySelector('.bti-modal__close') as HTMLElement | null)?.focus();
+    }, 30);
   }
 
   public closeModal(): void {

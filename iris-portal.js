@@ -13,8 +13,18 @@
   if (!trigger || !hero || !irisBall || !irisPivot) return;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=6';
-  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=6';
+  // Update resting pupil reflection if visitor completed the Secret Ending!
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
+    if (saved && saved.secretSeen) {
+      hero.classList.add('iris-universe-awakened');
+    }
+  } catch {}
+
+  window.__IRIS_MARK_AWAKENED__ = () => hero.classList.add('iris-universe-awakened');
+
+  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=8';
+  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=8';
   const WARP_VIDEO_URL = './assets/beyond-the-iris/warp-transition.mp4?v=5';
   const BRIDGE_IMG_URL = './assets/beyond-the-iris/video-bridge.jpg?v=1';
   const FALLBACK_BG_URL = './assets/beyond-the-iris/fallback-forest.jpg?v=1';
@@ -48,11 +58,17 @@
     }
   };
 
-  // Ambient darkening vignette (fixed layer controlled by hover & entry states)
+  // Ambient darkening vignette + discreet hover micro-label (zero ring/bubble)
   const envDim = document.createElement('div');
   envDim.className = 'iris-env-dim';
   envDim.setAttribute('aria-hidden', 'true');
   document.body.appendChild(envDim);
+
+  const hoverCue = document.createElement('div');
+  hoverCue.className = 'iris-hover-cue';
+  hoverCue.setAttribute('aria-hidden', 'true');
+  hoverCue.textContent = 'Enter Beyond the Iris';
+  document.body.appendChild(hoverCue);
 
   let preloadedMod = null;
   let preloadPromise = null;
@@ -251,10 +267,12 @@
     if (launching || activeWorld) return;
     syncOriginVars();
     hero.classList.add('iris-portal-hover');
+    if (trigger.matches(':focus-visible')) document.body.classList.add('iris-kb-focus');
     void preloadModule();
   });
 
   trigger.addEventListener('blur', () => {
+    document.body.classList.remove('iris-kb-focus');
     if (!hovering && !launching) {
       hero.classList.remove('iris-portal-hover');
       document.body.classList.remove('iris-hover-dim');
@@ -524,6 +542,21 @@
       dot.className = 'iris-entry-point';
       fx.appendChild(dot);
 
+      const entryHud = document.createElement('div');
+      entryHud.className = 'iris-entry-hud';
+      const entryText = document.createElement('span');
+      entryText.textContent = 'Opening the iris…';
+      const entrySkip = document.createElement('button');
+      entrySkip.type = 'button';
+      entrySkip.className = 'iris-entry-skip';
+      entrySkip.textContent = 'Skip';
+      entryHud.append(entryText, entrySkip);
+      fx.appendChild(entryHud);
+
+      let skippedEarly = false;
+      entrySkip.addEventListener('click', () => { skippedEarly = true; });
+      window.setTimeout(() => { if (!skippedEarly && entryHud.isConnected) entryHud.classList.add('is-visible'); }, 260);
+
       document.body.appendChild(fx);
       const ctx = cv.getContext('2d');
 
@@ -649,10 +682,10 @@
           }
         }
 
-        if (elapsed < 2.38) {
-          window.requestAnimationFrame(step);
-        } else {
+        if (skippedEarly || elapsed >= 2.38) {
           resolve(fx);
+        } else {
+          window.requestAnimationFrame(step);
         }
       };
 
@@ -758,8 +791,8 @@
       const skipBtn = document.createElement('button');
       skipBtn.type = 'button';
       skipBtn.className = 'iris-video-btn';
-      skipBtn.setAttribute('aria-label', 'Skip cinematic');
-      skipBtn.innerHTML = `${ICON_SKIP}<span>Skip</span>`;
+      skipBtn.setAttribute('aria-label', 'Skip intro into dream world');
+      skipBtn.innerHTML = `${ICON_SKIP}<span>Skip Intro</span>`;
 
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
@@ -767,8 +800,14 @@
       closeBtn.setAttribute('aria-label', 'Return to portfolio');
       closeBtn.innerHTML = ICON_CLOSE;
 
+      const progressWrap = document.createElement('div');
+      progressWrap.className = 'iris-video-progress';
+      const progressFill = document.createElement('div');
+      progressFill.className = 'iris-video-progress__fill';
+      progressWrap.appendChild(progressFill);
+
       controls.append(muteBtn, skipBtn, closeBtn);
-      wrap.append(ambCanvas, vignette, video, controls);
+      wrap.append(ambCanvas, vignette, video, controls, progressWrap);
       document.body.appendChild(wrap);
 
       let finished = false;
@@ -799,9 +838,13 @@
       const mirrorFrame = () => {
         if (finished) return;
         drawAmbient();
-        if (!bridgeStarted && video.duration > 0 && video.duration - video.currentTime <= 0.65) {
-          bridgeStarted = true;
-          onBridgeStart?.();
+        if (video.duration > 0) {
+          const frac = Math.max(0, Math.min(1, video.currentTime / video.duration));
+          progressFill.style.transform = `scaleX(${frac.toFixed(4)})`;
+          if (!bridgeStarted && video.duration - video.currentTime <= 0.65) {
+            bridgeStarted = true;
+            onBridgeStart?.();
+          }
         }
         mirrorRaf = window.requestAnimationFrame(mirrorFrame);
       };

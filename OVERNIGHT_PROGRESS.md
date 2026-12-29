@@ -1,0 +1,70 @@
+# Beyond the Iris — Overnight Development Progress
+
+- **Session Start:** 2026-12-30 00:53 IST
+- **Target Stop:** 2026-12-30 07:00 IST (or manual stop)
+- **Branch:** `iris-overnight-dev` (rollback tag `portfolio-backup-pre-iris-v2` at `02b0cb7`; `main` untouched; `clashframe/` uncommitted work untouched)
+- **Baseline Commit:** `793d8d1` (`feat(iris): V2 baseline — alive eye, Fit-Full video, PBR world, 2.5D fallback`)
+- **External Reviewer Status:** Authorized ChatGPT browser/API integration is unavailable in this environment; using an independent fresh-context `iris-reviewer` subagent evaluating real captured screenshots. Zero external feedback fabricated.
+
+## Priority Backlog (Living)
+
+1. **[P0]** Full 7-viewport matrix + every-island inspection + independent V2 baseline review (Iteration 1)
+2. **[P0]** Volumetric moonlight shafts, organic layered foliage cards (replace `IcosahedronGeometry` canopy blobs), sculpted jagged mountain ridges (replace `ConeGeometry` pyramids), stone/arch bevel craft, and dramatically denser multi-layer sparkling wildflowers (Iteration 2)
+3. **[P0]** Full **Secret Ending** (all 5 fragments → silence audio, flowers/particles ascend, islands rearrange radially, giant celestial eye awakens, camera pulls far back revealing the entire dream universe inside the iris, blink back to homepage, persistent subtle universe reflection inside homepage eye after completion) (Iteration 3)
+4. **[P1]** Location-specific storytelling & environmental identity: Origin floating memory wisps + richer bicycle/corridor, Archive curved glass portals & tinted floor pools, Workshop holographic blueprint rings & circuit plinth, Wishing Well rising lanterns & concentric basin ripples, Hidden Grotto bioluminescent mushrooms & overhanging rock arch, altitude/proximity spatial audio dynamics (Iteration 4)
+5. **[P1]** Technical hardening: keyboard **focus trap** inside every in-world modal (`ui.ts`), rapid-click guard, Escape during every sub-phase, slow/failed asset resilience, **3×** enter/exit leak & JS heap profiling, `AudioContext` closed check on exit, full `prefers-reduced-motion` pass (Iteration 5)
+6. **[P1–P2]** Independent reviewer re-scoring rounds, visual defect cleanup, final 7-viewport regression suite, morning comparison report (Iterations 6+)
+
+## Iteration Log
+
+### Iteration 1 — Baseline Audit & 7-Viewport Matrix (Completed `00:58 IST`)
+- **Matrix Result:** `1920×1080`, `1440×900`, `1366×768`, `1024×768`, `430×932`, `390×844`, `375×667` — `0` console errors, `15 MB` JS heap, `hudOverflow: false` on 7/7, `savedAfterReload` persisted all 5 fragments.
+- **Independent Reviewer (`iris-reviewer`) Baseline Score:** **2.9 / 10** avg across 14 inspectable categories (4 N/A: motion/FPS/audio/runtime not directly executed by reviewer).
+- **Top Confirmed Defects Logged:**
+  - `D1 [P0]` Mobile touch controls stayed hidden (`touchVisible: false`) on resize + desktop `"Double-click to lock view"` shown on `375×667`.
+  - `D2 [P0]` `isl-05-clock.png` occluded by Workshop monitor backside & hijacked by `"Explore Skills & Services"`.
+  - `D3 [P0]` `isl-09-astronaut.png` missing astronaut + stray sky ribbon.
+  - `D4 [P0]` `isl-08-hidden-grotto.png` giant flat waterfall plane slicing across the moon.
+  - `D5 [P0]` Systemic pitch-black `#000000` lighting crush across bike, trees, Wishing Well, Unknown Gate, rocks.
+  - `D6 [P0]` Eye hover reticle brackets clipped at right viewport edge + zero subtle hover cue.
+  - `D7 [P0]` Hard vertical pillarbox seams on desktop video + top/bottom bars on mobile video.
+  - `D8 [P0]` Empty black entry frame with radial gradient banding & no micro-feedback/skip.
+  - `D9–D18 [P1–P2]` Bloated mobile bokeh, `JavaScript`/`Tailwind CSS`/`5/5` toast HUD collisions, corrugated pipe bark & cracked icosphere canopy blobs, MS-Paint Archive frames & placeholder Workshop code bars, flat square pool & waterfall ribbon, flat octagon crystals & Sanctuary diamond, redundant double-stacked bottom hints, harsh rock speckles, pyramid mountain cones.
+
+### Iteration 2 — Wave 1+2+3 Transformation & Independent Re-Review (Completed `01:07 IST`)
+- **Commit (local):** pending after Iter 3 verification
+- **Matrix Result:** `0` console errors, `4 MB` used JS heap, `touchVisible: true` on ALL 3 phone viewports (`430/390/375`), `brackets` unclipped (`1020..1363` inside `1440px`), `awakenedHero: true`.
+- **Independent Reviewer (`iris-reviewer` #2) Score:** **2.5 / 10** avg (15 observable categories; caught **exact pixel regressions/defects** that automated metrics missed — massive value!).
+- **Top Verified Defects Targeting Iteration 3:**
+  - `TubeGeometry` swaps U & V → `barkTex` ran horizontally like corrugated dryer-hose; plus striped `rockTex` reused on Well/Gate/Pedestal.
+  - Archive pedestal cones speared directly through all 3 project screens (`isl-03`).
+  - `quantum-0..5` slabs hung directly above Hidden Grotto camera (`isl-08`), slicing across the moon.
+  - Wrong HUD zone titles (`isl-05` said `THE WORKSHOP`, `isl-07` said `THE WISHING WELL`, `isl-09` said `HIDDEN GROTTO`) + stale toast inside Sanctuary (`isl-11`).
+  - Stretched cyan `:focus-visible` oval slicing straight through `ENTER BEYOND THE IRIS` on return (`12`/`13`).
+  - Grass stabbing through stepping stones & Sanctuary pedestal; Clock `VI` amputated & crystal overlapping hands (`isl-05`).
+  - Sanctuary armillary ring clipping pedestal + hard iris backing circle + uniform spoke pattern (`isl-11`).
+  - `vp-375x667.png` clipped welcome sign & hid title; desktop video feathered matte looked muddy olive.
+
+### Iteration 3 — Precision Reality, Materials, Zone-State & Climax Polish (Completed `01:18 IST`)
+- **Build:** `iris-world.js` `796K`, `iris-world.css` `12K`, `406ms`, `0` errors.
+- **Matrix Result:** `15/17` screenshots captured in `iris-iter3/` (`task-2396` canceled at 3m waiting on SwiftShader `no-preference` video/Secret Ending; separate dedicated capture planned for Iter 4).
+- **Independent Reviewer (`iris-reviewer` #3 `727b7e91`) Score:** **`3.3 / 10`** (**+0.8** vs Iter 2's `2.5 / 10`; 13 inspectable categories).
+- **Confirmed Fixes:** Stretched cyan focus oval FIXED; Archive pedestal cones piercing screens FIXED; Hidden Grotto flat ceiling slab IMPROVED to rounded arch; muddy olive video matte neutralized.
+- **Top Confirmed P0/P1 Targets for Iteration 4:**
+  1. `STORAGE_KEY` TDZ bug in `iris-portal.js` preventing `iris-universe-awakened` resting eye persistence after reload; Escape support during 2.38s entry shot; `boundMouseUp` leak fix in `DreamWorld.ts`.
+  2. Duplicate `.ph-bracket` CSS block in `styles.css` wiping `.ph-bracket--br` border-width to `0` (`00-eye-hover.png`) + centered CTA chevron + corneal catchlight/eyelid shadow.
+  3. Desktop video pillarbox voids & bottom-left progress line leak → synchronized soft ambient blurred backdrop + soft horizontal mask + single clean progress hairline aligned inside video width.
+  4. Mobile `375×667` clipping (`Welcome / behin`, bike/portal cut off, toast overlapping joystick/USE, giant bokeh blob, `44×44px` tap targets).
+  5. **Real Waterfall & Grotto Curtain** (`isl-07`/`08`): push wet-rock cliff crest back, hang dual wide animated GLSL waterfall curtain + mist plumes + splash pool rings right across grotto opening; kill flat folded-tarp rock & stray horizon bar.
+  6. **Sky Eclipse Banding & Polygon Artifact** (`isl-07`/`08`/`11`): fix `giantIris` low-segment polygon halo + triangular dithering + softer radial FBM corona (zero 8-bit rings).
+  7. **HUD Safe Zones & Unified Top Gradient Scrim**: kill muddy dark oval title smudges cutting over planets/roofs/rings; add `top-edge` soft linear scrim, fix Clock zone title (`Chrono-Reverse Dial`), Sanctuary zone threshold (`z < -108.5`) & stale toast clear, `vp-1920x1080` persistent subtle zone badge.
+  8. **Hero Landmark Craft Upgrades**:
+     - Origin trees: organic mottled PBR bark (NO parallel vertical fluting!) + curved tapered spline roots/branches seated into mossy root collars + backlit emerald leaf-card canopy.
+     - Astronaut: articulated joints, shoulder pauldrons, gloves/boots, PLSS backpack, reflective physical visor reflecting stars, chest control console + curved tether.
+     - Wishing Well: coursed beveled stone ring blocks, chamfered timber roof trusses (NO cyan hotspot!), wrought-iron lantern + warm amber water glow + 24 rising golden sky lanterns.
+     - Unknown Gate & Sanctuary: stepped recessed beveled archway with carved lintel/cornice & 5 sockets strictly BELOW HUD title, swirling mist, solid sculpted brass yoke cradle physically joining dais to full uncropped armillary rings, restrained ACES bloom (zero white blowout!), lush sanctuary garden pillars.
+     - Mushrooms: clustered curved stems + varied angled caps + warm-cyan underside glow.
+  9. **Material Diversity, Video-to-World Nebula Continuity & Props**: 4+ distinct dual-scale biome textures (zero universal quilted wave tile!), flat organic mossy flagstones with zero grid moiré, grass exclusion around every hard surface, overhead multicolored **nebula Milky Way ribbon** + **real sparkling wildflower dots** bridging `warp-transition.mp4` into `Origin`, tighter particle sizes + warm-gold/emerald bokeh, **GLSL swirling Origin Memory Portal**, **ornate beveled Clock with chapter ring, ticks & brass gears** (zero `VI` overlap), Archive concave pedestal arc + unobstructed `KAIRO`, Workshop glowing projector beams, crisp contrast-stroked center reticle, icon tooltips, and grounded contact shadows + rim-lit unobstructed bike.
+
+### Iteration 4 — Massive Environmental, Material, Continuity & Landmark Elevation
+- Status: In progress.

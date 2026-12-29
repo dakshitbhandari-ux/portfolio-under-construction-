@@ -62,6 +62,15 @@ export class DreamAudioEngine {
     }
   }
 
+  public fadeToSilence(seconds = 2.4): void {
+    if (!this.ctx || !this.masterGain) return;
+    try {
+      const now = this.ctx.currentTime;
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setTargetAtTime(0.0001, now, Math.max(0.2, seconds * 0.35));
+    } catch {}
+  }
+
   public isMuted(): boolean {
     return this.muted;
   }
