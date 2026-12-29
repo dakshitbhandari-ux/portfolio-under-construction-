@@ -86,5 +86,26 @@
   - `isl-03-archive.png`: widen grass exclusion radius to `2.8` so zero blades graze `CLASHFRAME` nameplate.
   - Capture actual mid-pullback `12-secret-ending-mid.png` in dedicated `no-preference` run + run full Iteration 5 stress/leak/audio/Escape/fallback/7-viewport hardening suite!
 
-### Iteration 5 — Micro-Polish, Secret Ending Mid-Shot & Stress/Hardening Suite
-- Status: In progress (awaiting independent `iris-reviewer` #4 scorecard).
+### Iteration 5 — Micro-Polish, Hero Assets & Full Stress/Hardening Audit (Completed `04:45 IST`)
+- **Build:** `iris-world.js` `836K`, `iris-world.css` `13K`, `428ms`, `0` TS errors, `0` console errors.
+- **Reviewer #4 (`f95e9033`) on Iteration 4:** **`3.5 / 10`** (+0.2 vs Iter 3's `3.3/10`, +1.0 vs Iter 2's `2.5/10`). Flagged exact targets resolved in Iter 5:
+  1. **Portal Entry (`00a/00b/00c`):** Hidden hover cue & brackets during `body.iris-entry-dim`, locked radial vortex to unscaled pupil center, tapered gradient streaks clear of bottom Skip bar.
+  2. **Desktop Video (`14-video-desktop-matte.png`):** Seamless blurred ambient nebula fill + widened `16%` horizontal mask feather + `3px` emerald-cyan progress bar.
+  3. **Locked Gate State Sync (`isl-10-unknown-locked.png`):** 5/5 obsidian sockets **100% unlit (`emissiveIntensity: 0`) at `0/5`** + dynamic `"Collect X more Iris fragment(s)"` prompt!
+  4. **Archive (`isl-03-archive.png`):** Raised nameplates + `4.5m` exclusion → **all 4 project titles (`NovaWave`, `Kairo`, `Vexen Lowstack`, `CLASHFRAME`) 100% unoccluded!** Smooth `SphereGeometry` boulders!
+  5. **Chrono-Reverse Dial (`isl-05-clock.png`):** Real beveled extruded **toothed brass/cyan clockwork gears**, 3 Z-offset hands, gear-ring crystal clear of numerals, elevated bridge + stone abutment (**zero terrain wedge clipping!**).
+  6. **Misty Waterfall & Hidden Grotto (`isl-07`, `isl-08`):** Smooth basalt boulders (zero stealth-bomber wedge!), sparkling mist droplets, enclosed glowing emerald-teal cavern dome + stalactites, **multi-shard bipyramid Aqua crystal cluster on stone plinth**, `quantum` stairs routed far west (**zero floating sky slab!**).
+  7. **Astronaut (`isl-09-astronaut.png`):** Smooth `CapsuleGeometry` limbs + gimbal joints, curved slack gold tether anchored to metal ledge pylon, antenna beacon glow (zero head wire halo!), zero-G tilt.
+  8. **Sanctuary (`isl-11-sanctuary.png`) & Wishing Well (`isl-06-wishing-well.png`):** Gold pin cradles + carved pillar caps + miniature relics + flush dais rune conduits; ribbed amber-gradient glowing paper sky lanterns!
+  9. **Mobile `375×667` (`vp-375x667.png`):** Muted disabled `USE` button (`useIdle: true`), compact `40px` top buttons, unclipped Welcome Stele.
+  10. **Hero Polish (`13-after-ending-hero.png`):** Shifted `TS` badge off hair bangs, verified `awakenedAfterReload: true`.
+- **Iteration 5 Automated Stress/Hardening Suite (`stress_audit_iter5.mjs` — Exit `0`, `consoleErrors: []`):**
+  - Rapid Click Guard (5 simultaneous clicks): `entryFxCount: 1, videoCount: 0, worldCount: 0` (**PASS**).
+  - Escape at EVERY sub-phase: Entry (`entryFxCount: 0, overflow: ""`), Video (`videoCount: 0`), Popover (`popoverClosed: true`), Modal (`modalClosed: true`), 2.5D Fallback (`closedOnEsc: true, trapInside: true`) (**ALL PASS**).
+  - Blocked `iris-world.js` Import Resilience: `blockedImportShowsFallback: true` (**PASS**).
+  - **3× Enter/Exit Leak & DOM Check:** Cycle 1 `19MB / 754 nodes / AC 1:1`, Cycle 2 `34MB / 754 nodes / AC 2:2`, Cycle 3 `31MB / 754 nodes / AC 3:3` (`worldCount: 0, overflow: "", scrollY: 240` — **ZERO DOM leak, AudioContext 3/3 closed!**).
+  - **7-Viewport Matrix (`1920×1080`..`375×667`):** `hudOverflow: false` on **7/7**, `touchVisible` exact on **7/7** (`minPillH: 40` on phones).
+  - Secret Ending (`no-preference` run): exited cleanly back to `scrollY: 240` with persistent `iris-universe-awakened` resting pupil (note: SwiftShader software GL rendered >5.4s wall-clock before screenshot trigger so mid-pullback still was not visually captured; noted honestly).
+
+### Final Review & Morning Report
+- Status: Running independent `iris-reviewer` #5 + preparing final sign-off summary.

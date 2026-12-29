@@ -432,7 +432,7 @@ export class DreamUI {
       { id: 'frag-origin', x: -3.4, z: -3.8 },
       { id: 'frag-archive', x: -55.5, z: -34 },
       { id: 'frag-waterfall', x: -24, z: -57.5 },
-      { id: 'frag-workshop', x: 54.0, z: -22.2 },
+      { id: 'frag-workshop', x: 59.8, z: -24.2 },
       { id: 'frag-astronaut', x: 48.3, z: -1.4 },
     ];
     this.mapFragsGroup.innerHTML = coords
@@ -446,6 +446,11 @@ export class DreamUI {
     this.reticle.classList.toggle('is-active', active);
     this.promptBtn.hidden = !active;
     this.promptBtn.classList.toggle('is-visible', active);
+    const touchAct = this.el.querySelector('[data-touch="interact"]') as HTMLButtonElement | null;
+    if (touchAct) {
+      touchAct.classList.toggle('is-idle', !active);
+      touchAct.disabled = !active;
+    }
     if (active && item) {
       this.promptText.textContent = item.prompt;
     }

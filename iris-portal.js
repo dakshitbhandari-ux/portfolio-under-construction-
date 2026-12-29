@@ -13,8 +13,8 @@
   if (!trigger || !hero || !irisBall || !irisPivot) return;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=9';
-  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=9';
+  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=11';
+  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=11';
   const WARP_VIDEO_URL = './assets/beyond-the-iris/warp-transition.mp4?v=5';
   const BRIDGE_IMG_URL = './assets/beyond-the-iris/video-bridge.jpg?v=1';
   const FALLBACK_BG_URL = './assets/beyond-the-iris/fallback-forest.jpg?v=1';
@@ -259,7 +259,9 @@
 
   trigger.addEventListener('pointerleave', () => {
     hovering = false;
-    hero.classList.remove('iris-portal-hover');
+    // Remove hover cue & dim immediately when launching continuous entry shot
+  hero.classList.remove('iris-portal-hover');
+  document.body.classList.remove('iris-hover-dim');
     if (!launching) document.body.classList.remove('iris-hover-dim');
   });
 
@@ -274,7 +276,9 @@
   trigger.addEventListener('blur', () => {
     document.body.classList.remove('iris-kb-focus');
     if (!hovering && !launching) {
-      hero.classList.remove('iris-portal-hover');
+      // Remove hover cue & dim immediately when launching continuous entry shot
+  hero.classList.remove('iris-portal-hover');
+  document.body.classList.remove('iris-hover-dim');
       document.body.classList.remove('iris-hover-dim');
     }
   });
@@ -596,9 +600,9 @@
 
       const step = (now) => {
         const elapsed = (now - t0) / 1000;
-        const live = getPupilCenter();
-        const ox = elapsed < 1.15 ? live.x : startCoords.x + (cv.width * 0.5 - startCoords.x) * Math.min(1, (elapsed - 1.15) / 0.75);
-        const oy = elapsed < 1.15 ? live.y : startCoords.y + (cv.height * 0.5 - startCoords.y) * Math.min(1, (elapsed - 1.15) / 0.75);
+        // Lock vortex strictly to the UNSCALED pupil coordinates (never follow scaling DOM!)
+        const ox = startCoords.x + (cv.width * 0.5 - startCoords.x) * Math.min(1, Math.max(0, (elapsed - 1.35) / 0.65));
+        const oy = startCoords.y + (cv.height * 0.5 - startCoords.y) * Math.min(1, Math.max(0, (elapsed - 1.35) / 0.65));
 
         document.documentElement.style.setProperty('--iris-ox', `${ox.toFixed(1)}px`);
         document.documentElement.style.setProperty('--iris-oy', `${oy.toFixed(1)}px`);
@@ -661,22 +665,20 @@
                 const x2 = ox + Math.cos(s.a) * s.r;
                 const y2 = oy + Math.sin(s.a) * s.r;
 
-                ctx.strokeStyle = s.c;
-                ctx.globalAlpha = Math.min(0.85, lp * 0.85) * (1 - Math.max(0, (elapsed - 1.75) / 0.2));
-                ctx.lineWidth = s.w * (0.9 + lp * 0.9);
+                // Keep bottom Skip bar zone completely clear of streak clutter
+                if (y1 > cv.height - 92 && y2 > cv.height - 92) continue;
+
+                const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+                grad.addColorStop(0, 'rgba(3,6,9,0)');
+                grad.addColorStop(0.65, s.c);
+                grad.addColorStop(1, '#FFFFFF');
+                ctx.strokeStyle = grad;
+                ctx.globalAlpha = Math.min(0.88, lp * 0.88) * (1 - Math.max(0, (elapsed - 1.75) / 0.2));
+                ctx.lineWidth = s.w * (0.95 + lp * 1.15);
                 ctx.beginPath();
                 ctx.moveTo(x1, y1);
                 ctx.lineTo(x2, y2);
                 ctx.stroke();
-
-                // Delicate RGB chromatic whisper on outer streaks
-                if (lp > 0.35 && s.w > 1.8) {
-                  ctx.strokeStyle = 'rgba(120, 220, 232, 0.32)';
-                  ctx.beginPath();
-                  ctx.moveTo(x1 + 2.2, y1);
-                  ctx.lineTo(x2 + 2.2, y2);
-                  ctx.stroke();
-                }
               }
               ctx.globalAlpha = 1;
             }
@@ -963,7 +965,9 @@
     launching = true;
     savedScrollY = window.scrollY;
     hovering = false;
-    hero.classList.remove('iris-portal-hover');
+    // Remove hover cue & dim immediately when launching continuous entry shot
+  hero.classList.remove('iris-portal-hover');
+  document.body.classList.remove('iris-hover-dim');
     const unifiedMuted = readMutedPref();
 
     // Enter genuine browser fullscreen synchronously inside click gesture

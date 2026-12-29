@@ -210,16 +210,47 @@ function createHorizonRidgeRing(radius: number, baseH: number, seed: number): TH
 }
 
 function createSculptedRockGeometry(r: number, seed: number, detail = 3): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(r, detail);
+  const segW = detail >= 3 ? 24 : 16;
+  const segH = detail >= 3 ? 18 : 12;
+  const geo = new THREE.SphereGeometry(r, segW, segH);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const d = 1 + Math.sin(x * 1.6 + seed) * 0.13 + Math.cos(y * 2.0 - seed) * 0.09 + Math.sin(z * 1.7 + seed * 2) * 0.11;
-    pos.setXYZ(i, x * d, y * d * 0.82, z * d);
+    const d = 1 + Math.sin(x * 1.4 + seed) * 0.14 + Math.cos(y * 1.8 - seed) * 0.1 + Math.sin(z * 1.5 + seed * 2) * 0.12;
+    pos.setXYZ(i, x * d, y * d * 0.8, z * d);
   }
   geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Genuine beveled extruded toothed brass clockwork gear (kills hollow octagonal donuts!)
+ */
+function createToothedGearGeometry(outerR: number, teeth: number, holeR: number, depth = 0.06): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  const rootR = outerR * 0.8;
+  const step = (Math.PI * 2) / teeth;
+  for (let i = 0; i < teeth; i++) {
+    const a0 = i * step;
+    const a1 = a0 + step * 0.18;
+    const a2 = a0 + step * 0.34;
+    const a3 = a0 + step * 0.66;
+    const a4 = a0 + step * 0.82;
+    const p0x = Math.cos(a0) * rootR; const p0y = Math.sin(a0) * rootR;
+    if (i === 0) shape.moveTo(p0x, p0y); else shape.lineTo(p0x, p0y);
+    shape.lineTo(Math.cos(a1) * rootR, Math.sin(a1) * rootR);
+    shape.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+    shape.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
+    shape.lineTo(Math.cos(a4) * rootR, Math.sin(a4) * rootR);
+  }
+  shape.closePath();
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, holeR, 0, Math.PI * 2, true);
+  shape.holes.push(hole);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 2 });
+  geo.center();
   return geo;
 }
 
@@ -684,24 +715,33 @@ export function buildDreamWorld(
     root.add(pole, cap, bulb, halo, pool);
   };
 
-  // Unique Biome Iris Fragment Crystals!
+  // Unique Biome Iris Fragment Crystals (NO traffic-cone relic!)
   const buildIrisCrystal = (id: string, accentHex: string, scale = 1.0): { group: THREE.Group; ringA: THREE.Mesh; ringB: THREE.Mesh } => {
     const g = new THREE.Group();
-    const coreGeo = id === 'frag-workshop' ? new THREE.DodecahedronGeometry(0.42 * scale, 0) : id === 'frag-waterfall' ? new THREE.ConeGeometry(0.32 * scale, 0.92 * scale, 6) : id === 'frag-archive' ? new THREE.OctahedronGeometry(0.4 * scale, 0) : new THREE.OctahedronGeometry(0.46 * scale, 1);
+    const coreGeo = id === 'frag-workshop' ? new THREE.DodecahedronGeometry(0.4 * scale, 0) : new THREE.OctahedronGeometry(0.42 * scale, 0);
     const shell = new THREE.Mesh(
       trackGeo(coreGeo),
-      trackMat(new THREE.MeshPhysicalMaterial({ color: '#E4F5FF', emissive: accentHex, emissiveIntensity: 0.45, roughness: 0.08, metalness: 0.25, clearcoat: 1.0, transparent: true, opacity: 0.88 }))
+      trackMat(new THREE.MeshPhysicalMaterial({ color: '#E4F5FF', emissive: accentHex, emissiveIntensity: 0.48, roughness: 0.08, metalness: 0.25, clearcoat: 1.0, transparent: true, opacity: 0.9 }))
     );
-    shell.scale.set(id === 'frag-origin' ? 0.85 : 0.72, id === 'frag-waterfall' ? 1.08 : 1.38, 0.72);
+    shell.scale.set(0.66, 1.48, 0.66);
+    if (id === 'frag-waterfall') {
+      // Cluster of 2 angled aqua crystal shards framing the central bipyramid!
+      [-1, 1].forEach((side) => {
+        const shard = new THREE.Mesh(
+          trackGeo(new THREE.OctahedronGeometry(0.24 * scale, 0)),
+          trackMat(new THREE.MeshPhysicalMaterial({ color: '#CFEFF5', emissive: accentHex, emissiveIntensity: 0.42, roughness: 0.1, clearcoat: 1.0, transparent: true, opacity: 0.84 }))
+        );
+        shard.scale.set(0.62, 1.5, 0.62); shard.position.set(side * 0.26 * scale, -0.14 * scale, 0.06); shard.rotation.z = side * -0.4;
+        g.add(shard);
+      });
+    }
     const core = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.18 * scale, 0)), trackMat(new THREE.MeshBasicMaterial({ color: accentHex })));
     const ringMatA = id === 'frag-waterfall' ? runeMat : goldTrimMat;
     const ringA = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.76 * scale, 0.022 * scale, 10, 48)), ringMatA);
     const ringB = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.95 * scale, 0.015 * scale, 10, 48)), id === 'frag-workshop' ? goldTrimMat : runeMat);
     ringB.rotation.x = id === 'frag-astronaut' ? Math.PI * 0.25 : Math.PI * 0.44;
     if (id === 'frag-workshop') {
-      // Gear notches around Clock crystal
-      const gearRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.68 * scale, 0.04 * scale, 6, 12)), goldTrimMat);
-      ringA.add(gearRing);
+      ringA.add(new THREE.Mesh(trackGeo(createToothedGearGeometry(0.76 * scale, 14, 0.62 * scale, 0.03)), goldTrimMat));
     }
     const halo = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: id === 'frag-workshop' ? goldGlowTex : id === 'frag-origin' ? jadeGlowTex : cyanGlowTex, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending })));
     halo.scale.set(2.2 * scale, 2.2 * scale, 1);
@@ -855,7 +895,7 @@ export function buildDreamWorld(
     const px = -42 - Math.cos(angle) * 8.6;
     const pz = -24 - Math.sin(angle) * 8.2;
     archiveFootprints.push({ x: px, z: pz });
-    const py = 5.65 + (idx % 2) * 0.25;
+    const py = 6.08 + (idx % 2) * 0.22;
     const pGroup = new THREE.Group(); pGroup.position.set(px, py, pz); pGroup.lookAt(-38, py, -18);
 
     const accentColor = proj.accent || '#78DCE8';
@@ -878,7 +918,7 @@ export function buildDreamWorld(
       ctx.fillText(proj.title, w / 2, 50);
     }));
     const plate = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.3, 0.54)), trackMat(new THREE.MeshBasicMaterial({ map: plateTex })));
-    plate.position.set(0, -2.08, 0.1); pGroup.add(plate);
+    plate.position.set(0, -1.86, 0.14); pGroup.add(plate);
 
     const plinth = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.26, 0.58, 1.5, 14)), ashlarMat); plinth.position.set(0, -2.4, -0.2); pGroup.add(plinth);
     const bar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.1, 0.14, 0.18)), darkMetalMat); bar.position.set(0, -1.66, -0.14); pGroup.add(bar);
@@ -909,10 +949,21 @@ export function buildDreamWorld(
     face.position.z = 0.06; mon.add(face); root.add(mon);
   });
 
-  const desk = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.4, 0.18, 2.6)), trackMat(new THREE.MeshPhysicalMaterial({ color: '#1B3440', roughness: 0.18, metalness: 0.55, transparent: true, opacity: 0.85 })));
+  // Architectural twin-strut console desk with cross-brace (zero cafe barstool!)
+  const desk = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(6.6, 0.16, 2.5)), trackMat(new THREE.MeshPhysicalMaterial({ color: '#1B3440', roughness: 0.16, metalness: 0.58, transparent: true, opacity: 0.88 })));
   desk.position.set(40, 3.7, -21.8); root.add(desk);
-  const deskLeg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.72, 1.05, 16)), darkMetalMat); deskLeg.position.set(40, 3.12, -21.8); root.add(deskLeg);
-  addContactShadow(40, 2.86, -21.8, 2.8, 1.4, 0.62);
+  [-2.35, 2.35].forEach((lx) => {
+    const strut = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 1.15, 1.55)), darkMetalMat); strut.position.set(40 + lx, 3.1, -21.8); root.add(strut);
+    const foot = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.32, 0.1, 1.9)), ashlarMat); foot.position.set(40 + lx, 2.56, -21.8); root.add(foot);
+  });
+  const brace = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.6, 0.1, 0.12)), goldTrimMat); brace.position.set(40, 2.95, -21.8); root.add(brace);
+  addContactShadow(40, 2.84, -21.8, 3.3, 1.4, 0.62);
+
+  // Clean emitter stanchions linking desk to the 3 monitors!
+  [-4.5, 0, 4.5].forEach((ox) => {
+    const emit = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.03, 0.08, 1.85, 8)), trackMat(new THREE.MeshBasicMaterial({ color: '#3DE0A8', transparent: true, opacity: 0.24, depthWrite: false })));
+    emit.position.set(40 + ox, 4.55, -25.4 + Math.abs(ox) * 0.25); root.add(emit);
+  });
 
   const kbTex = trackTex(makeCanvasTexture(512, 192, (ctx, w, h) => {
     ctx.fillStyle = '#0D1724'; ctx.fillRect(0, 0, w, h);
@@ -931,28 +982,29 @@ export function buildDreamWorld(
     { id: 'vite', name: 'Vite', role: 'Build' }, { id: 'git', name: 'Git', role: 'Ship' },
   ]).slice(0, 6);
   techList.forEach((tech, i) => {
-    const spread = (i - (techList.length - 1) * 0.5) * 2.25;
+    // Neat uniform arc aligned directly over the 3 monitor columns (zero random zigzag!)
+    const spread = (i - (techList.length - 1) * 0.5) * 2.15;
     const tTex = trackTex(makeCanvasTexture(220, 72, (ctx, w, h) => {
-      ctx.fillStyle = 'rgba(8, 20, 30, 0.88)'; ctx.beginPath(); ctx.roundRect(4, 4, w - 8, h - 8, 12); ctx.fill();
-      ctx.strokeStyle = i % 2 ? 'rgba(255,230,163,0.55)' : 'rgba(61,224,168,0.55)'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(8, 20, 30, 0.9)'; ctx.beginPath(); ctx.roundRect(4, 4, w - 8, h - 8, 12); ctx.fill();
+      ctx.strokeStyle = i % 2 ? 'rgba(255,230,163,0.58)' : 'rgba(61,224,168,0.58)'; ctx.lineWidth = 2.5; ctx.stroke();
       ctx.fillStyle = '#E4F5FF'; ctx.font = '600 24px "Space Grotesk", sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(tech.name, w / 2, 44);
     }));
-    const ty = 7.25 + (i % 2) * 0.45;
-    const tz = -26.8 - Math.abs(spread) * 0.08;
-    const tile = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.82, 0.6)), trackMat(new THREE.MeshBasicMaterial({ map: tTex, transparent: true, side: THREE.DoubleSide })));
+    const ty = 7.2;
+    const tz = -25.7;
+    const tile = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.78, 0.58)), trackMat(new THREE.MeshBasicMaterial({ map: tTex, transparent: true, side: THREE.DoubleSide })));
     tile.position.set(40 + spread, ty, tz); root.add(tile);
     const beam = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.015, 0.055, ty - 3.9, 6)),
-      trackMat(new THREE.MeshBasicMaterial({ color: i % 2 ? '#FFE6A3' : '#3DE0A8', transparent: true, opacity: 0.16, depthWrite: false }))
+      trackGeo(new THREE.CylinderGeometry(0.012, 0.042, ty - 6.45, 6)),
+      trackMat(new THREE.MeshBasicMaterial({ color: i % 2 ? '#FFE6A3' : '#3DE0A8', transparent: true, opacity: 0.22, depthWrite: false }))
     );
-    beam.position.set(40 + spread, 3.9 + (ty - 3.9) * 0.5, tz); root.add(beam);
+    beam.position.set(40 + spread, 6.45 + (ty - 6.45) * 0.5, tz); root.add(beam);
   });
 
   interactables.push({ id: 'workshop-console', label: 'The Workshop', prompt: 'Explore Skills & Services', x: 40, y: 3.4, z: -21.8, radius: 5.5, type: 'workshop', active: true });
 
-  // Ornate Chrono-Reverse Dial: beveled brass frame, chapter ticks, 3 rotating gears, glass cover!
-  const clockGroup = new THREE.Group(); clockGroup.position.set(56.5, 6.8, -26.5); clockGroup.rotation.y = -0.9;
+  // Ornate Chrono-Reverse Dial: sculpted pedestal, REAL beveled toothed gears, 3 offset hands!
+  const clockGroup = new THREE.Group(); clockGroup.position.set(56.5, 7.55, -26.5); clockGroup.rotation.y = -0.9;
   const clockTex = trackTex(makeCanvasTexture(512, 512, (ctx, w, h) => {
     const cx = w / 2; const cy = h / 2;
     const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, 244);
@@ -981,28 +1033,33 @@ export function buildDreamWorld(
   clockGroup.add(new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.6, 0.06, 10, 56)), darkMetalMat));
   const clockHalo = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.92, 0.032, 8, 56)), runeMat); clockGroup.add(clockHalo);
 
-  // Exposed rotating brass clockwork gears behind subtle glass cover!
-  const gearA = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.65, 0.08, 6, 12)), goldTrimMat); gearA.position.set(-0.55, -0.35, 0.06);
-  const gearB = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.45, 0.06, 6, 10)), runeMat); gearB.position.set(0.5, 0.42, 0.06);
-  const gearC = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.32, 0.05, 6, 8)), goldTrimMat); gearC.position.set(0.65, -0.45, 0.06);
+  // REAL beveled toothed brass clockwork gears behind subtle glass cover!
+  const gearA = new THREE.Mesh(trackGeo(createToothedGearGeometry(0.72, 16, 0.34, 0.06)), goldTrimMat); gearA.position.set(-0.56, -0.34, 0.05);
+  const gearB = new THREE.Mesh(trackGeo(createToothedGearGeometry(0.5, 12, 0.22, 0.06)), runeMat); gearB.position.set(0.52, 0.42, 0.05);
+  const gearC = new THREE.Mesh(trackGeo(createToothedGearGeometry(0.36, 10, 0.14, 0.06)), goldTrimMat); gearC.position.set(0.68, -0.44, 0.05);
   clockGroup.add(gearA, gearB, gearC);
 
-  const minuteHand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 1.5, 0.05)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' })));
-  minuteHand.geometry.translate(0, 0.65, 0); minuteHand.position.z = 0.12;
-  const hourHand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.11, 1.02, 0.05)), runeMat);
-  hourHand.geometry.translate(0, 0.42, 0); hourHand.position.z = 0.14;
-  clockGroup.add(minuteHand, hourHand);
+  const minuteHand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.085, 1.56, 0.05)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' })));
+  minuteHand.geometry.translate(0, 0.68, 0); minuteHand.position.z = 0.12;
+  const hourHand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.115, 1.04, 0.05)), runeMat);
+  hourHand.geometry.translate(0, 0.44, 0); hourHand.position.z = 0.16;
+  const secHand = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.032, 1.82, 0.03)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFBE6B' })));
+  secHand.geometry.translate(0, 0.72, 0); secHand.position.z = 0.19;
+  clockGroup.add(minuteHand, hourHand, secHand);
   // Central brass pin + subtle reflective crystal cover
-  clockGroup.add(new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.1, 0.1, 0.22, 12)).rotateX(Math.PI / 2), goldTrimMat));
-  const clockGlass = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(2.38, 48)), trackMat(new THREE.MeshPhysicalMaterial({ color: '#D2EEFF', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.12, clearcoat: 1.0 })));
-  clockGlass.position.z = 0.18; clockGroup.add(clockGlass);
+  clockGroup.add(new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 14)).rotateX(Math.PI / 2), goldTrimMat));
+  const clockGlass = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(2.38, 48)), trackMat(new THREE.MeshPhysicalMaterial({ color: '#D2EEFF', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.1, clearcoat: 1.0 })));
+  clockGlass.position.z = 0.22; clockGroup.add(clockGlass);
 
   const clockLight = new THREE.PointLight('#FFE6A3', 2.1, 15, 1.5); clockLight.position.set(0, 0, 2.2); clockGroup.add(clockLight);
   root.add(clockGroup);
 
   interactables.push({ id: 'backwards-clock', label: 'Chrono-Reverse Dial', prompt: 'Observe the backwards clock', x: 56.5, y: 5.0, z: -26.5, radius: 7.4, type: 'clock', active: true });
   addIslandMesh({ id: 'workshop-spire', label: 'Clock Spire', subtitle: 'Floating Shard', x: 56.5, y: 4.0, z: -26.5, radius: 3.8, color: '#FFE6A3' }, 8, 5.2);
-  addSlab('br-workshop-spire', 49.5, 2.8, -24.2, 53.5, 4.1, -25.8, 2.8, true);
+  // Clean elevated bridge + stone abutment pad clearing island rim (ZERO terrain wedge clipping!)
+  addSlab('br-workshop-spire', 49.4, 2.86, -24.1, 52.85, 4.46, -25.45, 2.8, true);
+  const abutment = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.2, 0.45, 1.2)), ashlarMat);
+  abutment.position.set(53.05, 4.35, -25.5); abutment.rotation.y = -0.35; root.add(abutment);
 
   // -------------------------------------------------------------------------
   // 7. ISLAND 04 — THE WISHING WELL (Coursed Stone Blocks, Timber Roof, 24 Lanterns!)
@@ -1051,14 +1108,21 @@ export function buildDreamWorld(
   addContactShadow(0, 1.84, -56, 4.2, 4.2, 0.68);
   root.add(wellGroup);
 
-  // 22 floating warm paper sky lanterns drifting across the nebula sky!
+  // 22 ribbed warm amber-gradient glowing paper sky lanterns drifting across the nebula sky!
+  const lanternTex = trackTex(makeCanvasTexture(128, 128, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, h, 0, 0);
+    g.addColorStop(0, '#FFAE42'); g.addColorStop(0.35, '#FFE08A'); g.addColorStop(1, '#FFF4CE');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(130, 72, 24, 0.28)'; ctx.lineWidth = 3;
+    for (let y = 22; y < h; y += 22) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  }));
   const skyLanterns: { mesh: THREE.Mesh; baseX: number; baseZ: number; offset: number; speed: number }[] = [];
   for (let i = 0; i < 22; i++) {
-    const lm = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.18, 0.14, 0.34, 8)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3', transparent: true, opacity: 0.78 })));
+    const lm = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.17, 0.12, 0.3, 12)), trackMat(new THREE.MeshBasicMaterial({ map: lanternTex, transparent: true, opacity: 0.9 })));
     const a = (i / 22) * Math.PI * 2;
-    const rad = 5.2 + (i % 4) * 3.1;
+    const rad = 5.6 + (i % 4) * 3.2;
     const lx = Math.cos(a) * rad; const lz = -56 + Math.sin(a) * rad;
-    lm.position.set(lx, 3.5 + (i % 6) * 2.4, lz); root.add(lm);
+    lm.position.set(lx, 3.8 + (i % 6) * 2.4, lz); root.add(lm);
     skyLanterns.push({ mesh: lm, baseX: lx, baseZ: lz, offset: i * 1.15, speed: 0.42 + Math.random() * 0.45 });
   }
 
@@ -1079,8 +1143,22 @@ export function buildDreamWorld(
     const boulder = new THREE.Mesh(trackGeo(createSculptedRockGeometry(2.6, 5.2 + i * 2.1, 3)), rockMat);
     boulder.scale.set(1.15, 1.35, 1.4); boulder.position.set(cx, 3.6, -52.2); root.add(boulder);
   });
-  const cliffCrest = new THREE.Mesh(trackGeo(createSculptedRockGeometry(3.2, 8.8, 3)), rockMat);
-  cliffCrest.scale.set(2.4, 0.42, 0.9); cliffCrest.position.set(-24, 7.85, -52.4); root.add(cliffCrest);
+  // Smooth displaced basalt boulders crowning the waterfall lip (NO stealth-bomber wedge!)
+  [-27.2, -24, -20.8].forEach((bx, i) => {
+    const crest = new THREE.Mesh(trackGeo(createSculptedRockGeometry(2.1 + (i === 1 ? 0.5 : 0), 8.2 + i * 2.3, 3)), rockMat);
+    crest.scale.set(1.25, 0.58, 1.05); crest.position.set(bx, 7.6 + (i === 1 ? 0.35 : 0), -52.4); root.add(crest);
+  });
+
+  // Sparkling waterfall mist/spray droplets around crest & plunge pool
+  const sprayCount = quality === 'low' ? 60 : 120;
+  const sprayPos = new Float32Array(sprayCount * 3);
+  for (let i = 0; i < sprayCount; i++) {
+    sprayPos[i * 3] = -24 + (Math.random() - 0.5) * 9.0;
+    sprayPos[i * 3 + 1] = 2.2 + Math.random() * 5.2;
+    sprayPos[i * 3 + 2] = -49.5 + (Math.random() - 0.5) * 1.6;
+  }
+  const sprayGeo = trackGeo(new THREE.BufferGeometry()); sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+  root.add(new THREE.Points(sprayGeo, trackMat(new THREE.PointsMaterial({ size: 0.28, map: cyanGlowTex, color: '#E4F5FF', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }))));
 
   // WIDE translucent dual-layer GLSL waterfall curtain draping straight across the grotto opening!
   const wfCurtainMain = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(9.6, 20.4, 8, 16)), waterfallMat);
@@ -1098,7 +1176,26 @@ export function buildDreamWorld(
 
   addIslandMesh({ id: 'hidden-grotto', label: 'Hidden Grotto', subtitle: 'Behind the Waterfall', x: -24, y: 2.1, z: -57.5, radius: 5.8, color: '#FFE6A3' }, 10, 8.5, rockMat);
   addSlab('wf-pass', -24, 2.2, -48.5, -24, 2.3, -53.8, 4.6, true, '#253642');
-  const grottoLight = new THREE.PointLight('#3DE0A8', 3.4, 20, 1.4); grottoLight.position.set(-24, 4.2, -57.5); root.add(grottoLight);
+  const grottoLight = new THREE.PointLight('#3DE0A8', 4.6, 22, 1.3); grottoLight.position.set(-24, 4.9, -56.2); root.add(grottoLight);
+
+  // Enclosed damp basalt cavern ceiling & side walls framing the Hidden Grotto cleanly!
+  const caveDome = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(6.6, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.56)),
+    trackMat(new THREE.MeshStandardMaterial({ color: '#1F3A48', emissive: '#0B242E', emissiveIntensity: 0.52, map: rockTex.map, normalMap: rockTex.normalMap, roughness: 0.72, side: THREE.BackSide }))
+  );
+  caveDome.position.set(-24, 2.0, -57.5);
+  caveDome.rotation.y = Math.PI * 0.5;
+  // Subtle stalactites hanging inside cave roof
+  for (let st = 0; st < 7; st++) {
+    const a = (st / 7) * Math.PI * 2;
+    const stal = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.28 + (st % 2) * 0.12, 1.1 + (st % 3) * 0.4, 8)), rockMat);
+    stal.rotation.x = Math.PI; stal.position.set(-24 + Math.cos(a) * 3.4, 7.6, -57.5 + Math.sin(a) * 3.4);
+    root.add(stal);
+  }
+  root.add(caveDome);
+  // Low stone plinth cradling the Aqua Prism relic cleanly inside the cave!
+  const grottoPlinth = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.85, 1.15, 0.55, 16)), ashlarMat);
+  grottoPlinth.position.set(-24, 2.58, -57.5); root.add(grottoPlinth);
 
   // Clustered curved-stem fluted bioluminescent mushrooms (ZERO cartoon half-spheres!)
   const mushCluster = [
@@ -1128,11 +1225,11 @@ export function buildDreamWorld(
   addIslandMesh({ id: 'unknown', label: 'The Unknown', subtitle: 'Sanctuary Behind the Mist', x: 0, y: 9.5, z: -108, radius: 17, color: '#78DCE8' }, 20, 9.2);
   addSteppingStairs('br-well-unknown', 0, 1.85, -69.5, 0, 9.7, -92.5, 8, 3.8);
 
-  // Quantum Staircase routed WEST (-42 -> -18)
+  // Quantum Staircase routed FAR WEST (-48 -> -34) so zero floating rectangle haunts Hidden Grotto!
   const quantumSteps: { mesh: THREE.Mesh; slab: WalkableSlab; visibleAlpha: number }[] = [];
   for (let i = 0; i < 6; i++) {
     const t0 = i / 6; const t1 = (i + 0.85) / 6;
-    quantumSteps.push({ ...addSlab(`quantum-${i}`, -42 + 26 * t0, 4.0 + 5.7 * t0, -38 - 58 * t0, -42 + 26 * t1, 4.0 + 5.7 * t1, -38 - 58 * t1, 3.0, false, '#2E4354'), visibleAlpha: 0 });
+    quantumSteps.push({ ...addSlab(`quantum-${i}`, -46 + 12 * t0, 4.0 + 5.7 * t0, -38 - 58 * t0, -46 + 12 * t1, 4.0 + 5.7 * t1, -38 - 58 * t1, 3.0, false, '#2E4354'), visibleAlpha: 0 });
   }
 
   // Carved Beveled Unknown Gate (5 sockets seated cleanly BELOW HUD title safe zone!)
@@ -1164,9 +1261,16 @@ export function buildDreamWorld(
     const sx = (i - 2) * 1.48;
     const bezel = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.36, 0.05, 8, 24)), goldTrimMat);
     bezel.position.set(sx, 8.65, 1.02); gateGroup.add(bezel);
+    const lit = initialFragments.length > i;
     const sock = new THREE.Mesh(
       trackGeo(new THREE.OctahedronGeometry(0.28, 1)),
-      trackMat(new THREE.MeshStandardMaterial({ color: '#263A4A', emissive: '#3DE0A8', emissiveIntensity: initialFragments.length > i ? 1.8 : 0.1, roughness: 0.18 }))
+      trackMat(new THREE.MeshStandardMaterial({
+        color: lit ? '#3DE0A8' : '#0A1014',
+        emissive: lit ? '#3DE0A8' : '#000000',
+        emissiveIntensity: lit ? 2.0 : 0.0,
+        roughness: lit ? 0.16 : 0.9,
+        metalness: lit ? 0.2 : 0.04,
+      }))
     );
     sock.position.set(sx, 8.65, 1.06); gateGroup.add(sock); doorSockets.push(sock);
   }
@@ -1203,14 +1307,19 @@ export function buildDreamWorld(
   const sRing3 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.7, 0.036, 10, 64)), goldTrimMat); sRing3.position.y = pivotY; sRing3.rotation.y = Math.PI * 0.35;
   const sLight = new THREE.PointLight('#3DE0A8', 2.8, 24, 1.4); sLight.position.y = pivotY;
 
-  // 4 carved sanctuary ruin pillars framing the dais harmoniously
+  // 4 carved sanctuary ruin pillars with slim gold pin cradles holding miniature relics + dais rune conduits!
   for (let p = 0; p < 4; p++) {
     const a = p * (Math.PI * 0.5) + Math.PI * 0.25;
-    const pl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.55, 2.6 + (p % 2) * 0.8, 0.55)), ashlarMat);
-    pl.position.set(Math.cos(a) * 5.9, 1.3 + (p % 2) * 0.4, Math.sin(a) * 5.9);
-    const orb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.14, 10, 8)), trackMat(new THREE.MeshBasicMaterial({ color: p % 2 ? '#FFE6A3' : '#3DE0A8' })));
-    orb.position.set(pl.position.x, pl.position.y * 2 + 0.3, pl.position.z);
-    sanctuaryGroup.add(pl, orb);
+    const px = Math.cos(a) * 5.9; const pz = Math.sin(a) * 5.9;
+    const ph = 2.6 + (p % 2) * 0.8;
+    const pl = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.55, ph, 0.55)), ashlarMat); pl.position.set(px, ph * 0.5, pz);
+    const cap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.72, 0.14, 0.72)), goldTrimMat); cap.position.set(px, ph + 0.07, pz);
+    const pin = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.035, 0.06, 0.36, 8)), goldTrimMat); pin.position.set(px, ph + 0.3, pz);
+    const gem = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.18, 0)), trackMat(new THREE.MeshStandardMaterial({ color: p % 2 ? '#FFE6A3' : '#3DE0A8', emissive: p % 2 ? '#FFE6A3' : '#3DE0A8', emissiveIntensity: 0.95, roughness: 0.12 })));
+    gem.scale.set(0.75, 1.35, 0.75); gem.position.set(px, ph + 0.56, pz);
+    const conduit = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.08, 0.03, 1.6)), runeMat);
+    conduit.position.set(Math.cos(a) * 4.55, 0.46, Math.sin(a) * 4.55); conduit.rotation.y = -a + Math.PI / 2;
+    sanctuaryGroup.add(pl, cap, pin, gem, conduit);
   }
   sanctuaryGroup.add(dais1, dais2, vortex, sRing1, sRing2, sRing3, sLight);
   sanctuaryGroup.visible = initiallyUnlocked;
@@ -1246,24 +1355,27 @@ export function buildDreamWorld(
   const antenna = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.015, 0.015, 0.92, 6)), darkMetalMat); antenna.position.set(-0.28, 0.98, -0.52);
   const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.07, 8, 8)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' }))); beacon.position.set(-0.28, 1.44, -0.52);
 
-  // Articulated shoulders, arms, gloves, knees, boots
+  // Smooth articulated CapsuleGeometry arms/legs, gimbal joints, curved tether anchored to ledge pylon!
   [-1, 1].forEach((side) => {
-    const sh = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.2, 12, 10)), jointMat); sh.position.set(side * 0.54, 0.38, 0);
-    const arm = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.13, 0.11, 0.62, 10)), suitMat); arm.position.set(side * 0.68, 0.15, 0.16); arm.rotation.set(0.32, 0, side * -0.45);
-    const glove = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 0.2, 0.18)), jointMat); glove.position.set(side * 0.84, -0.06, 0.28);
-    const leg = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16, 0.14, 0.72, 10)), suitMat); leg.position.set(side * 0.24, -0.84, 0.08 * side); leg.rotation.x = side * 0.18;
-    const knee = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.155, 0.032, 8, 16)), jointMat); knee.position.set(side * 0.24, -0.84, 0.08 * side); knee.rotation.x = Math.PI / 2;
-    const boot = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.26, 0.2, 0.38)), jointMat); boot.position.set(side * 0.24, -1.24, 0.12 + 0.08 * side);
+    const sh = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.19, 14, 12)), jointMat); sh.position.set(side * 0.52, 0.38, 0);
+    const arm = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.115, 0.44, 6, 10)), suitMat); arm.position.set(side * 0.68, 0.14, 0.16); arm.rotation.set(0.32, 0, side * -0.4);
+    const glove = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.125, 12, 10)), jointMat); glove.position.set(side * 0.84, -0.09, 0.28);
+    const leg = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.145, 0.5, 6, 10)), suitMat); leg.position.set(side * 0.23, -0.82, 0.08 * side); leg.rotation.x = side * 0.16;
+    const knee = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.15, 0.03, 8, 18)), jointMat); knee.position.set(side * 0.23, -0.82, 0.08 * side); knee.rotation.x = Math.PI / 2;
+    const boot = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.13, 0.18, 6, 10)).rotateX(Math.PI / 2), jointMat); boot.position.set(side * 0.23, -1.22, 0.14 + 0.08 * side);
     astroGroup.add(sh, arm, glove, leg, knee, boot);
   });
 
-  // Curved tether cord anchoring drifting astronaut to Outer Drift Ledge!
+  // Grounded ledge anchor pylon & softly sagging catenary tether cord (NO stiff ruler stick or head halo!)
+  const pylon = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.08, 0.14, 0.48, 8)), darkMetalMat); pylon.position.set(44.1, 4.98, -1.35); root.add(pylon);
   const tether = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.32, -0.1, -0.35), new THREE.Vector3(-1.3, -1.2, 0.3), new THREE.Vector3(-2.1, -2.55, 0.65),
-  ]), 14, 0.02, 6, false)), goldTrimMat);
-  const radioWave1 = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.1, 0.016, 8, 40)), runeMat); radioWave1.position.set(-0.28, 1.44, -0.52); radioWave1.rotation.x = Math.PI * 0.35;
+    new THREE.Vector3(-0.3, -0.1, -0.35), new THREE.Vector3(-1.05, -1.55, 0.18), new THREE.Vector3(-1.65, -2.18, 0.48), new THREE.Vector3(-2.1, -2.38, 0.65),
+  ]), 18, 0.022, 6, false)), goldTrimMat);
+  const beaconGlow = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: goldGlowTex, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending })));
+  beaconGlow.position.set(-0.28, 1.44, -0.52); beaconGlow.scale.set(0.65, 0.65, 1);
   const astroLight = new THREE.PointLight('#78DCE8', 2.8, 14, 1.4); astroLight.position.set(0.8, 1.4, 2.2);
-  astroGroup.add(torso, chestPlate, helmet, collar, visor, pack, packTrim, antenna, beacon, tether, radioWave1, astroLight);
+  astroGroup.rotation.z = 0.08;
+  astroGroup.add(torso, chestPlate, helmet, collar, visor, pack, packTrim, antenna, beacon, beaconGlow, tether, astroLight);
   root.add(astroGroup);
   addContactShadow(46.2, 4.82, -2.0, 1.25, 1.25, 0.45);
   interactables.push({ id: 'floating-astronaut', label: 'The Drifting Astronaut', prompt: 'Listen to the radio signal', x: 46.2, y: 6.2, z: -2.0, radius: 6.2, type: 'astronaut', active: true });
@@ -1283,8 +1395,8 @@ export function buildDreamWorld(
   const fragmentCoords = [
     { id: 'frag-origin', x: -3.4, y: 1.9, z: -3.8, hex: '#3DE0A8' },
     { id: 'frag-archive', x: -55.5, y: 9.2, z: -34, hex: '#78DCE8' },
-    { id: 'frag-waterfall', x: -24, y: 3.8, z: -57.5, hex: '#5AE8F5' },
-    { id: 'frag-workshop', x: 54.0, y: 5.4, z: -22.2, hex: '#FFE6A3' },
+    { id: 'frag-waterfall', x: -24, y: 4.15, z: -57.5, hex: '#5AE8F5' },
+    { id: 'frag-workshop', x: 59.8, y: 5.8, z: -24.2, hex: '#FFE6A3' },
     { id: 'frag-astronaut', x: 48.3, y: 6.0, z: -1.4, hex: '#3DE0A8' },
   ];
   const fragments = new Map<string, FragmentVisual>();
@@ -1325,7 +1437,7 @@ export function buildDreamWorld(
 
   const isInsideClearZone = (gx: number, gz: number): boolean => {
     for (const sp of stonePositions) if (Math.hypot(gx - sp.x, gz - sp.z) < 1.25) return true;
-    for (const af of archiveFootprints) if (Math.hypot(gx - af.x, gz - af.z) < 2.2) return true;
+    for (const af of archiveFootprints) if (Math.hypot(gx - af.x, gz - af.z) < 4.5) return true;
     if (Math.hypot(gx - 40, gz + 21.8) < 3.8) return true; // Workshop desk
     if (Math.hypot(gx - 0, gz + 56) < 3.6) return true; // Wishing Well
     if (Math.hypot(gx - 0, gz + 118) < 6.4) return true; // Sanctuary dais
@@ -1437,8 +1549,12 @@ export function buildDreamWorld(
     const total = Array.from(fragments.values()).filter((v) => v.collected).length;
     setFragmentRatio(total / 5); fragmentPulse = 1.0;
     doorSockets.forEach((sock, idx) => {
+      const lit = idx < total;
       const sm = sock.material as THREE.MeshStandardMaterial;
-      sm.emissiveIntensity = idx < total ? 2.0 : 0.1; sm.color.set(idx < total ? '#3DE0A8' : '#263A4A');
+      sm.emissiveIntensity = lit ? 2.0 : 0.0;
+      sm.emissive.set(lit ? '#3DE0A8' : '#000000');
+      sm.color.set(lit ? '#3DE0A8' : '#0A1014');
+      sm.roughness = lit ? 0.16 : 0.9;
     });
   };
 
@@ -1518,8 +1634,8 @@ export function buildDreamWorld(
     }
     for (const fr of floatingRocks) { fr.mesh.position.y = fr.baseY + Math.sin(t * 0.48 + fr.phase) * 0.65; fr.mesh.rotation.y += dt * 0.04; }
 
-    // Clock & exposed brass gears run BACKWARDS harmoniously!
-    minuteHand.rotation.z = t * 0.58; hourHand.rotation.z = t * 0.075;
+    // Clock & exposed real toothed brass gears run BACKWARDS harmoniously!
+    minuteHand.rotation.z = t * 0.58; hourHand.rotation.z = t * 0.075; secHand.rotation.z = t * 1.45;
     clockHalo.rotation.z = -t * 0.18;
     gearA.rotation.z = t * 0.55; gearB.rotation.z = -t * 0.85; gearC.rotation.z = t * 1.1;
 

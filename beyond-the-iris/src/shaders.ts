@@ -762,15 +762,24 @@ export function createSplashPoolMaterial(): THREE.ShaderMaterial {
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform vec3 uCyan, uMoon; varying vec2 vUv;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(41.1, 289.7))) * 43758.5453); }
+      float noise(vec2 p) {
+        vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+      }
       void main() {
         vec2 p = (vUv - 0.5) * 2.0;
         float r = length(p);
         if (r > 1.0) discard;
-        float ring = 0.5 + 0.5 * sin(r * 24.0 - uTime * 3.4);
-        float edge = smoothstep(1.0, 0.25, r);
-        vec3 col = mix(vec3(0.04, 0.16, 0.24), uCyan * 0.85, ring * 0.48 * edge);
-        col = mix(col, uMoon * 0.82, smoothstep(0.45, 0.0, r) * 0.35);
-        gl_FragColor = vec4(col, edge * 0.78);
+        // Organic irregular caustic water ripples (ZERO concentric cyan bullseye target!)
+        float n1 = noise(p * 4.5 + vec2(uTime * 0.28, -uTime * 0.19));
+        float n2 = noise(p * 7.8 - vec2(uTime * 0.22, uTime * 0.31));
+        float caust = smoothstep(0.56, 0.92, n1 * 0.55 + n2 * 0.45);
+        float edge = smoothstep(1.0, 0.18, r);
+        float shimmer = 0.5 + 0.5 * sin(r * 10.0 - uTime * 2.2 + n1 * 3.8);
+        vec3 col = mix(vec3(0.03, 0.13, 0.2), uCyan * 0.72, caust * 0.6 + shimmer * 0.14 * edge);
+        col = mix(col, uMoon * 0.76, smoothstep(0.32, 0.0, r) * (0.28 + caust * 0.2));
+        gl_FragColor = vec4(col, edge * 0.72);
       }
     `,
   });

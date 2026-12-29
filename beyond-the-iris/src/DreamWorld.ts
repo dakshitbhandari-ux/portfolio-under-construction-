@@ -601,6 +601,10 @@ export class DreamWorldController {
         const score = d * (1.25 - dot * 0.45);
         if (score < bestScore) { bestScore = score; nearest = inter; }
       }
+      if (nearest?.id === 'unknown-door') {
+        const rem = Math.max(0, FRAGMENT_IDS.length - this.save.fragments.length);
+        nearest = { ...nearest, prompt: `Collect ${rem} more Iris fragment${rem === 1 ? '' : 's'} (${this.save.fragments.length}/${FRAGMENT_IDS.length})` };
+      }
       this.activeInteractable = nearest;
       this.ui.setTargetInteractable(nearest);
     }

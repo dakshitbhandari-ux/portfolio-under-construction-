@@ -339,11 +339,11 @@
   box-shadow: 0 0 12px rgba(120, 220, 232, 0.65);
 }
 
-/* Contextual Proximity Prompt */
+/* Contextual Proximity Prompt (clears Grotto relic ring cleanly!) */
 .bti-prompt {
   position: absolute;
   left: 50%;
-  bottom: max(74px, calc(env(safe-area-inset-bottom) + 64px));
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 74px));
   transform: translateX(-50%);
   z-index: 18;
   display: inline-flex;
@@ -456,17 +456,26 @@
 
 @media (max-width: 640px) {
   .bti-pill-group {
-    gap: 5px;
+    gap: 4px;
   }
   .bti-pill {
-    min-width: 44px;
-    height: 44px;
-    padding: 0 11px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0 9px;
     font-size: 11px;
   }
   .bti-pill--icon {
-    width: 44px;
+    width: 40px;
     padding: 0;
+  }
+  .bti-joystick {
+    width: 96px;
+    height: 96px;
+  }
+  .bti-touch-btn {
+    width: 48px;
+    height: 48px;
+    font-size: 10px;
   }
   .bti-zone-label {
     top: max(70px, calc(env(safe-area-inset-top) + 56px));
@@ -763,4 +772,11 @@
 .bti-touch-btn--act {
   border-color: #78DCE8;
   color: #78DCE8;
+  transition: opacity 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.bti-touch-btn--act.is-idle {
+  opacity: 0.34;
+  border-color: rgba(228, 245, 255, 0.22);
+  color: rgba(228, 245, 255, 0.65);
+  pointer-events: none;
 }
