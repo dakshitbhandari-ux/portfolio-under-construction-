@@ -1,4 +1,42 @@
 export type QualityPreset = 'low' | 'medium' | 'high';
+export type AtmosphereId = 'midnight' | 'morning' | 'afternoon' | 'evening' | '3am';
+
+export interface AtmosphereConfig {
+  id: AtmosphereId;
+  label: string;
+  skyDeep: string;
+  skyMid: string;
+  skyHorizon: string;
+  fog: string;
+  fogDensity: number;
+  moonLight: string;
+  moonIntensity: number;
+  hemiSky: string;
+  hemiGround: string;
+  exposure: number;
+}
+export type ArchiveThemeId = 'novawave' | 'kairo' | 'lowstack' | 'clashframe';
+export type LumiState =
+  | 'Idle'
+  | 'Following'
+  | 'Guiding'
+  | 'Landing'
+  | 'Playing'
+  | 'Discovering'
+  | 'Waiting'
+  | 'Returning';
+
+export type DreamEventId =
+  | 'celestial-migration'
+  | 'meteor-shower'
+  | 'gravity-reversal'
+  | 'the-eclipse'
+  | 'frozen-time'
+  | 'memory-rain'
+  | 'sleeping-giant'
+  | 'cosmic-bloom';
+
+export type EndingKind = 'awakening' | 'lucid-dreamer' | 'hidden-truth' | 'infinite-loop';
 
 export interface PortfolioProject {
   id: string;
@@ -9,6 +47,7 @@ export interface PortfolioProject {
   badge?: string;
   accent: string;
   accentText?: string;
+  accentSecondary?: string;
   liveUrl: string;
   description: string;
   tags: string[];
@@ -50,9 +89,21 @@ export interface PortfolioConfig {
 }
 
 export interface IrisSaveData {
+  travellerId: string;
+  visits: number;
   fragments: string[];
+  discoveredIslands: string[];
+  memories: string[];
+  achievements: string[];
+  realityShifts: number;
+  echoCrystals: string[];
   secretUnlocked: boolean;
   secretSeen: boolean;
+  lucidUnlocked: boolean;
+  infiniteLoopSeen: boolean;
+  lumiEnabled: boolean;
+  atmosphere: AtmosphereId;
+  atmosphereAuto: boolean;
   quality: QualityPreset;
   muted: boolean;
   wishesSent: number;
@@ -77,9 +128,9 @@ export interface WalkableSlab {
   cz: number;
   halfW: number;
   halfL: number;
-  yaw: number; // rotation around Y (radians)
-  yStart: number; // height at local z = +halfL
-  yEnd: number;   // height at local z = -halfL
+  yaw: number;
+  yStart: number;
+  yEnd: number;
   active: boolean;
   thickness?: number;
 }
@@ -102,16 +153,22 @@ export interface Interactable {
   radius: number;
   type:
     | 'origin-tree'
+    | 'origin-bench'
+    | 'origin-cabin'
     | 'project'
     | 'workshop'
+    | 'workshop-builder'
+    | 'workshop-mini-eye'
     | 'wishing-well'
     | 'unknown-door'
     | 'sanctuary-core'
     | 'fragment'
+    | 'echo-crystal'
     | 'clock'
     | 'mirror'
     | 'astronaut'
-    | 'shifting-door';
+    | 'shifting-door'
+    | 'abandoned-pc';
   payload?: Record<string, unknown>;
   active: boolean;
 }
@@ -119,12 +176,12 @@ export interface Interactable {
 export interface LaunchOptions {
   config?: PortfolioConfig;
   reducedMotion?: boolean;
-  assetBase?: string; // e.g. './'
+  assetBase?: string;
   originScreenPos?: { x: number; y: number };
   initialMuted?: boolean;
-  silentMount?: boolean; // prepare silently behind video until ready!
+  silentMount?: boolean;
   onReady?: () => void;
   onMuteChange?: (muted: boolean) => void;
-  onWakeUp?: (finalState: { muted: boolean; secretSeen?: boolean }) => void;
+  onWakeUp?: (finalState: { muted: boolean; secretSeen?: boolean; ending?: EndingKind }) => void;
   onFatalError?: (reason: 'webgl2-unsupported' | 'renderer-init-error' | 'context-lost', detail?: string) => void;
 }

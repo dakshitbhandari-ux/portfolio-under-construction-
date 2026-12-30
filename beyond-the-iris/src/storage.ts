@@ -1,31 +1,7 @@
-import type { IrisSaveData, QualityPreset } from './types';
+import { ACHIEVEMENTS, FRAGMENT_CLUES, FRAGMENT_IDS, STORAGE_KEY } from './constants';
+import type { AtmosphereId, IrisSaveData, QualityPreset } from './types';
 
-const STORAGE_KEY = 'pixelhaus_beyond_the_iris_v1';
-
-export const FRAGMENT_IDS = ['frag-origin', 'frag-archive', 'frag-waterfall', 'frag-workshop', 'frag-astronaut'] as const;
-
-export const FRAGMENT_CLUES: Record<string, { name: string; clue: string }> = {
-  'frag-origin': {
-    name: 'Iris of Memory',
-    clue: 'Nestled among the glowing roots of the Great Ancient Tree at The Origin.',
-  },
-  'frag-archive': {
-    name: 'Iris of Creation',
-    clue: 'Atop the high fractured pedestal behind The Archive’s glowing portals.',
-  },
-  'frag-waterfall': {
-    name: 'Iris of Tides',
-    clue: 'Step straight through the luminous waterfall curtain to find the hidden grotto.',
-  },
-  'frag-workshop': {
-    name: 'Iris of Craft',
-    clue: 'Orbiting the floating rock beside the Clock that runs backwards.',
-  },
-  'frag-astronaut': {
-    name: 'Iris of Wonder',
-    clue: 'Drifting near the lone astronaut on the far eastern mist ledge.',
-  },
-};
+export { FRAGMENT_IDS, FRAGMENT_CLUES, ACHIEVEMENTS, STORAGE_KEY };
 
 function detectDefaultQuality(): QualityPreset {
   if (typeof window === 'undefined') return 'medium';
@@ -36,11 +12,28 @@ function detectDefaultQuality(): QualityPreset {
   return 'high';
 }
 
+function generateTravellerId(): string {
+  const num = 10000 + Math.floor(Math.random() * 89999);
+  return `#${num}`;
+}
+
 export function loadIrisSave(): IrisSaveData {
   const defaults: IrisSaveData = {
+    travellerId: generateTravellerId(),
+    visits: 1,
     fragments: [],
+    discoveredIslands: ['origin'],
+    memories: [],
+    achievements: ['first-awakening'],
+    realityShifts: 0,
+    echoCrystals: [],
     secretUnlocked: false,
     secretSeen: false,
+    lucidUnlocked: false,
+    infiniteLoopSeen: false,
+    lumiEnabled: true,
+    atmosphere: 'midnight',
+    atmosphereAuto: false,
     quality: detectDefaultQuality(),
     muted: false,
     wishesSent: 0,
@@ -49,7 +42,10 @@ export function loadIrisSave(): IrisSaveData {
 
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaults;
+    if (!raw) {
+      saveIrisData(defaults);
+      return defaults;
+    }
     const parsed = JSON.parse(raw) as Partial<IrisSaveData>;
     const validFrags = Array.isArray(parsed.fragments)
       ? Array.from(new Set(parsed.fragments.filter((id): id is string => (FRAGMENT_IDS as readonly string[]).includes(id))))
@@ -58,15 +54,44 @@ export function loadIrisSave(): IrisSaveData {
       parsed.quality === 'low' || parsed.quality === 'medium' || parsed.quality === 'high'
         ? parsed.quality
         : defaults.quality;
-    return {
+    const atmosphere: AtmosphereId =
+      parsed.atmosphere === 'midnight' ||
+      parsed.atmosphere === 'morning' ||
+      parsed.atmosphere === 'afternoon' ||
+      parsed.atmosphere === 'evening' ||
+      parsed.atmosphere === '3am'
+        ? parsed.atmosphere
+        : 'midnight';
+
+    const validAchievs = Array.isArray(parsed.achievements)
+      ? Array.from(new Set([...parsed.achievements, 'first-awakening']))
+      : ['first-awakening'];
+
+    const merged: IrisSaveData = {
+      travellerId: typeof parsed.travellerId === 'string' && parsed.travellerId ? parsed.travellerId : defaults.travellerId,
+      visits: typeof parsed.visits === 'number' && parsed.visits >= 0 ? parsed.visits + 1 : 1,
       fragments: validFrags,
+      discoveredIslands: Array.isArray(parsed.discoveredIslands) && parsed.discoveredIslands.length
+        ? Array.from(new Set(['origin', ...parsed.discoveredIslands]))
+        : ['origin'],
+      memories: Array.isArray(parsed.memories) ? Array.from(new Set(parsed.memories)) : [],
+      achievements: validAchievs,
+      realityShifts: typeof parsed.realityShifts === 'number' && parsed.realityShifts >= 0 ? parsed.realityShifts : 0,
+      echoCrystals: Array.isArray(parsed.echoCrystals) ? Array.from(new Set(parsed.echoCrystals)) : [],
       secretUnlocked: Boolean(parsed.secretUnlocked || validFrags.length >= FRAGMENT_IDS.length),
       secretSeen: Boolean(parsed.secretSeen),
+      lucidUnlocked: Boolean(parsed.lucidUnlocked || validFrags.length >= FRAGMENT_IDS.length),
+      infiniteLoopSeen: Boolean(parsed.infiniteLoopSeen),
+      lumiEnabled: typeof parsed.lumiEnabled === 'boolean' ? parsed.lumiEnabled : true,
+      atmosphere,
+      atmosphereAuto: Boolean(parsed.atmosphereAuto),
       quality,
       muted: Boolean(parsed.muted),
       wishesSent: typeof parsed.wishesSent === 'number' && parsed.wishesSent >= 0 ? parsed.wishesSent : 0,
       lastPlayedAt: new Date().toISOString(),
     };
+    saveIrisData(merged);
+    return merged;
   } catch {
     return defaults;
   }

@@ -453,6 +453,10 @@
 .bti-toast.is-visible {
   opacity: 1;
 }
+/* Lift toast cleanly above Archive Project Universe bar so they never overlap */
+.bti-root:has(.bti-portal-bar:not([hidden])) .bti-toast {
+  bottom: max(154px, calc(env(safe-area-inset-bottom) + 144px));
+}
 
 @media (max-width: 640px) {
   .bti-pill-group {
@@ -780,4 +784,244 @@
   border-color: rgba(228, 245, 255, 0.3);
   color: rgba(228, 245, 255, 0.8);
   pointer-events: none;
+}
+
+/* =====================================================================
+   BEYOND THE IRIS V4 — Lucid Bar, Archive Portal Bar, Photo Mode,
+   Dream Passport, Workshop Builder & Infinite Loop
+   ===================================================================== */
+.bti-select {
+  border-radius: 8px;
+  border: 1px solid rgba(228, 245, 255, 0.2);
+  background: rgba(5, 11, 20, 0.9);
+  color: #E4F5FF;
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 4px 8px;
+}
+.bti-select--full {
+  width: 100%;
+  padding: 8px 10px;
+}
+
+.bti-lucid-bar {
+  position: absolute;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 21;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100vw - 32px);
+}
+.bti-lucid-bar[hidden] { display: none; }
+.bti-lucid-btn {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.bti-lucid-btn.is-on {
+  border-color: #3DE0A8;
+  background: rgba(61, 224, 168, 0.22);
+  color: #FFFFFF;
+}
+
+.bti-portal-bar {
+  position: absolute;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 28;
+  width: min(92vw, 720px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-radius: 18px;
+  background: rgba(4, 10, 18, 0.88);
+  border: 1px solid rgba(228, 245, 255, 0.22);
+  backdrop-filter: blur(14px);
+}
+.bti-portal-bar[hidden] { display: none; }
+.bti-portal-bar__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bti-portal-bar__kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.bti-portal-bar__meta strong {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 17px;
+  color: #FFFFFF;
+}
+.bti-portal-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bti-photo-bar {
+  position: absolute;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 35;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(4, 10, 18, 0.88);
+  border: 1px solid rgba(120, 220, 232, 0.34);
+  backdrop-filter: blur(14px);
+}
+.bti-photo-bar[hidden] { display: none; }
+.bti-photo-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #E4F5FF;
+}
+
+.bti-builder-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 8px;
+}
+@media (max-width: 560px) {
+  .bti-builder-grid { grid-template-columns: 1fr; }
+}
+.bti-builder-preview {
+  border-radius: 14px;
+  border: 1px solid #3DE0A8;
+  background: rgba(4, 9, 18, 0.92);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: space-between;
+}
+.bti-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+#wb-p-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #3DE0A8;
+}
+.bti-preview-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bti-preview-hero span {
+  font-size: 11px;
+  color: rgba(228, 245, 255, 0.72);
+}
+.bti-preview-lb {
+  border: 1px dashed #3DE0A8;
+  border-radius: 8px;
+  padding: 14px 10px;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: #E4F5FF;
+}
+
+.bti-passport-stats {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 12px 0;
+}
+.bti-passport-stats div {
+  padding: 10px 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(228, 245, 255, 0.12);
+  text-align: center;
+}
+.bti-passport-stats strong {
+  display: block;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 17px;
+  color: #E4F5FF;
+}
+.bti-passport-stats span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  text-transform: uppercase;
+  color: rgba(228, 245, 255, 0.62);
+}
+.bti-ach-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 12px 0;
+}
+@media (max-width: 520px) {
+  .bti-passport-stats { grid-template-columns: repeat(3, 1fr); }
+  .bti-ach-grid { grid-template-columns: 1fr; }
+}
+.bti-ach {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(228, 245, 255, 0.08);
+  opacity: 0.56;
+}
+.bti-ach.is-got {
+  opacity: 1;
+  border-color: rgba(255, 230, 163, 0.36);
+  background: rgba(255, 230, 163, 0.06);
+}
+.bti-ach strong {
+  display: block;
+  font-size: 11.5px;
+  color: #FFFFFF;
+}
+.bti-ach span {
+  font-size: 10.5px;
+  color: rgba(228, 245, 255, 0.68);
+}
+
+.bti-loop-frame {
+  margin: 14px 0;
+  padding: 22px;
+  border-radius: 14px;
+  background: radial-gradient(circle, rgba(18, 59, 45, 0.48), #030608);
+  border: 1px solid rgba(99, 255, 40, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(228, 245, 255, 0.8);
+}
+.bti-loop-eye {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #020408 24%, #103828 45%, #3DE0A8 64%, #030608 100%);
+  box-shadow: 0 0 28px rgba(61, 224, 168, 0.55);
 }

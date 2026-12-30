@@ -22,9 +22,12 @@ import {
   createStoneTextures,
   createWaterfallMaterial,
 } from './shaders';
-import { FRAGMENT_CLUES } from './storage';
+import { ATMOSPHERE_PRESETS, FRAGMENT_SPECS, ISLAND_POS } from './constants';
+import { createLumi, type LumiHandles } from './lumi';
 import type {
+  AtmosphereId,
   CylinderCollider,
+  DreamEventId,
   Interactable,
   IslandDef,
   PortfolioConfig,
@@ -82,7 +85,16 @@ export interface DreamWorldHandles {
   shiftingDoor: { group: THREE.Group; interactable: Interactable; spotIdx: number; cooldown: number };
   unknownGateLight: THREE.PointLight;
   giantEyeWorldPos: THREE.Vector3;
-  update: (t: number, dt: number, playerPos: THREE.Vector3, playerYaw: number, stillSeconds?: number) => void;
+  lumi: LumiHandles;
+  benchWorldPos: THREE.Vector3;
+  applyAtmosphere: (id: AtmosphereId) => void;
+  setParallelMode: (otherSide: boolean, collectedEchoes?: string[]) => void;
+  setEchoCollected: (id: string) => void;
+  applyUnknownRestoration: (fragCount: number) => void;
+  setEventState: (id: DreamEventId | null, progress: number) => void;
+  setDreamVision: (on: boolean) => void;
+  pulseGravity: (playerPos: THREE.Vector3, active: boolean) => void;
+  update: (t: number, dt: number, playerPos: THREE.Vector3, playerYaw: number, stillSeconds?: number, timeScale?: number) => void;
   setFragmentCollected: (id: string) => void;
   setFragmentRatio: (ratio: number) => void;
   triggerRipple: (x: number, z: number, intensity?: number) => void;
@@ -533,6 +545,10 @@ export function buildDreamWorld(
   planetHalo.position.copy(planetMesh.position); planetHalo.scale.set(164, 164, 1);
   root.add(planetHalo);
 
+  // Companion Lumi — 8-state glowing celestial butterfly replacing old static guide
+  const lumi = createLumi(wingTex, goldGlowTex, true);
+  root.add(lumi.group, lumi.trailPoints);
+
   // Subtle emerald-cyan Aurora Borealis curtains curving high overhead
   [
     { x: -12, y: 74, z: -186, w: 290, h: 46, ry: 0.12, rz: -0.05 },
@@ -759,6 +775,47 @@ export function buildDreamWorld(
   whaleGroup.position.set(42, 16.5, -108);
   root.add(whaleGroup);
 
+  // Companion calf whale emerging during Celestial Migration event
+  const calfWhale = whaleGroup.clone();
+  calfWhale.scale.setScalar(0.82);
+  calfWhale.visible = false;
+  root.add(calfWhale);
+
+  // Distant Sky Train of warm glowing carriages gliding peacefully across the clouds!
+  const skyTrain = new THREE.Group();
+  const carMat = trackMat(new THREE.MeshStandardMaterial({ color: '#142230', emissive: '#0B1A26', roughness: 0.45, metalness: 0.72 }));
+  const winMat = trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' }));
+  for (let c = 0; c < 6; c++) {
+    const car = new THREE.Group();
+    car.position.x = -c * 4.9;
+    car.add(new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.2, 1.35, 1.25)), carMat));
+    for (let w = -1.4; w <= 1.4; w += 0.92) {
+      const win = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.54, 0.42)), winMat);
+      win.position.set(w, 0.12, 0.64);
+      const winB = win.clone(); winB.position.z = -0.64; winB.rotation.y = Math.PI;
+      car.add(win, winB);
+    }
+    skyTrain.add(car);
+  }
+  skyTrain.position.set(-140, 26, -155);
+  root.add(skyTrain);
+
+  // Submerged glowing Underwater Temple visible softly beneath the translucent ocean
+  const templeGroup = new THREE.Group();
+  templeGroup.position.set(22, -26.5, -42);
+  const templeMat = trackMat(new THREE.MeshStandardMaterial({ color: '#143846', emissive: '#0C4652', emissiveIntensity: 0.65, roughness: 0.65 }));
+  templeGroup.add(new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(8.5, 9.6, 2.2, 8)), templeMat));
+  for (let p = 0; p < 6; p++) {
+    const a = (p / 6) * Math.PI * 2;
+    const col = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.5, 0.6, 5.2, 8)), templeMat);
+    col.position.set(Math.cos(a) * 6.2, 3.2, Math.sin(a) * 6.2);
+    templeGroup.add(col);
+  }
+  const templeDome = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(6.2, 0.45, 8, 24)), trackMat(new THREE.MeshBasicMaterial({ color: '#3DE0A8', transparent: true, opacity: 0.42 })));
+  templeDome.rotation.x = Math.PI / 2; templeDome.position.y = 5.8;
+  templeGroup.add(templeDome);
+  root.add(templeGroup);
+
   const addIslandMesh = (def: IslandDef, depth: number, seed: number, topMat: THREE.Material = mossTopMat) => {
     islands.push(def);
     const g = new THREE.Group(); g.position.set(def.x, def.y, def.z);
@@ -781,6 +838,15 @@ export function buildDreamWorld(
     islandGroups.push({ group: g, base: new THREE.Vector3(def.x, def.y, def.z), dir });
     return g;
   };
+
+  // Secret Aether Cloud Isle (hidden high in the mist, accessible in Flight / Dream Vision!)
+  addIslandMesh(ISLAND_POS.cloudIsland, 9, 13.7);
+  const cloudShrine = new THREE.Mesh(
+    trackGeo(new THREE.OctahedronGeometry(0.9, 0)),
+    trackMat(new THREE.MeshStandardMaterial({ color: '#E4F5FF', emissive: '#78DCE8', emissiveIntensity: 1.0, roughness: 0.14 }))
+  );
+  cloudShrine.position.set(ISLAND_POS.cloudIsland.x, ISLAND_POS.cloudIsland.y + 1.8, ISLAND_POS.cloudIsland.z);
+  root.add(cloudShrine);
 
   const addSlab = (
     id: string, ax: number, ay: number, az: number, bx: number, by: number, bz: number, width = 3.2, active = true, tint = '#2A3B48'
@@ -975,6 +1041,38 @@ export function buildDreamWorld(
   root.add(treeGroup);
   interactables.push({ id: 'origin-tree', label: 'The Ancient Tree', prompt: 'Commune with The Origin', x: 0, y: 1.8, z: 1.5, radius: 6.2, type: 'origin-tree', active: true });
 
+  // Wooden Overlook Bench (sit for cinematic sky-islands vista!)
+  const benchWorldPos = new THREE.Vector3(7.4, 0.3, -9.8);
+  const benchGroup = new THREE.Group(); benchGroup.position.copy(benchWorldPos); benchGroup.rotation.y = -0.32;
+  const seat = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.5, 0.12, 0.65)), timberMat); seat.position.y = 0.52;
+  const back = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.5, 0.62, 0.1)), timberMat); back.position.set(0, 0.92, -0.28); back.rotation.x = -0.14;
+  [-1.05, 1.05].forEach((lx) => {
+    const leg = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.12, 0.52, 0.56)), darkMetalMat); leg.position.set(lx, 0.26, 0);
+    benchGroup.add(leg);
+  });
+  benchGroup.add(seat, back);
+  addContactShadow(benchWorldPos.x, 0.26, benchWorldPos.z, 1.5, 0.65, 0.55);
+  root.add(benchGroup);
+  interactables.push({ id: 'origin-bench', label: 'Overlook Bench', prompt: 'Sit & overlook the universe', x: benchWorldPos.x, y: 0.9, z: benchWorldPos.z, radius: 3.8, type: 'origin-bench', active: true });
+
+  // Abandoned Creative Cabin (creator journal + verified portfolio timeline!)
+  const cabinPos = new THREE.Vector3(-12.2, 0.28, 7.6);
+  const cabinGroup = new THREE.Group(); cabinGroup.position.copy(cabinPos); cabinGroup.rotation.y = 1.08;
+  const cabBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.8, 2.5, 3.0)), timberMat); cabBody.position.y = 1.25;
+  const cabRoof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(3.1, 1.45, 4)), ashlarMat); cabRoof.rotation.y = Math.PI / 4; cabRoof.position.y = 3.2;
+  const cabWin = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.9, 0.72)), trackMat(new THREE.MeshBasicMaterial({ color: '#FFE6A3' }))); cabWin.position.set(0, 1.38, 1.52);
+  const cabGlow = new THREE.PointLight('#FFE6A3', 2.4, 11, 1.6); cabGlow.position.set(0, 1.6, 2.3);
+  cabinGroup.add(cabBody, cabRoof, cabWin, cabGlow);
+  addContactShadow(cabinPos.x, 0.24, cabinPos.z, 2.6, 2.3, 0.62);
+  root.add(cabinGroup);
+  colliders.push({ x: cabinPos.x, z: cabinPos.z, radius: 2.1, minY: 0, maxY: 4.5 });
+  interactables.push({ id: 'origin-cabin', label: 'Abandoned Cabin', prompt: 'Open Creator Journal & Timeline', x: cabinPos.x + 1.8, y: 1.5, z: cabinPos.z - 0.8, radius: 4.5, type: 'origin-cabin', active: true });
+
+  // Small peaceful reflective pond beside the Ancient Tree roots
+  const originPond = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(3.2, 32)), splashPoolMat);
+  originPond.rotation.x = -Math.PI / 2; originPond.position.set(6.4, 0.36, 2.6);
+  root.add(originPond);
+
   // Animated Swirling GLSL Memory Portal offset clear of bicycle handlebar!
   const mirrorGroup = new THREE.Group(); mirrorGroup.position.set(-11.4, 2.6, -2.0); mirrorGroup.rotation.y = 0.85;
   mirrorGroup.add(new THREE.Mesh(trackGeo(new THREE.TorusGeometry(2.15, 0.16, 14, 56)), darkMetalMat));
@@ -1106,7 +1204,29 @@ export function buildDreamWorld(
     beam.position.set(40 + spread, 6.45 + (ty - 6.45) * 0.5, tz); root.add(beam);
   });
 
-  interactables.push({ id: 'workshop-console', label: 'The Workshop', prompt: 'Explore Skills & Services', x: 40, y: 3.4, z: -21.8, radius: 5.5, type: 'workshop', active: true });
+  interactables.push({ id: 'workshop-console', label: 'The Workshop', prompt: 'Build Your Dream Website', x: 40, y: 3.4, z: -21.8, radius: 5.5, type: 'workshop-builder', active: true });
+
+  // Animated Mechanical Assembly Arm beside the blueprint workstation
+  const armPivot = new THREE.Group(); armPivot.position.set(34.6, 2.8, -23.4);
+  armPivot.add(new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.42, 0.55, 0.9, 10)), darkMetalMat));
+  const armSeg1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 2.6, 0.24)), goldTrimMat); armSeg1.position.set(0, 1.55, 0); armSeg1.rotation.z = -0.35;
+  const armSeg2 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.18, 2.1, 0.18)), runeMat); armSeg2.position.set(0.9, 2.85, 0); armSeg2.rotation.z = 0.72;
+  armPivot.add(armSeg1, armSeg2); root.add(armPivot);
+
+  // Miniature floating homepage eye portal inside Workshop (triggers Ending 04 — The Infinite Loop!)
+  const miniEyeGroup = new THREE.Group(); miniEyeGroup.position.set(36.2, 4.9, -18.2); miniEyeGroup.rotation.y = 0.4;
+  miniEyeGroup.add(new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.72, 1.04, 0.08)), darkMetalMat));
+  const miniScreen = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.58, 0.9)), trackMat(new THREE.MeshBasicMaterial({ map: giantIrisTex, color: '#63FF28', transparent: true, opacity: 0.95 })));
+  miniScreen.position.z = 0.05;
+  miniEyeGroup.add(miniScreen);
+  root.add(miniEyeGroup);
+  interactables.push({ id: 'workshop-mini-eye', label: 'Miniature Homepage', prompt: 'Look into the tiny eye (Loop)', x: 36.2, y: 4.5, z: -18.2, radius: 4.2, type: 'workshop-mini-eye', active: true });
+
+  // Abandoned interactive computer terminal Easter egg
+  const oldPc = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 0.78, 0.7)), ashlarMat); oldPc.position.set(44.8, 3.2, -18.8); oldPc.rotation.y = -0.65;
+  const oldScreen = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.72, 0.46)), trackMat(new THREE.MeshBasicMaterial({ color: '#3DE0A8' }))); oldScreen.position.set(0, 0.08, 0.36); oldPc.add(oldScreen);
+  root.add(oldPc);
+  interactables.push({ id: 'abandoned-pc', label: 'Old CRT Terminal', prompt: 'Inspect abandoned note', x: 44.8, y: 3.3, z: -18.8, radius: 3.8, type: 'abandoned-pc', active: true });
 
   // Ornate Chrono-Reverse Dial: sculpted pedestal, REAL beveled toothed gears, 3 offset hands!
   const clockGroup = new THREE.Group(); clockGroup.position.set(56.5, 7.55, -26.5); clockGroup.rotation.y = -0.9;
@@ -1233,8 +1353,24 @@ export function buildDreamWorld(
     skyLanterns.push({ mesh: lm, baseX: lx, baseZ: lz, offset: i * 1.15, speed: 0.42 + Math.random() * 0.45 });
   }
 
+  // Illuminated lily pads & glowing koi fish swimming peacefully around Wishing Well!
+  const koiGroup: { mesh: THREE.Mesh; ang: number; rad: number; spd: number }[] = [];
+  for (let p = 0; p < 7; p++) {
+    const a = (p / 7) * Math.PI * 2 + 0.3;
+    const pad = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.55 + (p % 2) * 0.2, 14, 0.25, Math.PI * 1.85)), trackMat(new THREE.MeshStandardMaterial({ color: '#1F5C4A', emissive: '#113A2F', emissiveIntensity: 0.45, roughness: 0.72 })));
+    pad.rotation.x = -Math.PI / 2; pad.position.set(Math.cos(a) * 5.2, 1.86, -56 + Math.sin(a) * 5.2);
+    root.add(pad);
+  }
+  const wellLake = new THREE.Mesh(trackGeo(new THREE.RingGeometry(2.8, 7.6, 48)), splashPoolMat);
+  wellLake.rotation.x = -Math.PI / 2; wellLake.position.set(0, 1.84, -56); root.add(wellLake);
+  for (let f = 0; f < 5; f++) {
+    const fish = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.1, 0.34, 4, 8)).rotateX(Math.PI / 2), trackMat(new THREE.MeshBasicMaterial({ color: f % 2 ? '#FFE6A3' : '#78DCE8' })));
+    root.add(fish);
+    koiGroup.push({ mesh: fish, ang: (f / 5) * Math.PI * 2, rad: 4.3 + (f % 3) * 0.9, spd: 0.32 + (f % 2) * 0.14 });
+  }
+
   colliders.push({ x: 0, z: -56, radius: 2.9, minY: 1, maxY: 6 });
-  interactables.push({ id: 'wishing-well', label: 'The Wishing Well', prompt: 'Leave a wish (Email / Brief)', x: 0, y: 2.8, z: -56, radius: 5.5, type: 'wishing-well', active: true });
+  interactables.push({ id: 'wishing-well', label: 'The Wishing Well', prompt: 'Leave a wish (Star Lantern)', x: 0, y: 2.8, z: -56, radius: 5.5, type: 'wishing-well', active: true });
 
   // -------------------------------------------------------------------------
   // 8. REAL MISTY WATERFALL & HIDDEN GROTTO (Cascading Right Across Arch!)
@@ -1389,6 +1525,36 @@ export function buildDreamWorld(
   const unknownGateLight = new THREE.PointLight('#78DCE8', initiallyUnlocked ? 4.2 : 2.6, 32, 1.3);
   unknownGateLight.position.set(0, 4.8, 4.2); gateGroup.add(unknownGateLight);
 
+  // Two Giant Ancient Guardian Statues flanking The Unknown gate (eyes open at 4/5 fragments!)
+  const statueEyeMats: THREE.MeshBasicMaterial[] = [];
+  const ancientRunes: THREE.Mesh[] = [];
+  const brokenPillars: { mesh: THREE.Mesh; basePos: THREE.Vector3; alignedPos: THREE.Vector3 }[] = [];
+  [-7.2, 7.2].forEach((sx, si) => {
+    const st = new THREE.Group(); st.position.set(sx, 0.2, 1.2); st.rotation.y = si === 0 ? 0.34 : -0.34;
+    const base = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 2.2, 2.2)), ashlarMat); base.position.y = 1.1;
+    const bust = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.9, 3.6, 1.5)), ashlarMat); bust.position.y = 4.0;
+    const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.95, 16, 12)), ashlarMat); head.scale.set(0.86, 1.18, 0.92); head.position.y = 6.7;
+    const eyeMat = trackMat(new THREE.MeshBasicMaterial({ color: initialFragments.length >= 4 ? '#3DE0A8' : '#0A1014' }));
+    statueEyeMats.push(eyeMat);
+    [-0.3, 0.3].forEach((ex) => {
+      const eye = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.14, 10, 8)), eyeMat);
+      eye.scale.set(1.2, 0.45, 0.5); eye.position.set(ex, 6.78, 0.8); st.add(eye);
+    });
+    st.add(base, bust, head); gateGroup.add(st);
+
+    // Floating rune pillars that glow at 1/5 and align at 2/5 fragments
+    const rp = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.45, 0)), trackMat(new THREE.MeshBasicMaterial({ color: '#78DCE8', transparent: true, opacity: initialFragments.length >= 1 ? 0.9 : 0.14 })));
+    rp.position.set(sx * 0.65, 3.2, 4.2); gateGroup.add(rp); ancientRunes.push(rp);
+
+    const bp = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.0, 2.6, 1.0)), ashlarMat);
+    const alignedPos = new THREE.Vector3(sx * 1.25, 1.4, -2.6);
+    const basePos = new THREE.Vector3(sx * 1.45, 4.8 + si * 1.2, -4.4);
+    bp.position.copy(initialFragments.length >= 2 ? alignedPos : basePos);
+    bp.rotation.z = initialFragments.length >= 2 ? 0 : (si === 0 ? 0.42 : -0.36);
+    gateGroup.add(bp);
+    brokenPillars.push({ mesh: bp, basePos, alignedPos });
+  });
+
   for (let m = 0; m < 4; m++) {
     const mist = new THREE.Sprite(trackMat(new THREE.SpriteMaterial({ map: cloudTex, color: '#78DCE8', transparent: true, opacity: 0.34, depthWrite: false })));
     mist.position.set((m - 1.5) * 4.2, 1.3, 2.5 + (m % 2) * 1.2); mist.scale.set(10, 4.0, 1); gateGroup.add(mist);
@@ -1506,23 +1672,33 @@ export function buildDreamWorld(
   interactables.push(shiftingInteractable);
 
   // -------------------------------------------------------------------------
-  // 11. FIVE UNIQUE BIOME IRIS FRAGMENTS
+  // 11. FIVE UNIQUE BIOME IRIS FRAGMENTS (Single Source of Truth: FRAGMENT_SPECS)
   // -------------------------------------------------------------------------
-  const fragmentCoords = [
-    { id: 'frag-origin', x: -3.4, y: 1.9, z: -3.8, hex: '#3DE0A8' },
-    { id: 'frag-archive', x: -55.5, y: 9.2, z: -34, hex: '#78DCE8' },
-    { id: 'frag-waterfall', x: -24, y: 4.15, z: -57.5, hex: '#5AE8F5' },
-    { id: 'frag-workshop', x: 60.4, y: 5.8, z: -24.2, hex: '#FFE6A3' },
-    { id: 'frag-astronaut', x: 48.3, y: 6.0, z: -1.4, hex: '#3DE0A8' },
-  ];
   const fragments = new Map<string, FragmentVisual>();
-  fragmentCoords.forEach((fc) => {
+  FRAGMENT_SPECS.forEach((fc) => {
     const collected = initialFragments.includes(fc.id);
     const vis = buildIrisCrystal(fc.id, fc.hex, 0.88);
     vis.group.position.set(fc.x, fc.y, fc.z); vis.group.visible = !collected;
     root.add(vis.group);
     fragments.set(fc.id, { id: fc.id, group: vis.group, ringA: vis.ringA, ringB: vis.ringB, baseY: fc.y, collected });
-    interactables.push({ id: fc.id, label: FRAGMENT_CLUES[fc.id]?.name ?? 'Iris Fragment', prompt: `Collect ${FRAGMENT_CLUES[fc.id]?.name ?? 'Iris Fragment'}`, x: fc.x, y: fc.y, z: fc.z, radius: 3.5, type: 'fragment', payload: { fragmentId: fc.id }, active: !collected });
+    interactables.push({ id: fc.id, label: fc.name, prompt: `Collect ${fc.name}`, x: fc.x, y: fc.y, z: fc.z, radius: 3.6, type: 'fragment', payload: { fragmentId: fc.id }, active: !collected });
+  });
+
+  // 3 Parallel Universe ("The Other Side") Crimson Echo Crystals — puzzle behind the mirror!
+  const echoMeshes = new Map<string, THREE.Mesh>();
+  const echoCoords = [
+    { id: 'echo-1', x: -12, y: 2.2, z: -20 },
+    { id: 'echo-2', x: 18, y: 2.4, z: -18 },
+    { id: 'echo-3', x: 0, y: 3.6, z: -42 },
+  ];
+  echoCoords.forEach((ec) => {
+    const em = new THREE.Mesh(
+      trackGeo(new THREE.OctahedronGeometry(0.55, 0)),
+      trackMat(new THREE.MeshBasicMaterial({ color: '#FF4563' }))
+    );
+    em.position.set(ec.x, ec.y, ec.z); em.visible = false;
+    root.add(em); echoMeshes.set(ec.id, em);
+    interactables.push({ id: ec.id, label: 'Echo Crystal', prompt: 'Absorb Crimson Echo', x: ec.x, y: ec.y, z: ec.z, radius: 4.0, type: 'echo-crystal', payload: { echoId: ec.id }, active: false });
   });
 
   // Smooth high-detail floating rocks pushed cleanly out of Archive sightlines!
@@ -1608,20 +1784,19 @@ export function buildDreamWorld(
   flPointGeo.setAttribute('aSize', new THREE.BufferAttribute(flSizes.subarray(0, fi), 1));
   root.add(new THREE.Points(flPointGeo, flowerMat));
 
-  // Delicate Butterflies with dark thorax bodies + iridescent wings
+  // Delicate Butterflies (Lumi replaces old hardcoded guide!)
   const wingGeo = trackGeo(new THREE.PlaneGeometry(0.28, 0.28)); wingGeo.translate(0.14, 0, 0);
   const butterflies: ButterflyInstance[] = [];
   const bCount = quality === 'low' ? 12 : 20;
   for (let i = 0; i < bCount; i++) {
-    const isGuide = i === 0;
     const bg = new THREE.Group();
     const thorax = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.015, 0.12, 4, 6)).rotateX(Math.PI / 2), darkMetalMat);
-    const wMat = trackMat(new THREE.MeshBasicMaterial({ map: wingTex, color: isGuide ? '#FFE6A3' : i % 2 ? '#78DCE8' : '#3DE0A8', side: THREE.DoubleSide, transparent: true, opacity: isGuide ? 0.94 : 0.78, depthWrite: false }));
+    const wMat = trackMat(new THREE.MeshBasicMaterial({ map: wingTex, color: i % 2 ? '#78DCE8' : '#3DE0A8', side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthWrite: false }));
     const rw = new THREE.Mesh(wingGeo, wMat); const lw = new THREE.Mesh(wingGeo, wMat); lw.scale.x = -1;
     bg.add(thorax, lw, rw);
-    const origin = isGuide ? new THREE.Vector3(0.35, 2.0, 12.2) : i > bCount * 0.65 ? new THREE.Vector3((Math.random() - 0.5) * 14, 3.2 + Math.random() * 2.5, -56 + (Math.random() - 0.5) * 14) : new THREE.Vector3((Math.random() - 0.5) * 26, 1.6 + Math.random() * 4.2, 1 + (Math.random() - 0.5) * 24);
+    const origin = i > bCount * 0.65 ? new THREE.Vector3((Math.random() - 0.5) * 14, 3.2 + Math.random() * 2.5, -56 + (Math.random() - 0.5) * 14) : new THREE.Vector3((Math.random() - 0.5) * 26, 1.6 + Math.random() * 4.2, 1 + (Math.random() - 0.5) * 24);
     bg.position.copy(origin); root.add(bg);
-    butterflies.push({ group: bg, leftWing: lw, rightWing: rw, origin, pos: origin.clone(), scatterVel: new THREE.Vector3(), phase: Math.random() * 6.28, speed: 0.36 + Math.random() * 0.45, radius: 1.8 + Math.random() * 3.8, isGuide });
+    butterflies.push({ group: bg, leftWing: lw, rightWing: rw, origin, pos: origin.clone(), scatterVel: new THREE.Vector3(), phase: Math.random() * 6.28, speed: 0.36 + Math.random() * 0.45, radius: 1.8 + Math.random() * 3.8, isGuide: false });
   }
 
   // Restrained warm-gold & emerald depth-attenuated fireflies (50% cleaner corridor — zero snowstorm!)
@@ -1650,7 +1825,100 @@ export function buildDreamWorld(
 
   let doorUnlockProgress = initiallyUnlocked ? 1 : 0; let doorOpening = false; let doorSpotIdx = 0;
   let rippleCursor = 0; let lastWorldTime = 0; let currentFragRatio = initialFragments.length / 5;
-  let fragmentPulse = 0; let guideProgress = 0; let endingAmt = 0;
+  let fragmentPulse = 0; let endingAmt = 0;
+  let isOtherSide = false;
+  let dreamVisionOn = false;
+  let gravityActive = false;
+  let currentEvent: DreamEventId | null = null;
+  let currentEventProg = 0;
+  let frozenEventTime = 0;
+  let simTime = 0;
+
+  const applyAtmosphere = (id: AtmosphereId) => {
+    const p = ATMOSPHERE_PRESETS[id] || ATMOSPHERE_PRESETS.midnight;
+    skyMat.uniforms.uDeepSpace.value.set(p.skyDeep);
+    skyMat.uniforms.uMidnight.value.set(p.skyMid);
+    skyMat.uniforms.uEmerald.value.set(p.skyHorizon);
+    moonLight.color.set(p.moonLight);
+    moonLight.intensity = p.moonIntensity;
+  };
+
+  const applyUnknownRestoration = (fragCount: number) => {
+    ancientRunes.forEach((r) => {
+      (r.material as THREE.MeshBasicMaterial).opacity = fragCount >= 1 ? 0.95 : 0.14;
+    });
+    brokenPillars.forEach((bp, i) => {
+      if (fragCount >= 2) {
+        bp.mesh.position.copy(bp.alignedPos);
+        bp.mesh.rotation.z = 0;
+      } else {
+        bp.mesh.position.copy(bp.basePos);
+        bp.mesh.rotation.z = i === 0 ? 0.42 : -0.36;
+      }
+    });
+    statueEyeMats.forEach((m) => m.color.set(fragCount >= 4 ? '#3DE0A8' : '#0A1014'));
+  };
+
+  const setParallelMode = (otherSide: boolean, collectedEchoes: string[] = []) => {
+    isOtherSide = otherSide;
+    skyMat.uniforms.uParallel.value = otherSide ? 1 : 0;
+    planetMat.uniforms.uParallel.value = otherSide ? 1 : 0;
+    flowerMat.uniforms.uParallel.value = otherSide ? 1 : 0;
+    waterfallMat.uniforms.uReverse.value = otherSide ? 1 : 0;
+    lumi.setParallelMode(otherSide);
+    giantEyeGroup.visible = otherSide || endingAmt > 0.01;
+    if (otherSide) {
+      scleraMat.opacity = 0.25;
+      giantIrisMat.opacity = 0.35;
+    } else if (endingAmt <= 0.01) {
+      scleraMat.opacity = 0;
+      giantIrisMat.opacity = 0;
+    }
+    echoMeshes.forEach((mesh, id) => {
+      const done = collectedEchoes.includes(id);
+      mesh.visible = otherSide && !done;
+      const it = interactables.find((i) => i.id === id);
+      if (it) it.active = otherSide && !done;
+    });
+  };
+
+  const setEchoCollected = (id: string) => {
+    const m = echoMeshes.get(id);
+    if (m) m.visible = false;
+    const it = interactables.find((i) => i.id === id);
+    if (it) it.active = false;
+  };
+
+  const setEventState = (id: DreamEventId | null, progress: number) => {
+    if (id === 'frozen-time' && currentEvent !== 'frozen-time') frozenEventTime = lastWorldTime;
+    currentEvent = id;
+    currentEventProg = progress;
+    calfWhale.visible = id === 'celestial-migration';
+    waterfallMat.uniforms.uReverse.value = id === 'gravity-reversal' || isOtherSide ? 1 : 0;
+    waterfallMat.uniforms.uFreeze.value = id === 'frozen-time' || endingAmt > 0.05 ? 1 : 0;
+    if (id === 'frozen-time') waterfallMat.uniforms.uFrozenTime.value = frozenEventTime;
+    flowerMat.uniforms.uBloomWave.value = id === 'cosmic-bloom' ? progress : 0;
+    if (id === 'the-eclipse') {
+      planetMat.uniforms.uPupilMorph.value = Math.sin(progress * Math.PI);
+    } else if (endingAmt <= 0.01) {
+      planetMat.uniforms.uPupilMorph.value = 0;
+    }
+  };
+
+  const setDreamVision = (on: boolean) => {
+    dreamVisionOn = on;
+    quantumSteps.forEach((qs) => {
+      if (on) {
+        qs.mesh.visible = true;
+        (qs.mesh.material as THREE.MeshStandardMaterial).opacity = 0.72;
+        qs.slab.active = true;
+      }
+    });
+  };
+
+  const pulseGravity = (_playerPos: THREE.Vector3, active: boolean) => {
+    gravityActive = active;
+  };
 
   const setFragmentRatio = (ratio: number) => {
     currentFragRatio = Math.max(0, Math.min(1, ratio));
@@ -1721,6 +1989,8 @@ export function buildDreamWorld(
     scleraMat.opacity = endingAmt * 0.92;
     giantIrisMat.opacity = endingAmt * 0.96;
     giantEyeGroup.scale.setScalar(1 + endingAmt * 1.45);
+    // Ending 03 revelation: Lumi returns straight back into the eye reflection!
+    if (endingAmt > 0.1) lumi.flyToEye(giantEyeWorldPos);
   };
 
   const unlockUnknownDoor = (animate = true) => {
@@ -1735,26 +2005,58 @@ export function buildDreamWorld(
   const shiftingDoorState = { group: shiftingGroup, interactable: shiftingInteractable, spotIdx: 0, cooldown: 0 };
   const forwardVec = new THREE.Vector3(); const toVec = new THREE.Vector3();
 
-  const update = (t: number, dt: number, playerPos: THREE.Vector3, playerYaw: number, stillSeconds = 0) => {
+  const update = (t: number, dt: number, playerPos: THREE.Vector3, playerYaw: number, stillSeconds = 0, timeScale = 1) => {
     lastWorldTime = t;
-    [skyMat, oceanMat, waterfallMat, grassMat, flowerMat, godRayMat, vortexMat, splashPoolMat, originPortalMat, auroraMat].forEach((m) => { if (m.uniforms.uTime) m.uniforms.uTime.value = t; });
+    const effDt = currentEvent === 'frozen-time' ? 0 : dt * timeScale;
+    simTime += effDt;
+    const wt = simTime;
+    [skyMat, oceanMat, waterfallMat, grassMat, flowerMat, godRayMat, vortexMat, splashPoolMat, originPortalMat, auroraMat].forEach((m) => { if (m.uniforms.uTime) m.uniforms.uTime.value = wt; });
     grassMat.uniforms.uPlayerPos.value.copy(playerPos);
     flowerMat.uniforms.uPlayerPos.value.copy(playerPos);
 
+    // Update Lumi 8-state companion FSM
+    lumi.update(wt, dt, playerPos, playerYaw, Math.abs(effDt) > 0.001 ? 1.5 : 0, stillSeconds);
+
+    // Animate Sky Train, Mechanical Arm, Koi Fish, Cloud Shrine & Echo Crystals
+    skyTrain.position.x = -145 + ((wt * 5.2) % 290);
+    armSeg1.rotation.z = -0.35 + Math.sin(wt * 0.9) * 0.28;
+    armSeg2.rotation.z = 0.72 + Math.cos(wt * 1.3) * 0.35;
+    miniEyeGroup.rotation.y = 0.4 + Math.sin(wt * 0.6) * 0.22;
+    cloudShrine.rotation.y = wt * 0.75;
+    cloudShrine.position.y = ISLAND_POS.cloudIsland.y + 1.8 + Math.sin(wt * 1.6) * 0.3;
+    koiGroup.forEach((k) => {
+      k.ang += effDt * k.spd;
+      k.mesh.position.set(Math.cos(k.ang) * k.rad, 1.72, -56 + Math.sin(k.ang) * k.rad);
+      k.mesh.rotation.y = -k.ang;
+    });
+    echoMeshes.forEach((m) => { if (m.visible) { m.rotation.y = wt * 1.4; m.position.y += Math.sin(wt * 2.2) * 0.002; } });
+    if (calfWhale.visible) {
+      const ca = wt * 0.045 + 0.12;
+      calfWhale.position.set(Math.cos(ca) * 94, 21 + Math.sin(wt * 0.28) * 2.5, -110 + Math.sin(ca) * 44);
+      calfWhale.rotation.y = Math.atan2(-(Math.sin(ca + 0.05) - Math.sin(ca)) * 44, (Math.cos(ca + 0.05) - Math.cos(ca)) * 94);
+    }
+
+    // Subtle Sleeping Giant stir during dynamic event
+    if (currentEvent === 'sleeping-giant') {
+      giantGroup.position.y = -16.5 + Math.sin(currentEventProg * Math.PI) * 5.2;
+    } else {
+      giantGroup.position.y = -16.5;
+    }
+
     // Graceful giant Cloud Whale gliding peacefully across the distant twilight horizon
-    const wAng = t * 0.045 + 0.55;
+    const wAng = wt * 0.045 + 0.55;
     const wx = Math.cos(wAng) * 86;
     const wz = -104 + Math.sin(wAng) * 42;
-    const wy = 16.5 + Math.sin(t * 0.24) * 3.0;
+    const wy = 16.5 + Math.sin(wt * 0.24) * 3.0;
     const nextAng = wAng + 0.05;
     const nwx = Math.cos(nextAng) * 86;
     const nwz = -104 + Math.sin(nextAng) * 42;
     whaleGroup.position.set(wx, wy, wz);
     whaleGroup.rotation.y = Math.atan2(-(nwz - wz), nwx - wx);
-    whaleGroup.rotation.z = Math.cos(t * 0.24) * 0.08;
-    tailPivot.rotation.z = Math.sin(t * 1.35) * 0.24;
-    finL.rotation.x = 1.18 + Math.sin(t * 1.1) * 0.12;
-    finR.rotation.x = -1.18 - Math.sin(t * 1.1) * 0.12;
+    whaleGroup.rotation.z = Math.cos(wt * 0.24) * 0.08;
+    tailPivot.rotation.z = Math.sin(wt * 1.35) * 0.24;
+    finL.rotation.x = 1.18 + Math.sin(wt * 1.1) * 0.12;
+    finR.rotation.x = -1.18 - Math.sin(wt * 1.1) * 0.12;
 
     if (fragmentPulse > 0) {
       fragmentPulse = Math.max(0, fragmentPulse - dt * 0.55);
@@ -1778,14 +2080,19 @@ export function buildDreamWorld(
     }
     for (const s of shootingStars) {
       s.delay -= dt;
-      if (s.delay <= 0 && s.timer < 0) { s.timer = 1.5; s.mesh.position.set(110 + Math.random() * 40, 76 + Math.random() * 38, -135 + Math.random() * 35); }
+      const isShower = currentEvent === 'meteor-shower';
+      if (s.delay <= 0 && s.timer < 0) { s.timer = isShower ? 0.9 : 1.5; s.mesh.position.set(110 + Math.random() * 40, 76 + Math.random() * 38, -135 + Math.random() * 35); }
       if (s.timer >= 0) {
-        s.timer -= dt; s.mesh.position.addScaledVector(s.vel, dt);
-        (s.mesh.material as THREE.MeshBasicMaterial).opacity = Math.sin((s.timer / 1.5) * Math.PI) * 0.85;
-        if (s.timer < 0) { (s.mesh.material as THREE.MeshBasicMaterial).opacity = 0; s.delay = 7 + Math.random() * 11; }
+        s.timer -= dt; s.mesh.position.addScaledVector(s.vel, effDt * (isShower ? 1.8 : 1));
+        (s.mesh.material as THREE.MeshBasicMaterial).opacity = Math.sin((s.timer / (isShower ? 0.9 : 1.5)) * Math.PI) * 0.9;
+        if (s.timer < 0) { (s.mesh.material as THREE.MeshBasicMaterial).opacity = 0; s.delay = isShower ? 0.4 + Math.random() * 1.2 : 7 + Math.random() * 11; }
       }
     }
-    for (const fr of floatingRocks) { fr.mesh.position.y = fr.baseY + Math.sin(t * 0.48 + fr.phase) * 0.65; fr.mesh.rotation.y += dt * 0.04; }
+    for (const fr of floatingRocks) {
+      const lift = gravityActive || currentEvent === 'gravity-reversal' ? 4.5 : 0;
+      fr.mesh.position.y += ((fr.baseY + lift + Math.sin(wt * 0.48 + fr.phase) * 0.65) - fr.mesh.position.y) * Math.min(1, dt * 1.8);
+      fr.mesh.rotation.y += effDt * (gravityActive ? 0.42 : 0.04);
+    }
 
     // Clock & exposed real toothed brass gears run BACKWARDS harmoniously!
     minuteHand.rotation.z = t * 0.58; hourHand.rotation.z = t * 0.075; secHand.rotation.z = t * 1.45;
@@ -1804,24 +2111,15 @@ export function buildDreamWorld(
     });
 
     for (const b of butterflies) {
-      if (b.isGuide) {
-        guideProgress = Math.min(1, guideProgress + dt * 0.08);
-        const gz = 12.2 - guideProgress * 10.6;
-        const gx = Math.sin(t * 1.15) * 1.15 * (1 - guideProgress * 0.5);
-        const gy = 1.9 + Math.sin(t * 2.6) * 0.45 + guideProgress * 1.1;
-        b.pos.lerp(guideProgress >= 1 ? new THREE.Vector3(Math.cos(t * 0.85) * 3.8, 3.2 + Math.sin(t * 1.6) * 0.6, -2.5 + Math.sin(t * 0.85) * 3.8) : new THREE.Vector3(gx, gy, gz), Math.min(1, dt * 3));
-        b.group.position.copy(b.pos); b.group.rotation.y = Math.atan2(playerPos.x - b.pos.x, playerPos.z - b.pos.z) + Math.PI;
-      } else {
-        const a = t * b.speed + b.phase;
-        const dx = b.pos.x - playerPos.x; const dz = b.pos.z - playerPos.z; const pd = Math.hypot(dx, dz);
-        if (pd < 4.2 && pd > 0.05) { const flee = (1 - pd / 4.2) * 14 * dt; b.scatterVel.x += (dx / pd) * flee; b.scatterVel.z += (dz / pd) * flee; b.scatterVel.y += 4.2 * dt; }
-        b.scatterVel.multiplyScalar(Math.pow(0.25, dt));
-        b.pos.x += (b.origin.x + Math.cos(a) * b.radius - b.pos.x) * Math.min(1, dt * 1.6) + b.scatterVel.x * dt;
-        b.pos.y += (b.origin.y + Math.sin(a * 1.8) * 0.7 - b.pos.y) * Math.min(1, dt * 1.6) + b.scatterVel.y * dt;
-        b.pos.z += (b.origin.z + Math.sin(a * 0.7) * b.radius - b.pos.z) * Math.min(1, dt * 1.6) + b.scatterVel.z * dt;
-        b.group.position.copy(b.pos); b.group.rotation.y = -a;
-      }
-      const flap = Math.sin(t * 15 + b.phase) * 0.9;
+      const a = wt * b.speed + b.phase;
+      const dx = b.pos.x - playerPos.x; const dz = b.pos.z - playerPos.z; const pd = Math.hypot(dx, dz);
+      if (pd < 4.2 && pd > 0.05) { const flee = (1 - pd / 4.2) * 14 * effDt; b.scatterVel.x += (dx / pd) * flee; b.scatterVel.z += (dz / pd) * flee; b.scatterVel.y += 4.2 * effDt; }
+      b.scatterVel.multiplyScalar(Math.pow(0.25, effDt));
+      b.pos.x += (b.origin.x + Math.cos(a) * b.radius - b.pos.x) * Math.min(1, effDt * 1.6) + b.scatterVel.x * effDt;
+      b.pos.y += (b.origin.y + Math.sin(a * 1.8) * 0.7 - b.pos.y) * Math.min(1, effDt * 1.6) + b.scatterVel.y * effDt;
+      b.pos.z += (b.origin.z + Math.sin(a * 0.7) * b.radius - b.pos.z) * Math.min(1, effDt * 1.6) + b.scatterVel.z * effDt;
+      b.group.position.copy(b.pos); b.group.rotation.y = -a;
+      const flap = Math.sin(wt * 15 + b.phase) * 0.9;
       b.leftWing.rotation.y = flap; b.rightWing.rotation.y = -flap;
     }
 
@@ -1842,7 +2140,7 @@ export function buildDreamWorld(
     forwardVec.set(-Math.sin(playerYaw), 0, -Math.cos(playerYaw)).normalize();
     for (const qs of quantumSteps) {
       toVec.set(qs.slab.cx - playerPos.x, 0, qs.slab.cz - playerPos.z).normalize();
-      const shouldShow = forwardVec.dot(toVec) < 0.35 || Math.hypot(qs.slab.cx - playerPos.x, qs.slab.cz - playerPos.z) < 10;
+      const shouldShow = dreamVisionOn || forwardVec.dot(toVec) < 0.35 || Math.hypot(qs.slab.cx - playerPos.x, qs.slab.cz - playerPos.z) < 10;
       qs.visibleAlpha += ((shouldShow ? 1 : 0) - qs.visibleAlpha) * Math.min(1, dt * 4.5);
       qs.slab.active = qs.visibleAlpha > 0.3;
       const mat = qs.mesh.material as THREE.MeshStandardMaterial; mat.opacity = qs.visibleAlpha; mat.transparent = qs.visibleAlpha < 0.99; qs.mesh.visible = qs.visibleAlpha > 0.03;
@@ -1877,6 +2175,7 @@ export function buildDreamWorld(
   };
 
   const dispose = () => {
+    lumi.dispose();
     geometries.forEach((g) => g.dispose());
     materials.forEach((m) => m.dispose());
     textures.forEach((tx) => tx.dispose());
@@ -1887,6 +2186,8 @@ export function buildDreamWorld(
     grassMat, skyMat, oceanMat, waterfallMat, flowerMat,
     fragments, doorSockets, doorLeft, doorRight, sanctuaryGroup,
     quantumSteps, shiftingDoor: shiftingDoorState, unknownGateLight, giantEyeWorldPos,
+    lumi, benchWorldPos,
+    applyAtmosphere, setParallelMode, setEchoCollected, applyUnknownRestoration, setEventState, setDreamVision, pulseGravity,
     update, setFragmentCollected, setFragmentRatio, triggerRipple, setWakeProgress, setEndingProgress,
     unlockUnknownDoor, launchWishStar, dispose,
   };

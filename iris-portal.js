@@ -13,8 +13,8 @@
   if (!trigger || !hero || !irisBall || !irisPivot) return;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=14';
-  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=14';
+  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=15';
+  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=15';
   const WARP_VIDEO_URL = './assets/beyond-the-iris/warp-transition.mp4?v=5';
   const BRIDGE_IMG_URL = './assets/beyond-the-iris/video-bridge.jpg?v=1';
   const VIDEO_WINGS_URL = './assets/beyond-the-iris/video-forest-wings.jpg?v=1';
@@ -125,6 +125,7 @@
   hoverCue.setAttribute('aria-hidden', 'true');
   hoverCue.innerHTML = '<span>There&rsquo;s something behind my eyes.</span>';
   document.body.appendChild(hoverCue);
+  let longHoverTimer = 0;
 
   let preloadedMod = null;
   let preloadPromise = null;
@@ -308,6 +309,15 @@
     hero.classList.add('iris-portal-hover');
     document.body.classList.add('iris-hover-dim');
     void preloadModule();
+    // Extended 5-second Hover State: slow blink + alternate celestial reflection + whisper!
+    window.clearTimeout(longHoverTimer);
+    longHoverTimer = window.setTimeout(async () => {
+      if (!hovering || launching || activeWorld) return;
+      await triggerBlink('is-natural-blink', 340);
+      if (!hovering || launching || activeWorld) return;
+      hero.classList.add('iris-phase-alt-reflect');
+      hoverCue.innerHTML = '<span>You&rsquo;ve been looking for too long.</span>';
+    }, 5000);
     if (!prefersReducedMotion) {
       ensureHoverCanvas();
       if (!hoverRaf) hoverRaf = window.requestAnimationFrame(tickHover);
@@ -316,7 +326,9 @@
 
   trigger.addEventListener('pointerleave', () => {
     hovering = false;
-    hero.classList.remove('iris-portal-hover');
+    window.clearTimeout(longHoverTimer);
+    hero.classList.remove('iris-portal-hover', 'iris-phase-alt-reflect');
+    hoverCue.innerHTML = '<span>There&rsquo;s something behind my eyes.</span>';
     if (!launching) document.body.classList.remove('iris-hover-dim');
   });
 
@@ -336,7 +348,7 @@
     }
   });
 
-  // Temporary return whisper shown after Secret Ending
+  // Two-beat Ending 03 Return Whisper: "You were never inside my dream." -> "I was inside yours."
   const showReturnWhisper = () => {
     const existing = document.querySelector('.iris-return-whisper');
     if (existing) existing.remove();
@@ -344,13 +356,20 @@
     w.className = 'iris-return-whisper';
     w.setAttribute('role', 'status');
     w.setAttribute('aria-live', 'polite');
-    w.textContent = 'Some dreams remember you.';
+    w.textContent = 'You were never inside my dream.';
     document.body.appendChild(w);
     window.requestAnimationFrame(() => w.classList.add('is-shown'));
     window.setTimeout(() => {
       w.classList.remove('is-shown');
-      window.setTimeout(() => w.remove(), 1100);
-    }, 4800);
+      window.setTimeout(() => {
+        w.textContent = 'I was inside yours.';
+        w.classList.add('is-shown');
+        window.setTimeout(() => {
+          w.classList.remove('is-shown');
+          window.setTimeout(() => w.remove(), 1100);
+        }, 3200);
+      }, 650);
+    }, 2600);
   };
 
   const restorePortfolio = (opts = { blink: true, focusTrigger: true, secretSeen: false }) => {
@@ -448,7 +467,7 @@
         <div class="iris-fb9__cloud-band iris-fb9__cloud-band--b"></div>
       </div>
 
-      <!-- Layer 5: Five interactive painted floating islands -->
+      <!-- Layer 5: Five interactive painted floating islands + Lumi + Collectible Fragments -->
       <div class="iris-fb9__layer iris-fb9__world" id="fb9-world">
         <svg class="iris-fb9__constellation" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <g stroke="#78DCE8" stroke-width="0.14" stroke-dasharray="0.6 0.9" fill="none">
@@ -459,19 +478,27 @@
             <line x1="36" y1="30" x2="65" y2="28"/>
           </g>
         </svg>
+        <div class="iris-fb9__lumi" id="fb9-lumi" aria-hidden="true">
+          <svg viewBox="0 0 32 24" fill="none">
+            <path d="M16 12C11 3 2 2 2 10c0 6 8 6 14 2z" fill="#FFE6A3" fill-opacity="0.9"/>
+            <path d="M16 12C21 3 30 2 30 10c0 6-8 6-14 2z" fill="#78DCE8" fill-opacity="0.9"/>
+            <circle cx="16" cy="12" r="2.2" fill="#FFFFFF"/>
+          </svg>
+        </div>
         ${islandDefs
           .map(
             (isl) => `
-          <button type="button" class="iris-fb9__island" data-fb9-id="${isl.id}"
+          <div class="iris-fb9__island" role="button" tabindex="0" data-fb9-id="${isl.id}"
             style="--ix:${isl.xPct}%;--iy:${isl.yPct}%;--iw:${isl.width};--iaccent:${isl.accent};--fdur:${isl.dur};--fdel:${isl.del};"
             aria-label="${esc(isl.num)} ${esc(isl.name)} — Explore">
             <span class="iris-fb9__island-aura" aria-hidden="true"></span>
             <img class="iris-fb9__island-img" src="${isl.img}" alt="${esc(isl.name)}" draggable="false">
+            <button type="button" class="iris-fb9__frag-btn" data-fb9-frag="${isl.id}" aria-label="Collect Iris Fragment on ${esc(isl.name)}"></button>
             <span class="iris-fb9__island-meta">
               <span class="iris-fb9__island-index">${esc(isl.num)}</span>
               <span class="iris-fb9__island-name">${esc(isl.name)}</span>
             </span>
-          </button>`
+          </div>`
           )
           .join('')}
       </div>
@@ -489,9 +516,10 @@
       <header class="iris-fb9__hud">
         <div class="iris-fb9__brand">
           <span class="iris-fb9__brand-title">Beyond the Iris</span>
-          <span class="iris-fb9__brand-hint">Drag sky · Scroll zoom · Click an island</span>
+          <span class="iris-fb9__brand-hint" id="fb9-frag-status">Fragments: 0/5 · Drag sky · Click island</span>
         </div>
         <div class="iris-fb9__hud-actions">
+          <button type="button" class="iris-fb9__pill" id="fb9-pass-btn" aria-label="Open Dream Passport">Passport</button>
           <button type="button" class="iris-fb9__pill iris-fb9__pill--icon" id="fb9-settings-btn" aria-expanded="false" aria-controls="fb9-settings" aria-label="Display settings">
             ${ICON_SLIDERS}
           </button>
@@ -764,44 +792,68 @@
     else rafId = window.requestAnimationFrame(tick);
 
     const buildPanelHtml = (id) => {
+      const saveState = (() => {
+        try { return JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+      })();
+      const frags = Array.isArray(saveState.fragments) ? saveState.fragments : [];
+
+      if (id === 'passport') {
+        return `
+          <div class="iris-fb9__panel-eyebrow">Dream Passport</div>
+          <h3>Traveller ${esc(saveState.travellerId || '#10428')}</h3>
+          <p>Iris Fragments collected: <strong>${frags.length}/5</strong> · Visits: <strong>${saveState.visits || 1}</strong> · Saved privately in your browser.</p>
+          <p style="font-size:12.5px;color:#FFE6A3">Gather all 5 glowing sparks across the floating islands to unlock <strong>The Unknown</strong> and witness The Hidden Truth.</p>
+          <div class="iris-fb9__actions">
+            <button type="button" class="iris-fb9__btn iris-fb9__btn--ghost" data-fb9-back>Back to Sky</button>
+          </div>
+        `;
+      }
       if (id === 'origin') {
         return `
           <div class="iris-fb9__panel-eyebrow">Island 01 · The Origin</div>
           <h3>${esc(cfg.brand?.owner || 'Dakshit Bhandari')}</h3>
+          <p style="color:#FFE6A3"><em>&ldquo;Every creation begins somewhere. Mine began with curiosity.&rdquo;</em></p>
           <p>${esc(cfg.brand?.name || 'PixelhausGoat')} crafts bespoke websites, interactive leaderboards, and creator ecosystems built to break away from generic templates.</p>
-          <p style="color:#FFE6A3"><strong>${esc(cfg.brand?.tagline || 'Pixels That Hit Different.')}</strong></p>
           <div class="iris-fb9__actions">
             <button type="button" class="iris-fb9__btn iris-fb9__btn--ghost" data-fb9-back>Back to Sky</button>
           </div>
         `;
       }
       if (id === 'archive') {
-        const list = projects
+        const portals = projects
           .map(
             (p) => `
-            <a class="iris-fb9__proj" href="${esc(p.liveUrl)}" target="_blank" rel="noopener noreferrer">
-              <strong><span>${esc(p.title)}</span><span style="color:#78DCE8;font-size:12px">↗</span></strong>
-              <span>${esc(p.category)} — ${esc(p.description)}</span>
+            <a class="iris-fb9__portal-card" style="--pcol:${esc(p.accent || '#78DCE8')}" href="${esc(p.liveUrl)}" target="_blank" rel="noopener noreferrer">
+              <strong>${esc(p.title)} ↗</strong>
+              <span>${esc(p.category)}</span>
             </a>`
           )
           .join('');
         return `
-          <div class="iris-fb9__panel-eyebrow">Island 02 · The Archive</div>
-          <h3>Live Concept Builds</h3>
-          <div class="iris-fb9__proj-list">${list}</div>
+          <div class="iris-fb9__panel-eyebrow">Island 02 · Interactive Portals</div>
+          <h3>The Archive Universes</h3>
+          <div class="iris-fb9__portal-grid">${portals}</div>
+          <p style="font-size:11.5px;color:rgba(228,245,255,0.62)">All four are interactive concept projects built for dakshit.xyz.</p>
           <div class="iris-fb9__actions">
             <button type="button" class="iris-fb9__btn iris-fb9__btn--ghost" data-fb9-back>Back to Sky</button>
           </div>
         `;
       }
       if (id === 'workshop') {
-        const items = services.map((s) => `<li><strong>${esc(s.title)}:</strong> ${esc(s.short)}</li>`).join('') || '<li>Custom Websites &amp; Creator Platforms</li><li>Interactive Leaderboards &amp; Dashboards</li>';
         return `
-          <div class="iris-fb9__panel-eyebrow">Island 03 · The Workshop</div>
-          <h3>Craft &amp; Capabilities</h3>
-          <p>Engineering tailored for streamers, gaming communities, and ambitious brands.</p>
-          <ul class="iris-fb9__svc-list">${items}</ul>
+          <div class="iris-fb9__panel-eyebrow">Island 03 · Build Your Website</div>
+          <h3>Dream Website Studio</h3>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
+            <input id="fb9-wb-name" placeholder="Brand / Creator name" style="padding:8px 10px;border-radius:8px;background:#040a14;border:1px solid rgba(120,220,232,0.3);color:#fff;font-size:13px">
+            <select id="fb9-wb-type" style="padding:8px 10px;border-radius:8px;background:#040a14;border:1px solid rgba(120,220,232,0.3);color:#fff;font-size:13px">
+              <option>Creator Rewards Platform</option>
+              <option>Streaming &amp; Race Hub</option>
+              <option>Esports Battle Arena</option>
+              <option>Custom Portfolio</option>
+            </select>
+          </div>
           <div class="iris-fb9__actions">
+            <a class="iris-fb9__btn" id="fb9-wb-mail" href="mailto:${esc(email)}?subject=${encodeURIComponent('Dream Website Brief')}">Open Email Draft ↗</a>
             <button type="button" class="iris-fb9__btn iris-fb9__btn--ghost" data-fb9-back>Back to Sky</button>
           </div>
         `;
@@ -809,21 +861,32 @@
       if (id === 'well') {
         return `
           <div class="iris-fb9__panel-eyebrow">Island 04 · The Wishing Well</div>
-          <h3>Leave a Message</h3>
-          <p>No fake forms or placeholder servers — open your email client or copy the address directly to start a real conversation.</p>
+          <h3>Release a Lantern</h3>
+          <p style="color:#FFE6A3"><em>&ldquo;Some wishes become stars. Others become extraordinary projects. Leave yours here.&rdquo;</em></p>
           <div class="iris-fb9__actions">
-            <a class="iris-fb9__btn" href="mailto:${esc(email)}?subject=${encodeURIComponent('Project Enquiry — Beyond the Iris')}">Email ${esc(email)} ↗</a>
+            <button type="button" class="iris-fb9__btn" id="fb9-release-lantern">Release Star Lantern</button>
+            <a class="iris-fb9__btn iris-fb9__btn--ghost" href="mailto:${esc(email)}?subject=${encodeURIComponent('Project Enquiry — Beyond the Iris')}">Email ${esc(email)} ↗</a>
             <button type="button" class="iris-fb9__btn iris-fb9__btn--ghost" id="fb9-copy-email">Copy Email</button>
             <a class="iris-fb9__btn iris-fb9__btn--ghost" href="${esc(ig)}" target="_blank" rel="noopener noreferrer">${esc(igHandle)} ↗</a>
             <button type="button" class="iris-fb9__btn iris-fb9__btn--ghost" data-fb9-back>Back to Sky</button>
           </div>
         `;
       }
+      if (frags.length >= 5) {
+        return `
+          <div class="iris-fb9__panel-eyebrow">Island 05 · Lucid Sanctuary Open</div>
+          <h3>The Hidden Truth</h3>
+          <p>All five Iris Fragments burn in harmony. Step forward to witness what lived behind the eye all along.</p>
+          <div class="iris-fb9__actions">
+            <button type="button" class="iris-fb9__btn" id="fb9-trigger-ending">Awaken The Hidden Truth</button>
+            <button type="button" class="iris-fb9__btn iris-fb9__btn--ghost" data-fb9-back>Back to Sky</button>
+          </div>
+        `;
+      }
       return `
-        <div class="iris-fb9__panel-eyebrow">Island 05 · The Unknown</div>
+        <div class="iris-fb9__panel-eyebrow">Island 05 · The Forgotten Realm</div>
         <h3>The Sealed Iris Gate</h3>
-        <p>In the full real-time 3D edition, five hidden Iris Fragments open this gate — leading to the Lucid Sanctuary, frozen waterfalls, and the giant awakening sky eye.</p>
-        <p style="font-size:12.5px;color:rgba(255,230,163,0.86)">Try opening this page on a WebGL2-capable desktop or mobile browser to walk inside.</p>
+        <p>${frags.length} of 5 Iris Fragments restored. Tap the golden sparks floating beside each island to awaken this gateway right here.</p>
         <div class="iris-fb9__actions">
           <button type="button" class="iris-fb9__btn iris-fb9__btn--ghost" data-fb9-back>Back to Sky</button>
         </div>
@@ -880,18 +943,116 @@
 
       panel.innerHTML = buildPanelHtml(id);
       panel.classList.add('is-open');
+      bindPanelActions();
+    };
+
+    const fragMap = {
+      origin: 'frag-origin',
+      archive: 'frag-archive',
+      well: 'frag-waterfall',
+      workshop: 'frag-workshop',
+      unknown: 'frag-astronaut',
+    };
+    const syncFbFragments = () => {
+      try {
+        const s = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
+        const list = Array.isArray(s.fragments) ? s.fragments : [];
+        const statusEl = root.querySelector('#fb9-frag-status');
+        if (statusEl) statusEl.textContent = `Fragments: ${list.length}/5 · Drag sky · Click island`;
+        Object.entries(fragMap).forEach(([islId, fragId]) => {
+          root.querySelector(`[data-fb9-frag="${islId}"]`)?.classList.toggle('is-got', list.includes(fragId));
+        });
+      } catch {}
+    };
+    syncFbFragments();
+
+    const lumiEl = root.querySelector('#fb9-lumi');
+    const moveLumiTo = (xPct, yPct) => {
+      if (lumiEl) {
+        lumiEl.style.left = `${xPct}%`;
+        lumiEl.style.top = `${Math.max(12, yPct - 8)}%`;
+      }
+    };
+
+    const bindPanelActions = () => {
       panel.querySelector('[data-fb9-back]')?.addEventListener('click', clearSelection);
       panel.querySelector('#fb9-copy-email')?.addEventListener('click', (ev) => {
         void navigator.clipboard?.writeText(email).catch(() => {});
         ev.currentTarget.textContent = 'Copied';
       });
+      panel.querySelector('#fb9-release-lantern')?.addEventListener('click', () => {
+        const lan = document.createElement('div');
+        lan.className = 'iris-fb9__lantern';
+        lan.style.left = `${window.innerWidth * 0.42}px`;
+        lan.style.top = `${window.innerHeight * 0.44}px`;
+        document.body.appendChild(lan);
+        window.requestAnimationFrame(() => {
+          lan.style.transform = `translate(${(Math.random() - 0.5) * 160}px, -${window.innerHeight * 0.72}px) scale(0.35)`;
+          lan.style.opacity = '0';
+        });
+        window.setTimeout(() => lan.remove(), 4000);
+      });
+      panel.querySelector('#fb9-trigger-ending')?.addEventListener('click', () => {
+        try {
+          const s = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
+          s.secretSeen = true;
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+        } catch {}
+        hero.classList.add('iris-universe-awakened');
+        cleanup();
+        showReturnWhisper();
+      });
+      const wbName = panel.querySelector('#fb9-wb-name');
+      const wbType = panel.querySelector('#fb9-wb-type');
+      const wbMail = panel.querySelector('#fb9-wb-mail');
+      if (wbName && wbType && wbMail) {
+        const upd = () => {
+          const b = wbName.value || 'My Creator Hub';
+          wbMail.href = `mailto:${email}?subject=${encodeURIComponent(`Dream Website Brief — ${b}`)}&body=${encodeURIComponent(`Brand: ${b}\nCategory: ${wbType.value}\nSent from Beyond the Iris.`)}`;
+        };
+        wbName.addEventListener('input', upd);
+        wbType.addEventListener('change', upd);
+      }
     };
+
+    root.querySelector('#fb9-pass-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      settingsPop.hidden = true;
+      panel.innerHTML = buildPanelHtml('passport');
+      panel.classList.add('is-open');
+      bindPanelActions();
+    });
+
+    root.querySelectorAll('[data-fb9-frag]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const islId = btn.getAttribute('data-fb9-frag');
+        const fragId = fragMap[islId];
+        if (!fragId) return;
+        try {
+          const s = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
+          const set = new Set(Array.isArray(s.fragments) ? s.fragments : []);
+          set.add(fragId);
+          s.fragments = Array.from(set);
+          if (s.fragments.length >= 5) { s.secretUnlocked = true; s.lucidUnlocked = true; }
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+        } catch {}
+        const r = btn.getBoundingClientRect();
+        spawnBurst(r.left + r.width * 0.5, r.top + r.height * 0.5, '#FFE6A3', 22);
+        syncFbFragments();
+        if (selectedId === 'unknown') {
+          panel.innerHTML = buildPanelHtml('unknown');
+          bindPanelActions();
+        }
+      });
+    });
 
     root.querySelectorAll('.iris-fb9__island').forEach((btn) => {
       btn.addEventListener('pointerenter', () => {
         hoveredIsland = btn;
         const r = btn.getBoundingClientRect();
         const def = islandDefs.find((d) => d.id === btn.getAttribute('data-fb9-id'));
+        if (def) moveLumiTo(def.xPct, def.yPct);
         spawnBurst(r.left + r.width * 0.5, r.top + r.height * 0.5, def?.accent || '#78DCE8', 8);
       });
       btn.addEventListener('pointerleave', () => {
@@ -899,10 +1060,19 @@
       });
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
+        if (e.target.closest('[data-fb9-frag]')) return;
         if (dragDist > 8) return;
         const id = btn.getAttribute('data-fb9-id');
         if (selectedId === id) clearSelection();
         else focusIsland(id);
+      });
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          const id = btn.getAttribute('data-fb9-id');
+          if (selectedId === id) clearSelection();
+          else focusIsland(id);
+        }
       });
     });
 

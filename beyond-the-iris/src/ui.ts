@@ -1,6 +1,17 @@
-import { FRAGMENT_CLUES, FRAGMENT_IDS } from './storage';
+import {
+  ACHIEVEMENTS,
+  ATMOSPHERE_PRESETS,
+  CORE_ISLAND_IDS,
+  FRAGMENT_CLUES,
+  FRAGMENT_IDS,
+  FRAGMENT_SPECS,
+  MEMORY_SPECS,
+  VERIFIED_TIMELINE,
+} from './constants';
 import type {
+  AtmosphereId,
   Interactable,
+  IrisSaveData,
   IslandDef,
   PortfolioConfig,
   PortfolioProject,
@@ -19,6 +30,8 @@ const SVG_VOL_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const SVG_VOL_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
 const SVG_MAP = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>`;
 const SVG_SLIDERS = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.2" fill="#080F21"/><circle cx="15" cy="17" r="2.2" fill="#080F21"/></svg>`;
+const SVG_PASSPORT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16h7"/></svg>`;
+const SVG_CAMERA = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`;
 const SVG_WAKE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>`;
 
 function renderIrisRingSvg(count: number): string {
@@ -39,11 +52,21 @@ export interface DreamUICallbacks {
   onWakeUp: () => void;
   onToggleMute: () => void;
   onSetQuality: (q: QualityPreset) => void;
+  onSetLumi: (on: boolean) => void;
+  onSetAtmosphere: (id: AtmosphereId | 'auto') => void;
+  onToggleLucid: (kind: 'flight' | 'slow' | 'gravity' | 'vision') => void;
+  onFastTravel: (islandId: string) => void;
   onResetProgress: () => void;
   onInteract: () => void;
   onWishAction: (mode: 'mailto' | 'copy', name: string, msg: string) => void;
   onModalToggle: (open: boolean) => void;
   onRequestLook: () => void;
+  onExitPortal: () => void;
+  onPhotoChange: (fov: number, grade: string) => void;
+  onPhotoCapture: () => void;
+  onPhotoClose: () => void;
+  onInfiniteLoopWake: () => void;
+  getSave: () => IrisSaveData;
 }
 
 export class DreamUI {
@@ -76,6 +99,9 @@ export class DreamUI {
   private arrivalLayer: HTMLDivElement;
   private arrivalText: HTMLDivElement;
   private arrivalCanvas: HTMLCanvasElement;
+  private portalBar: HTMLDivElement;
+  private photoBar: HTMLDivElement;
+  private lucidBar: HTMLDivElement;
 
   private toastTimer: number | null = null;
   private zoneTimer: number | null = null;
@@ -83,7 +109,6 @@ export class DreamUI {
   private lastZoneId = '';
   private modalOpen = false;
   private isTouch = false;
-  private assetBase: string;
   private currentQuality: QualityPreset;
   private currentMuted: boolean;
   private callbacks: DreamUICallbacks;
@@ -97,8 +122,8 @@ export class DreamUI {
     assetBase: string,
     callbacks: DreamUICallbacks
   ) {
+    void assetBase;
     this.callbacks = callbacks;
-    this.assetBase = assetBase;
     this.currentQuality = quality;
     this.currentMuted = muted;
     this.isTouch = (window.matchMedia?.('(pointer: coarse)').matches ?? false) || window.innerWidth <= 768;
@@ -108,7 +133,11 @@ export class DreamUI {
     el.setAttribute('role', 'region');
     el.setAttribute('aria-label', 'Beyond the Iris — 3D Dream World');
 
-    const mapNodes = islands.filter((isl) => ['origin', 'archive', 'workshop', 'wishing-well', 'unknown', 'hidden-grotto'].includes(isl.id));
+    const mapNodes = islands.filter((isl) =>
+      ['origin', 'archive', 'workshop', 'wishing-well', 'unknown', 'hidden-grotto'].includes(isl.id)
+    );
+
+    const save = callbacks.getSave();
 
     el.innerHTML = `
       <canvas class="bti-canvas"></canvas>
@@ -128,7 +157,9 @@ export class DreamUI {
             ${renderIrisRingSvg(fragmentCount)}
             <span class="bti-frag-count">${fragmentCount}/${FRAGMENT_IDS.length}</span>
           </button>
-          <button type="button" class="bti-pill bti-pill--icon" data-act="map" title="Map (M)" aria-label="Toggle celestial constellation map">${SVG_MAP}</button>
+          <button type="button" class="bti-pill bti-pill--icon" data-act="passport" title="Dream Passport" aria-label="Open Dream Passport">${SVG_PASSPORT}</button>
+          <button type="button" class="bti-pill bti-pill--icon" data-act="map" title="Map & Fast Travel (M)" aria-label="Toggle celestial constellation map">${SVG_MAP}</button>
+          <button type="button" class="bti-pill bti-pill--icon" data-act="photo" title="Photo Mode (P)" aria-label="Open Photo Mode">${SVG_CAMERA}</button>
           <button type="button" class="bti-pill bti-pill--icon" data-act="settings" title="Atmosphere Settings" aria-label="Open dream world settings">${SVG_SLIDERS}</button>
         </div>
         <div class="bti-pill-group">
@@ -140,7 +171,7 @@ export class DreamUI {
       </div>
 
       <div class="bti-settings" hidden>
-        <div class="bti-settings__title">Atmosphere</div>
+        <div class="bti-settings__title">Dream Controls</div>
         <div class="bti-settings__row">
           <span>Graphics</span>
           <div class="bti-seg">
@@ -150,10 +181,46 @@ export class DreamUI {
           </div>
         </div>
         <div class="bti-settings__row">
+          <span>Sky Time</span>
+          <select class="bti-select" data-act="atmo-select" aria-label="Atmosphere time preset">
+            <option value="midnight" ${!save.atmosphereAuto && save.atmosphere === 'midnight' ? 'selected' : ''}>Midnight</option>
+            <option value="morning" ${!save.atmosphereAuto && save.atmosphere === 'morning' ? 'selected' : ''}>Morning</option>
+            <option value="afternoon" ${!save.atmosphereAuto && save.atmosphere === 'afternoon' ? 'selected' : ''}>Afternoon</option>
+            <option value="evening" ${!save.atmosphereAuto && save.atmosphere === 'evening' ? 'selected' : ''}>Evening</option>
+            <option value="3am" ${!save.atmosphereAuto && save.atmosphere === '3am' ? 'selected' : ''}>3 AM</option>
+            <option value="auto" ${save.atmosphereAuto ? 'selected' : ''}>Local Time</option>
+          </select>
+        </div>
+        <div class="bti-settings__row">
+          <span>Lumi Guide</span>
+          <button type="button" class="bti-settings__toggle" data-act="lumi-toggle">${save.lumiEnabled ? 'On' : 'Off'}</button>
+        </div>
+        <div class="bti-settings__row">
           <span>Sound</span>
           <button type="button" class="bti-settings__toggle" data-act="mute-mirror">${muted ? 'Muted' : 'Enabled'}</button>
         </div>
-        <button type="button" class="bti-settings__reset" data-act="reset-prog">Reset Fragment Progress</button>
+        <button type="button" class="bti-settings__reset" data-act="reset-prog">Reset Dream Progress</button>
+      </div>
+
+      <div class="bti-lucid-bar" hidden aria-label="Lucid Dream abilities">
+        <button type="button" class="bti-pill bti-lucid-btn" data-lucid="flight">Flight (F)</button>
+        <button type="button" class="bti-pill bti-lucid-btn" data-lucid="slow">Slow Time (T)</button>
+        <button type="button" class="bti-pill bti-lucid-btn" data-lucid="gravity">Gravity (G)</button>
+        <button type="button" class="bti-pill bti-lucid-btn" data-lucid="vision">Vision (V)</button>
+      </div>
+
+      <div class="bti-portal-bar" hidden></div>
+
+      <div class="bti-photo-bar" hidden>
+        <label class="bti-photo-ctrl">FOV <input type="range" min="40" max="95" value="68" id="bti-photo-fov"></label>
+        <select class="bti-select" id="bti-photo-grade" aria-label="Color grading">
+          <option value="none">Midnight</option>
+          <option value="contrast(1.18) saturate(0.85) hue-rotate(-14deg)">Eclipse</option>
+          <option value="sepia(0.28) brightness(1.06) contrast(1.05)">Gold</option>
+          <option value="grayscale(1) contrast(1.2)">Mono</option>
+        </select>
+        <button type="button" class="bti-btn bti-btn--primary" id="bti-photo-snap">Save PNG</button>
+        <button type="button" class="bti-btn bti-btn--ghost" id="bti-photo-exit">Exit</button>
       </div>
 
       <div class="bti-zone-label">
@@ -169,16 +236,16 @@ export class DreamUI {
       <div class="bti-controls-hint">
         <span><strong>WASD</strong> Move</span>
         <span><strong>Drag</strong> Look</span>
-        <span><strong>Space</strong> Jump</span>
-        <span><strong>Shift</strong> Run</span>
         <span><strong>E</strong> Interact</span>
+        <span><strong>L</strong> Lumi</span>
         <span><strong>M</strong> Map</span>
+        <span><strong>P</strong> Photo</span>
       </div>
 
       <div class="bti-toast" role="status" aria-live="polite"></div>
 
       <div class="bti-map" hidden>
-        <div class="bti-map__head"><span>Celestial Chart</span><span>N</span></div>
+        <div class="bti-map__head"><span>Celestial Chart · Click Island</span><span>N</span></div>
         <svg viewBox="-68 -132 142 162" width="100%" height="202">
           <g stroke="rgba(228,245,255,0.22)" stroke-width="0.9" stroke-dasharray="1.8 2.4">
             <line x1="0" y1="0" x2="-42" y2="-24"/>
@@ -190,10 +257,11 @@ export class DreamUI {
           ${mapNodes
             .map(
               (isl) => `
-            <circle cx="${isl.x}" cy="${isl.z}" r="${isl.id === 'hidden-grotto' ? 2.4 : 4.2}" fill="#080F21" stroke="${isl.color}" stroke-width="1.2"/>
-            <circle cx="${isl.x}" cy="${isl.z}" r="1.4" fill="#E4F5FF"/>
-            ${isl.id !== 'hidden-grotto' ? `<text x="${isl.x}" y="${isl.z + 11.5}" fill="rgba(228,245,255,0.78)" font-size="6.1" font-family="Inter, sans-serif" text-anchor="middle">${esc(isl.label.replace('The ', ''))}</text>` : ''}
-          `
+            <g class="bti-map-node" data-travel="${isl.id}" style="cursor:pointer">
+              <circle cx="${isl.x}" cy="${isl.z}" r="${isl.id === 'hidden-grotto' ? 2.6 : 4.8}" fill="#080F21" stroke="${isl.color}" stroke-width="1.3"/>
+              <circle cx="${isl.x}" cy="${isl.z}" r="1.5" fill="#E4F5FF"/>
+              ${isl.id !== 'hidden-grotto' ? `<text x="${isl.x}" y="${isl.z + 11.5}" fill="rgba(228,245,255,0.82)" font-size="6.1" font-family="Inter, sans-serif" text-anchor="middle">${esc(isl.label.replace('The ', ''))}</text>` : ''}
+            </g>`
             )
             .join('')}
           <g class="bti-map-frags"></g>
@@ -230,7 +298,7 @@ export class DreamUI {
     this.promptBtn = el.querySelector('.bti-prompt')!;
     this.promptText = el.querySelector('.bti-prompt__text')!;
     this.controlsHint = el.querySelector('.bti-controls-hint')!;
-    this.lookHint = document.createElement('button'); // retained dummy ref for compat
+    this.lookHint = document.createElement('button');
     this.lookHint.hidden = true;
     this.zoneLabel = el.querySelector('.bti-zone-label')!;
     this.zoneTitle = el.querySelector('.bti-zone-label__title')!;
@@ -251,17 +319,63 @@ export class DreamUI {
     this.arrivalLayer = el.querySelector('.bti-arrival')!;
     this.arrivalText = el.querySelector('.bti-arrival__text')!;
     this.arrivalCanvas = el.querySelector('.bti-arrival__canvas')!;
+    this.portalBar = el.querySelector('.bti-portal-bar')!;
+    this.photoBar = el.querySelector('.bti-photo-bar')!;
+    this.lucidBar = el.querySelector('.bti-lucid-bar')!;
 
     el.querySelector('[data-act="wake"]')!.addEventListener('click', () => this.callbacks.onWakeUp());
     this.muteBtn.addEventListener('click', () => this.callbacks.onToggleMute());
     el.querySelector('[data-act="mute-mirror"]')?.addEventListener('click', () => this.callbacks.onToggleMute());
     el.querySelector('[data-act="map"]')!.addEventListener('click', () => this.toggleMap());
+    el.querySelector('[data-act="passport"]')!.addEventListener('click', () => this.showPassportModal(this.callbacks.getSave()));
+    el.querySelector('[data-act="photo"]')!.addEventListener('click', () => this.setPhotoMode(true));
     el.querySelector('[data-act="settings"]')!.addEventListener('click', () => this.toggleSettings());
+
+    const lumiBtn = el.querySelector('[data-act="lumi-toggle"]') as HTMLButtonElement | null;
+    lumiBtn?.addEventListener('click', () => {
+      const next = !this.callbacks.getSave().lumiEnabled;
+      this.callbacks.onSetLumi(next);
+      lumiBtn.textContent = next ? 'On' : 'Off';
+    });
+
+    el.querySelector('[data-act="atmo-select"]')?.addEventListener('change', (ev) => {
+      const val = (ev.currentTarget as HTMLSelectElement).value as AtmosphereId | 'auto';
+      this.callbacks.onSetAtmosphere(val);
+    });
+
     el.querySelectorAll('[data-q]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const q = btn.getAttribute('data-q') as QualityPreset;
-        this.callbacks.onSetQuality(q);
+        this.callbacks.onSetQuality(btn.getAttribute('data-q') as QualityPreset);
       });
+    });
+
+    el.querySelectorAll('[data-lucid]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-lucid') as 'flight' | 'slow' | 'gravity' | 'vision';
+        this.callbacks.onToggleLucid(k);
+      });
+    });
+
+    el.querySelectorAll('[data-travel]').forEach((node) => {
+      node.addEventListener('click', () => {
+        const id = node.getAttribute('data-travel');
+        if (id) {
+          this.mapEl.hidden = true;
+          this.callbacks.onFastTravel(id);
+        }
+      });
+    });
+
+    // Photo mode controls
+    const fovInput = el.querySelector('#bti-photo-fov') as HTMLInputElement;
+    const gradeSel = el.querySelector('#bti-photo-grade') as HTMLSelectElement;
+    const emitPhoto = () => this.callbacks.onPhotoChange(Number(fovInput.value), gradeSel.value);
+    fovInput?.addEventListener('input', emitPhoto);
+    gradeSel?.addEventListener('change', emitPhoto);
+    el.querySelector('#bti-photo-snap')?.addEventListener('click', () => this.callbacks.onPhotoCapture());
+    el.querySelector('#bti-photo-exit')?.addEventListener('click', () => {
+      this.setPhotoMode(false);
+      this.callbacks.onPhotoClose();
     });
 
     let resetArmed = false;
@@ -272,12 +386,12 @@ export class DreamUI {
         resetBtn.textContent = 'Click again to confirm reset';
         window.setTimeout(() => {
           resetArmed = false;
-          if (resetBtn.isConnected) resetBtn.textContent = 'Reset Fragment Progress';
+          if (resetBtn.isConnected) resetBtn.textContent = 'Reset Dream Progress';
         }, 3500);
         return;
       }
       resetArmed = false;
-      resetBtn.textContent = 'Reset Fragment Progress';
+      resetBtn.textContent = 'Reset Dream Progress';
       this.callbacks.onResetProgress();
       this.settingsEl.hidden = true;
     });
@@ -287,10 +401,11 @@ export class DreamUI {
     this.modalWrap.addEventListener('click', (e) => {
       if (e.target === this.modalWrap) this.closeModal();
     });
-    // Strict Tab focus trap inside every in-world modal
     this.modalWrap.addEventListener('keydown', (e) => {
       if (e.key !== 'Tab' || !this.modalOpen) return;
-      const items = Array.from(this.modalWrap.querySelectorAll<HTMLElement>('button, a[href], input, textarea, [tabindex]:not([tabindex="-1"])')).filter((n) => !n.hasAttribute('disabled') && n.offsetParent !== null);
+      const items = Array.from(this.modalWrap.querySelectorAll<HTMLElement>('button, a[href], input, textarea, select, [tabindex]:not([tabindex="-1"])')).filter(
+        (n) => !n.hasAttribute('disabled') && n.offsetParent !== null
+      );
       if (!items.length) return;
       const first = items[0]; const last = items[items.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -299,13 +414,48 @@ export class DreamUI {
     this.updateResponsiveUI();
   }
 
+  public setLucidVisible(unlocked: boolean, states: { flight: boolean; slow: boolean; gravity: boolean; vision: boolean }): void {
+    this.lucidBar.hidden = !unlocked;
+    Object.entries(states).forEach(([k, on]) => {
+      this.lucidBar.querySelector(`[data-lucid="${k}"]`)?.classList.toggle('is-on', on);
+    });
+  }
+
+  public setPhotoMode(on: boolean): void {
+    this.photoBar.hidden = !on;
+    this.hudTop.classList.toggle('is-arrival-hidden', on);
+    this.reticle.classList.toggle('is-arrival-hidden', on);
+    this.controlsHint.classList.toggle('is-visible', false);
+    this.closePopovers();
+    if (!on) this.canvas.style.filter = '';
+  }
+
+  public showProjectPortalBar(project: PortfolioProject | null, config?: PortfolioConfig): void {
+    if (!project) {
+      this.portalBar.hidden = true;
+      return;
+    }
+    const email = config?.contact?.email ?? 'dakshitunoffical@gmail.com';
+    this.portalBar.innerHTML = `
+      <div class="bti-portal-bar__meta">
+        <span class="bti-portal-bar__kicker" style="color:${esc(project.accentText || project.accent)}">${esc(project.category)} · Concept Project</span>
+        <strong>${esc(project.title)}</strong>
+      </div>
+      <div class="bti-portal-bar__actions">
+        <a class="bti-btn bti-btn--primary" href="${esc(project.liveUrl)}" target="_blank" rel="noopener noreferrer">Open Live Demo ↗</a>
+        <a class="bti-btn bti-btn--ghost" href="mailto:${esc(email)}?subject=${encodeURIComponent(`Build Something Similar to ${project.title}`)}">Build Similar</a>
+        <button type="button" class="bti-btn bti-btn--ghost" id="bti-portal-return">Return to Archive</button>
+      </div>
+    `;
+    this.portalBar.hidden = false;
+    this.portalBar.querySelector('#bti-portal-return')?.addEventListener('click', () => this.callbacks.onExitPortal());
+  }
+
   public updateResponsiveUI(): void {
     const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     this.isTouch = coarse || window.innerWidth <= 768;
     this.touchLayer.hidden = !this.isTouch;
-    if (this.isTouch) {
-      this.controlsHint.classList.remove('is-visible');
-    }
+    if (this.isTouch) this.controlsHint.classList.remove('is-visible');
   }
 
   public enableTouchMode(): void {
@@ -314,29 +464,14 @@ export class DreamUI {
     this.controlsHint.classList.remove('is-visible');
   }
 
-  public dimControlsHint(): void {
-    this.controlsHint.classList.add('is-dim');
-  }
-
-  public revealScene(): void {
-    requestAnimationFrame(() => {
-      this.curtain.classList.add('is-clear');
-    });
-  }
-
-  public fadeToDark(): void {
-    this.curtain.classList.remove('is-clear');
-  }
+  public dimControlsHint(): void { this.controlsHint.classList.add('is-dim'); }
+  public revealScene(): void { requestAnimationFrame(() => this.curtain.classList.add('is-clear')); }
+  public fadeToDark(): void { this.curtain.classList.remove('is-clear'); }
 
   public setArrivalHidden(hidden: boolean): void {
     this.hudTop.classList.toggle('is-arrival-hidden', hidden);
     this.reticle.classList.toggle('is-arrival-hidden', hidden);
-    if (hidden) {
-      this.lookHint.classList.add('is-hidden');
-      this.closePopovers();
-    } else if (!this.isTouch) {
-      this.lookHint.classList.remove('is-hidden');
-    }
+    if (hidden) this.closePopovers();
   }
 
   public playArrivalTitle(line: string, reducedMotion: boolean): void {
@@ -344,16 +479,10 @@ export class DreamUI {
     this.arrivalLayer.hidden = false;
     this.arrivalText.classList.remove('is-dissolve');
     window.requestAnimationFrame(() => this.arrivalText.classList.add('is-shown'));
-
     if (reducedMotion) {
-      window.setTimeout(() => {
-        this.arrivalText.classList.remove('is-shown');
-        this.arrivalLayer.hidden = true;
-      }, 1500);
+      window.setTimeout(() => { this.arrivalText.classList.remove('is-shown'); this.arrivalLayer.hidden = true; }, 1400);
       return;
     }
-
-    // Dissolve the arrival text naturally into delicate drifting starlight particles!
     window.setTimeout(() => {
       const rect = this.arrivalText.getBoundingClientRect();
       this.arrivalText.classList.add('is-dissolve');
@@ -361,52 +490,33 @@ export class DreamUI {
       const h = (this.arrivalCanvas.height = window.innerHeight);
       const ctx = this.arrivalCanvas.getContext('2d');
       if (!ctx) return;
-
       const pts = Array.from({ length: 90 }, () => ({
         x: rect.left + Math.random() * Math.max(200, rect.width),
         y: rect.top + Math.random() * Math.max(28, rect.height),
-        vx: (Math.random() - 0.5) * 42,
-        vy: -14 - Math.random() * 48,
-        r: 0.9 + Math.random() * 1.9,
-        life: 0.7 + Math.random() * 0.9,
-        age: 0,
+        vx: (Math.random() - 0.5) * 42, vy: -14 - Math.random() * 48,
+        r: 0.9 + Math.random() * 1.9, life: 0.7 + Math.random() * 0.9, age: 0,
         c: ['#E4F5FF', '#FFE6A3', '#78DCE8'][Math.floor(Math.random() * 3)],
       }));
-
       let last = performance.now();
       const tick = (now: number) => {
-        const dt = Math.min(0.05, (now - last) / 1000);
-        last = now;
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
         ctx.clearRect(0, 0, w, h);
         let alive = 0;
         for (const p of pts) {
-          p.age += dt;
-          if (p.age >= p.life) continue;
-          alive++;
-          p.x += p.vx * dt;
-          p.y += p.vy * dt;
-          p.vy -= 12 * dt;
-          const a = 1 - p.age / p.life;
-          ctx.globalAlpha = a * 0.9;
-          ctx.fillStyle = p.c;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fill();
+          p.age += dt; if (p.age >= p.life) continue; alive++;
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 12 * dt;
+          ctx.globalAlpha = (1 - p.age / p.life) * 0.9;
+          ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 1;
-        if (alive > 0) {
-          this.arrivalRaf = window.requestAnimationFrame(tick);
-        } else {
-          this.arrivalLayer.hidden = true;
-        }
+        if (alive > 0) this.arrivalRaf = window.requestAnimationFrame(tick);
+        else this.arrivalLayer.hidden = true;
       };
       this.arrivalRaf = window.requestAnimationFrame(tick);
-    }, 2900);
+    }, 2800);
   }
 
-  public showSpawnControlsHint(show: boolean): void {
-    this.controlsHint.classList.toggle('is-visible', show && !this.isTouch);
-  }
+  public showSpawnControlsHint(show: boolean): void { this.controlsHint.classList.toggle('is-visible', show && !this.isTouch); }
 
   public setMuted(muted: boolean): void {
     this.currentMuted = muted;
@@ -418,9 +528,7 @@ export class DreamUI {
 
   public setQuality(q: QualityPreset): void {
     this.currentQuality = q;
-    this.el.querySelectorAll('[data-q]').forEach((btn) => {
-      btn.classList.toggle('is-on', btn.getAttribute('data-q') === q);
-    });
+    this.el.querySelectorAll('[data-q]').forEach((btn) => btn.classList.toggle('is-on', btn.getAttribute('data-q') === q));
   }
 
   public setFragmentCount(count: number, collectedIds: string[]): void {
@@ -428,16 +536,10 @@ export class DreamUI {
     this.fragBtn.setAttribute('aria-label', `Iris fragments collected (${count} of ${FRAGMENT_IDS.length})`);
     this.fragBtn.onclick = () => this.showFragmentLog(collectedIds);
 
-    const coords = [
-      { id: 'frag-origin', x: -3.4, z: -3.8 },
-      { id: 'frag-archive', x: -55.5, z: -34 },
-      { id: 'frag-waterfall', x: -24, z: -57.5 },
-      { id: 'frag-workshop', x: 59.8, z: -24.2 },
-      { id: 'frag-astronaut', x: 48.3, z: -1.4 },
-    ];
-    this.mapFragsGroup.innerHTML = coords
+    // Authoritative map coordinates directly from FRAGMENT_SPECS (fixes previous drift!)
+    this.mapFragsGroup.innerHTML = FRAGMENT_SPECS
       .filter((c) => !collectedIds.includes(c.id))
-      .map((c) => `<circle cx="${c.x}" cy="${c.z}" r="2.0" fill="#FFE6A3" opacity="0.92"/>`)
+      .map((c) => `<circle cx="${c.x}" cy="${c.z}" r="2.1" fill="#FFE6A3" opacity="0.92"/>`)
       .join('');
   }
 
@@ -447,42 +549,27 @@ export class DreamUI {
     this.promptBtn.hidden = !active;
     this.promptBtn.classList.toggle('is-visible', active);
     const touchAct = this.el.querySelector('[data-touch="interact"]') as HTMLButtonElement | null;
-    if (touchAct) {
-      touchAct.classList.toggle('is-idle', !active);
-      touchAct.disabled = !active;
-    }
-    if (active && item) {
-      this.promptText.textContent = item.prompt;
-    }
+    if (touchAct) { touchAct.classList.toggle('is-idle', !active); touchAct.disabled = !active; }
+    if (active && item) this.promptText.textContent = item.prompt;
   }
 
   public showZoneBanner(island: IslandDef | null): void {
     if (!island || island.id === this.lastZoneId) return;
     this.lastZoneId = island.id;
-    // Clear stale zone-unrelated toasts when crossing into Sanctuary or a new landmark
-    if (island.id === 'sanctuary') {
-      this.toastEl.classList.remove('is-visible');
-      if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
-    }
     this.zoneTitle.textContent = island.label;
     this.zoneSub.textContent = island.subtitle;
     this.zoneLabel.classList.add('is-visible');
     this.zoneLabel.classList.remove('is-settled');
     if (this.zoneTimer !== null) window.clearTimeout(this.zoneTimer);
-    this.zoneTimer = window.setTimeout(() => {
-      this.zoneLabel.classList.add('is-settled');
-    }, 3400);
+    this.zoneTimer = window.setTimeout(() => this.zoneLabel.classList.add('is-settled'), 3400);
   }
 
   public updateMap(x: number, z: number, yaw: number): void {
     this.mapPlayer.setAttribute('cx', x.toFixed(1));
     this.mapPlayer.setAttribute('cy', z.toFixed(1));
-    const spread = 0.52;
-    const len = 14;
-    const lx = x + -Math.sin(yaw + spread) * len;
-    const lz = z + -Math.cos(yaw + spread) * len;
-    const rx = x + -Math.sin(yaw - spread) * len;
-    const rz = z + -Math.cos(yaw - spread) * len;
+    const spread = 0.52; const len = 14;
+    const lx = x + -Math.sin(yaw + spread) * len; const lz = z + -Math.cos(yaw + spread) * len;
+    const rx = x + -Math.sin(yaw - spread) * len; const rz = z + -Math.cos(yaw - spread) * len;
     if (Number.isFinite(lx + rz)) {
       this.mapCone.setAttribute('d', `M ${x.toFixed(1)} ${z.toFixed(1)} L ${lx.toFixed(1)} ${lz.toFixed(1)} L ${rx.toFixed(1)} ${rz.toFixed(1)} Z`);
     }
@@ -497,30 +584,19 @@ export class DreamUI {
   public toggleSettings(): void {
     const opening = this.settingsEl.hidden;
     this.settingsEl.hidden = !opening;
-    if (opening) {
-      this.mapEl.hidden = true;
-      this.setQuality(this.currentQuality);
-      this.setMuted(this.currentMuted);
-    }
+    if (opening) { this.mapEl.hidden = true; this.setQuality(this.currentQuality); this.setMuted(this.currentMuted); }
   }
 
-  public closePopovers(): void {
-    this.mapEl.hidden = true;
-    this.settingsEl.hidden = true;
-  }
+  public closePopovers(): void { this.mapEl.hidden = true; this.settingsEl.hidden = true; }
 
   public showToast(msg: string, ms = 3600): void {
     this.toastEl.textContent = msg;
     this.toastEl.classList.add('is-visible');
     if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => {
-      this.toastEl.classList.remove('is-visible');
-    }, ms);
+    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('is-visible'), ms);
   }
 
-  public isModalOpen(): boolean {
-    return this.modalOpen;
-  }
+  public isModalOpen(): boolean { return this.modalOpen; }
 
   public openModal(html: string): void {
     this.closePopovers();
@@ -529,9 +605,7 @@ export class DreamUI {
     this.modalOpen = true;
     this.setTargetInteractable(null);
     this.callbacks.onModalToggle(true);
-    window.setTimeout(() => {
-      (this.modalWrap.querySelector('.bti-modal__close') as HTMLElement | null)?.focus();
-    }, 30);
+    window.setTimeout(() => (this.modalWrap.querySelector('.bti-modal__close') as HTMLElement | null)?.focus(), 30);
   }
 
   public closeModal(): void {
@@ -545,12 +619,12 @@ export class DreamUI {
     const items = FRAGMENT_IDS.map((id) => {
       const meta = FRAGMENT_CLUES[id];
       const found = collectedIds.includes(id);
-      return `<div class="bti-list-item ${found ? 'is-found' : ''}"><strong>${esc(meta.name)} ${found ? '— Collected' : ''}</strong><span>${found ? 'Resonating inside the Unknown Gate.' : esc(meta.clue)}</span></div>`;
+      return `<div class="bti-list-item ${found ? 'is-found' : ''}"><strong>${esc(meta.name)} ${found ? '— Restored' : ''}</strong><span>${found ? 'Resonating inside The Unknown.' : esc(meta.clue)}</span></div>`;
     }).join('');
     this.openModal(`
-      <div class="bti-modal__eyebrow">Iris Ring · ${collectedIds.length} of ${FRAGMENT_IDS.length}</div>
+      <div class="bti-modal__eyebrow">Iris Seal · ${collectedIds.length} of ${FRAGMENT_IDS.length}</div>
       <h2>Fragments of the Iris</h2>
-      <p>Gather all five segments to awaken the seal behind <strong>The Unknown</strong>.</p>
+      <p>Each fragment restores a layer of <strong>The Unknown</strong> — illuminating runes, aligning ruins, parting the fog, opening statue eyes, and unlocking the Sanctuary.</p>
       <div class="bti-list">${items}</div>
     `);
   }
@@ -561,52 +635,170 @@ export class DreamUI {
     this.openModal(`
       <div class="bti-modal__eyebrow">Island 01 · The Origin</div>
       <h2>${esc(owner)} — ${esc(brand)}</h2>
-      <p>Every path inside this dream world originates from <strong>${esc(brand)}</strong>. I design and build custom websites, interactive leaderboards, and creator platforms where visual atmosphere meets crisp engineering.</p>
-      <div class="bti-list">
-        <div class="bti-list-item"><strong>Tagline</strong><span>${esc(config?.brand?.tagline ?? 'Pixels That Hit Different.')}</span></div>
-        <div class="bti-list-item"><strong>Across the Sky</strong><span>West to <em>The Archive</em> · East to <em>The Workshop</em> · North to <em>The Wishing Well</em> · Far beyond lies <em>The Unknown</em>.</span></div>
-      </div>
+      <p style="color:#FFE6A3;font-size:15px"><em>&ldquo;Every creation begins somewhere. Mine began with curiosity.&rdquo;</em></p>
+      <p>I design and engineer custom websites, interactive leaderboards, and creator platforms where atmosphere meets crisp functionality.</p>
       <div class="bti-btn-row">
-        <button type="button" class="bti-btn bti-btn--primary" data-mclose>Continue Exploring</button>
+        <button type="button" class="bti-btn bti-btn--primary" data-mclose>Keep Exploring</button>
       </div>
     `);
     this.modalBody.querySelector('[data-mclose]')?.addEventListener('click', () => this.closeModal());
   }
 
-  public showProjectModal(project: PortfolioProject): void {
-    const imgUrl = project.desktopWebp || project.desktopFallback || '';
-    const fullImg = imgUrl.startsWith('http') ? imgUrl : `${this.assetBase}${imgUrl}`;
+  public showOriginCabinModal(): void {
+    const rows = VERIFIED_TIMELINE.map(
+      (t) => `<div class="bti-list-item"><strong>${esc(t.label)}</strong><span>${esc(t.detail)}</span></div>`
+    ).join('');
     this.openModal(`
-      <div class="bti-modal__eyebrow">Island 02 · The Archive · ${esc(project.category)}</div>
-      <h2>${esc(project.title)}</h2>
-      ${imgUrl ? `<img class="bti-modal__shot" src="${esc(fullImg)}" alt="${esc(project.title)} preview">` : ''}
-      <p>${esc(project.description)}</p>
-      <ul class="bti-tags">${(project.tags || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-      <div class="bti-note"><strong>${esc(project.badge ?? 'Concept Project')}:</strong> Interactive demonstration showcase from dakshit.xyz.</div>
-      <div class="bti-btn-row">
-        <a class="bti-btn bti-btn--primary" href="${esc(project.liveUrl)}" target="_blank" rel="noopener noreferrer">Open Live Website</a>
-        <button type="button" class="bti-btn bti-btn--ghost" data-mclose>Return to Archive</button>
-      </div>
+      <div class="bti-modal__eyebrow">Origin Cabin · Creator Journal</div>
+      <h2>Verified Journey &amp; Builds</h2>
+      <p>Real milestones built and shipped inside this portfolio — zero fabricated history.</p>
+      <div class="bti-list">${rows}</div>
     `);
-    this.modalBody.querySelector('[data-mclose]')?.addEventListener('click', () => this.closeModal());
   }
 
-  public showWorkshopModal(config?: PortfolioConfig): void {
-    const services = (config?.services ?? [])
-      .map((s) => `<div class="bti-list-item"><strong>${esc(s.num)} · ${esc(s.title)}</strong><span>${esc(s.short)}</span></div>`)
-      .join('');
-    const tech = (config?.techStack ?? []).map((t) => `<li>${esc(t.name)}</li>`).join('');
+  public showWorkshopBuilderModal(config?: PortfolioConfig): void {
+    const email = config?.contact?.email ?? 'dakshitunoffical@gmail.com';
     this.openModal(`
-      <div class="bti-modal__eyebrow">Island 03 · The Workshop</div>
-      <h2>Craft, Code &amp; Services</h2>
-      <p>Verified capabilities behind every PixelhausGoat platform and interactive build.</p>
-      ${tech ? `<ul class="bti-tags">${tech}</ul>` : ''}
-      <div class="bti-list">${services || '<div class="bti-list-item"><strong>Custom Web &amp; Interactive UI</strong><span>Responsive sites, leaderboards, and creator platforms.</span></div>'}</div>
+      <div class="bti-modal__eyebrow">Island 03 · Interactive Studio</div>
+      <h2>Build Your Dream Website</h2>
+      <div class="bti-builder-grid">
+        <div class="bti-builder-form">
+          <div class="bti-field"><label for="wb-brand">Creator / Brand Name</label><input id="wb-brand" value="My Creator Hub"></div>
+          <div class="bti-field"><label for="wb-cat">Category</label>
+            <select id="wb-cat" class="bti-select bti-select--full">
+              <option>Creator Rewards Platform</option>
+              <option>Streaming &amp; Race Hub</option>
+              <option>Esports Battle Arena</option>
+              <option>Custom Interactive Portfolio</option>
+            </select>
+          </div>
+          <div class="bti-field"><label for="wb-pal">Palette</label>
+            <select id="wb-pal" class="bti-select bti-select--full">
+              <option value="#3DE0A8">Emerald Night</option>
+              <option value="#2077F8">Electric Blue</option>
+              <option value="#8B5CF6">Ultraviolet</option>
+              <option value="#FF5722">Arena Orange</option>
+              <option value="#FFE6A3">Champagne Gold</option>
+            </select>
+          </div>
+          <div class="bti-field"><label for="wb-lb">Leaderboard Style</label>
+            <select id="wb-lb" class="bti-select bti-select--full">
+              <option>Podium + Tabular Race</option>
+              <option>Minimal Live Ticker</option>
+              <option>Bracket Elimination Tree</option>
+            </select>
+          </div>
+        </div>
+        <div class="bti-builder-preview" id="wb-preview">
+          <div class="bti-preview-bar"><span id="wb-p-dot"></span><strong id="wb-p-name">My Creator Hub</strong></div>
+          <div class="bti-preview-hero">
+            <span id="wb-p-cat">Creator Rewards Platform</span>
+            <div class="bti-preview-lb" id="wb-p-lb">Podium + Tabular Race</div>
+          </div>
+        </div>
+      </div>
+      <div class="bti-field" style="margin-top:10px">
+        <label for="wb-brief">Editable Project Brief</label>
+        <textarea id="wb-brief" rows="4"></textarea>
+      </div>
       <div class="bti-btn-row">
+        <button type="button" class="bti-btn bti-btn--primary" id="wb-mail">Open Email Draft</button>
+        <button type="button" class="bti-btn bti-btn--ghost" id="wb-copy">Copy Brief</button>
+        <button type="button" class="bti-btn bti-btn--ghost" id="wb-dl">Download .md</button>
+      </div>
+    `);
+
+    const brandEl = this.modalBody.querySelector('#wb-brand') as HTMLInputElement;
+    const catEl = this.modalBody.querySelector('#wb-cat') as HTMLSelectElement;
+    const palEl = this.modalBody.querySelector('#wb-pal') as HTMLSelectElement;
+    const lbEl = this.modalBody.querySelector('#wb-lb') as HTMLSelectElement;
+    const briefEl = this.modalBody.querySelector('#wb-brief') as HTMLTextAreaElement;
+    const previewEl = this.modalBody.querySelector('#wb-preview') as HTMLElement;
+    const pDot = this.modalBody.querySelector('#wb-p-dot') as HTMLElement;
+    const pName = this.modalBody.querySelector('#wb-p-name') as HTMLElement;
+    const pCat = this.modalBody.querySelector('#wb-p-cat') as HTMLElement;
+    const pLb = this.modalBody.querySelector('#wb-p-lb') as HTMLElement;
+
+    const refresh = () => {
+      const col = palEl.value;
+      previewEl.style.borderColor = col;
+      pDot.style.background = col;
+      pName.textContent = brandEl.value || 'My Creator Hub';
+      pCat.textContent = catEl.value;
+      pLb.textContent = lbEl.value;
+      pLb.style.borderColor = col;
+      briefEl.value = `Project Brief — ${brandEl.value || 'Creator Hub'}\nCategory: ${catEl.value}\nAccent Palette: ${col}\nLeaderboard Design: ${lbEl.value}\n\nNotes: Custom interactive build inspired by dakshit.xyz.`;
+    };
+    [brandEl, catEl, palEl, lbEl].forEach((n) => n.addEventListener('input', refresh));
+    refresh();
+
+    this.modalBody.querySelector('#wb-copy')?.addEventListener('click', () => {
+      void navigator.clipboard?.writeText(briefEl.value).catch(() => {});
+      this.showToast('Project brief copied to clipboard.');
+    });
+    this.modalBody.querySelector('#wb-dl')?.addEventListener('click', () => {
+      const blob = new Blob([briefEl.value], { type: 'text/markdown' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'pixelhausgoat-project-brief.md';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      this.showToast('Downloaded pixelhausgoat-project-brief.md');
+    });
+    this.modalBody.querySelector('#wb-mail')?.addEventListener('click', () => {
+      window.location.href = `mailto:${email}?subject=${encodeURIComponent(`Dream Website Brief — ${brandEl.value || 'Enquiry'}`)}&body=${encodeURIComponent(briefEl.value)}`;
+      this.showToast(`Email draft opened for ${email}`);
+    });
+  }
+
+  public showPassportModal(save: IrisSaveData): void {
+    const coreFound = save.discoveredIslands.filter((id) => (CORE_ISLAND_IDS as readonly string[]).includes(id)).length;
+    const stateLabel = save.secretSeen ? 'Awakened' : save.lucidUnlocked ? 'Lucid Dreaming' : 'Exploring';
+    const achHtml = ACHIEVEMENTS.map((a) => {
+      const got = save.achievements.includes(a.id);
+      return `<div class="bti-ach ${got ? 'is-got' : ''}"><strong>${got ? '✦' : '○'} ${esc(a.title)}</strong><span>${esc(a.desc)}</span></div>`;
+    }).join('');
+    this.openModal(`
+      <div class="bti-modal__eyebrow">Dream Traveller Passport</div>
+      <h2>Traveller ${esc(save.travellerId)}</h2>
+      <div class="bti-passport-stats">
+        <div><strong>${coreFound}/5</strong><span>Islands</span></div>
+        <div><strong>${save.fragments.length}/5</strong><span>Fragments</span></div>
+        <div><strong>${save.memories.length}/${MEMORY_SPECS.length}</strong><span>Memories</span></div>
+        <div><strong>${save.realityShifts}</strong><span>Shifts</span></div>
+        <div><strong>${save.visits}</strong><span>Visits</span></div>
+      </div>
+      <p style="font-size:12.5px;color:#FFE6A3">State: <strong>${stateLabel}</strong> · Stored privately in localStorage (no account required).</p>
+      <div class="bti-ach-grid">${achHtml}</div>
+      <div class="bti-btn-row">
+        <button type="button" class="bti-btn bti-btn--primary" id="bti-pass-dl">Download Passport PNG</button>
         <button type="button" class="bti-btn bti-btn--ghost" data-mclose>Close</button>
       </div>
     `);
     this.modalBody.querySelector('[data-mclose]')?.addEventListener('click', () => this.closeModal());
+    this.modalBody.querySelector('#bti-pass-dl')?.addEventListener('click', () => {
+      const cv = document.createElement('canvas'); cv.width = 960; cv.height = 540;
+      const ctx = cv.getContext('2d')!;
+      const bg = ctx.createLinearGradient(0, 0, 960, 540);
+      bg.addColorStop(0, '#040912'); bg.addColorStop(0.55, '#0B241E'); bg.addColorStop(1, '#080F21');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 960, 540);
+      ctx.strokeStyle = 'rgba(120,220,232,0.55)'; ctx.lineWidth = 4; ctx.strokeRect(28, 28, 904, 484);
+      ctx.fillStyle = '#78DCE8'; ctx.font = '600 18px monospace'; ctx.fillText('BEYOND THE IRIS · DREAM PASSPORT', 64, 92);
+      ctx.fillStyle = '#E4F5FF'; ctx.font = '700 44px sans-serif'; ctx.fillText(`TRAVELLER ${save.travellerId}`, 64, 158);
+      ctx.fillStyle = '#FFE6A3'; ctx.font = '500 22px sans-serif'; ctx.fillText(`Status: ${stateLabel}`, 64, 204);
+      const stats = [
+        `Islands Discovered: ${coreFound}/5`,
+        `Iris Fragments: ${save.fragments.length}/5`,
+        `Memories Found: ${save.memories.length}/${MEMORY_SPECS.length}`,
+        `Reality Shifts: ${save.realityShifts}`,
+        `Achievements: ${save.achievements.length}/${ACHIEVEMENTS.length}`,
+      ];
+      ctx.fillStyle = '#E4F5FF'; ctx.font = '500 20px monospace';
+      stats.forEach((line, i) => ctx.fillText(line, 64, 282 + i * 38));
+      ctx.fillStyle = 'rgba(228,245,255,0.5)'; ctx.font = '16px sans-serif'; ctx.fillText('dakshit.xyz — A universe hidden in a single glance.', 64, 478);
+      const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = `dream-passport-${save.travellerId.replace('#', '')}.png`; a.click();
+      this.showToast('Passport PNG downloaded.');
+    });
   }
 
   public showWishingWellModal(config?: PortfolioConfig): void {
@@ -615,72 +807,69 @@ export class DreamUI {
     const igHandle = config?.contact?.instagramHandle ?? '@pixelhausgoat';
     this.openModal(`
       <div class="bti-modal__eyebrow">Island 04 · The Wishing Well</div>
-      <h2>Send a Message to the Sky</h2>
-      <p>Leave a thought or project brief. Opening your email draft or copying it releases a glowing star upward into the sky.</p>
-      <div class="bti-note"><strong>Direct Delivery:</strong> No fake backend stores wishes. Your brief opens directly in your email client (<strong>${esc(email)}</strong>) or copies cleanly to your clipboard.</div>
-      <div class="bti-field">
-        <label for="bti-wish-name">Your Name / Brand</label>
-        <input id="bti-wish-name" type="text" placeholder="e.g. Alex / Streamer">
-      </div>
-      <div class="bti-field">
-        <label for="bti-wish-msg">Message or Project Idea</label>
-        <textarea id="bti-wish-msg" rows="3" placeholder="Tell me what you'd like to build or leave a quiet wish..."></textarea>
-      </div>
+      <h2>Leave a Wish</h2>
+      <p style="color:#FFE6A3"><em>&ldquo;Some wishes become stars. Others become extraordinary projects. Leave yours here.&rdquo;</em></p>
+      <div class="bti-note"><strong>Direct Delivery:</strong> Opening your email draft or copying it releases a glowing lantern upward into the sky. No fake server stores wishes (<strong>${esc(email)}</strong>).</div>
+      <div class="bti-field"><label for="bti-wish-name">Your Name / Brand</label><input id="bti-wish-name" type="text" placeholder="e.g. Alex / Streamer"></div>
+      <div class="bti-field"><label for="bti-wish-msg">Message or Project Idea</label><textarea id="bti-wish-msg" rows="3" placeholder="Tell me what you'd like to build or leave a quiet wish..."></textarea></div>
       <div class="bti-btn-row">
-        <button type="button" class="bti-btn bti-btn--primary" id="bti-wish-mail">Open Email &amp; Release Star</button>
-        <button type="button" class="bti-btn bti-btn--ghost" id="bti-wish-copy">Copy Brief &amp; Release Star</button>
+        <button type="button" class="bti-btn bti-btn--primary" id="bti-wish-mail">Open Email &amp; Release Lantern</button>
+        <button type="button" class="bti-btn bti-btn--ghost" id="bti-wish-copy">Copy &amp; Release Lantern</button>
       </div>
-      <p style="font-size:12px;margin-top:12px;">Or message <a href="${esc(ig)}" target="_blank" rel="noopener noreferrer" style="color:#78DCE8">${esc(igHandle)}</a> on Instagram.</p>
+      <p style="font-size:12px;margin-top:12px;">Or message <a href="${esc(ig)}" target="_blank" rel="noopener noreferrer" style="color:#78DCE8">${esc(igHandle)}</a>.</p>
     `);
-
-    const getVals = () => {
-      const name = (this.modalBody.querySelector('#bti-wish-name') as HTMLInputElement).value.trim() || 'Dreamer';
-      const msg = (this.modalBody.querySelector('#bti-wish-msg') as HTMLTextAreaElement).value.trim();
-      return { name, msg };
-    };
+    const getVals = () => ({
+      name: (this.modalBody.querySelector('#bti-wish-name') as HTMLInputElement).value.trim() || 'Dreamer',
+      msg: (this.modalBody.querySelector('#bti-wish-msg') as HTMLTextAreaElement).value.trim(),
+    });
     this.modalBody.querySelector('#bti-wish-mail')?.addEventListener('click', () => {
       const { name, msg } = getVals();
-      if (msg.length < 4) {
-        this.showToast('Write a brief line before releasing your wish.');
-        return;
-      }
+      if (msg.length < 4) { this.showToast('Write a brief line before releasing your lantern.'); return; }
       this.callbacks.onWishAction('mailto', name, msg);
     });
     this.modalBody.querySelector('#bti-wish-copy')?.addEventListener('click', () => {
       const { name, msg } = getVals();
-      if (msg.length < 4) {
-        this.showToast('Write a brief line before copying.');
-        return;
-      }
+      if (msg.length < 4) { this.showToast('Write a brief line before copying.'); return; }
       this.callbacks.onWishAction('copy', name, msg);
+    });
+  }
+
+  public showInfiniteLoopModal(): void {
+    this.openModal(`
+      <div class="bti-modal__eyebrow">Secret Ending 04 · The Infinite Loop</div>
+      <h2>A Dream Inside a Dream</h2>
+      <p>Inside the miniature screen of The Workshop rests another emerald eye — looking straight back at you inside the same night sky.</p>
+      <div class="bti-loop-frame">
+        <div class="bti-loop-eye"></div>
+        <span>dakshit.xyz — Recursion paused cleanly to protect your device.</span>
+      </div>
+      <div class="bti-btn-row">
+        <button type="button" class="bti-btn bti-btn--primary" data-mclose>Stay Here</button>
+        <button type="button" class="bti-btn bti-btn--ghost" id="bti-loop-wake">Wake Up to Homepage</button>
+      </div>
+    `);
+    this.modalBody.querySelector('[data-mclose]')?.addEventListener('click', () => this.closeModal());
+    this.modalBody.querySelector('#bti-loop-wake')?.addEventListener('click', () => {
+      this.closeModal();
+      this.callbacks.onInfiniteLoopWake();
     });
   }
 
   public showUnknownDoorModal(collectedIds: string[]): void {
     const missing = FRAGMENT_IDS.filter((id) => !collectedIds.includes(id));
     this.openModal(`
-      <div class="bti-modal__eyebrow">Island 05 · The Unknown</div>
+      <div class="bti-modal__eyebrow">Island 05 · The Forgotten Realm</div>
       <h2>The Five-Socket Iris Seal</h2>
-      <p>${collectedIds.length} of ${FRAGMENT_IDS.length} segments burn dimly. Gather the remaining fragments to open the gate.</p>
+      <p>${collectedIds.length} of ${FRAGMENT_IDS.length} segments burn. Each fragment restores another piece of this realm.</p>
       <div class="bti-list">
         ${missing.map((id) => `<div class="bti-list-item"><strong>${esc(FRAGMENT_CLUES[id].name)}</strong><span>${esc(FRAGMENT_CLUES[id].clue)}</span></div>`).join('')}
       </div>
     `);
   }
 
-  public showSanctuaryModal(config?: PortfolioConfig): void {
-    const owner = config?.brand?.owner ?? 'Dakshit Bhandari';
-    this.openModal(`
-      <div class="bti-modal__eyebrow">Sanctuary Unlocked · 5 / 5 Iris Segments</div>
-      <h2>The Lucid Sanctuary</h2>
-      <p>You found every fragment behind the waterfall, the archives, the backwards clock, and the quiet orbit of the astronaut.</p>
-      <p>Most visitors never look closely at the eye. Thank you for exploring what lives behind mine — curiosity is where every unforgettable build starts.</p>
-      <div class="bti-note"><strong>— ${esc(owner)} (PixelhausGoat)</strong><br/>Pixels That Hit Different.</div>
-      <div class="bti-btn-row">
-        <button type="button" class="bti-btn bti-btn--primary" data-mclose>Stay in the Sanctuary</button>
-      </div>
-    `);
-    this.modalBody.querySelector('[data-mclose]')?.addEventListener('click', () => this.closeModal());
+  public showAtmosphereLabel(id: AtmosphereId): void {
+    const label = ATMOSPHERE_PRESETS[id]?.label || 'Midnight';
+    this.showToast(`Atmosphere: ${label}`);
   }
 
   public dispose(): void {

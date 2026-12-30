@@ -510,6 +510,7 @@ export function createDreamSkyMaterial(moonDir: THREE.Vector3): THREE.ShaderMate
       uAmber: { value: new THREE.Color('#D98F4E') },
       uFragmentRatio: { value: 0 },
       uDesaturate: { value: 0 },
+      uParallel: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldDir;
@@ -520,7 +521,7 @@ export function createDreamSkyMaterial(moonDir: THREE.Vector3): THREE.ShaderMate
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uFragmentRatio, uDesaturate;
+      uniform float uTime, uFragmentRatio, uDesaturate, uParallel;
       uniform vec3 uMoonDir, uDeepSpace, uMidnight, uEmerald, uMoonlight, uCyan, uJade, uGold, uSapphire, uAmber;
       varying vec3 vWorldDir;
 
@@ -567,6 +568,12 @@ export function createDreamSkyMaterial(moonDir: THREE.Vector3): THREE.ShaderMate
         col += uCyan * pow(md, 5.2) * 0.1;
         col += uGold * pow(md, 22.0) * (0.05 + uFragmentRatio * 0.1);
 
+        // Parallel universe ("The Other Side") crimson-obsidian atmospheric tint
+        if (uParallel > 0.01) {
+          vec3 crimson = vec3(0.42, 0.05, 0.12);
+          col = mix(col, mix(vec3(0.03, 0.01, 0.03), crimson, horizon * 0.8 + nDust * bandMask * 0.6), uParallel);
+        }
+
         // Triangular screen-space dithering eliminates 8-bit concentric banding!
         float dither = (hash(gl_FragCoord.xy) + hash(gl_FragCoord.xy + 19.3) - 1.0) * 0.014;
         col += dither;
@@ -592,6 +599,7 @@ export function createCrescentPlanetMaterial(): THREE.ShaderMaterial {
       uFragmentRatio: { value: 0 },
       uDesaturate: { value: 0 },
       uPupilMorph: { value: 0 },
+      uParallel: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormal; varying vec3 vViewPos; varying vec2 vUv;
@@ -603,7 +611,7 @@ export function createCrescentPlanetMaterial(): THREE.ShaderMaterial {
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uLightDir, uLitColor, uAtmoColor, uGoldTint;
-      uniform float uFragmentRatio, uDesaturate, uPupilMorph;
+      uniform float uFragmentRatio, uDesaturate, uPupilMorph, uParallel;
       varying vec3 vNormal, vViewPos; varying vec2 vUv;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(41.1, 289.7))) * 43758.5453); }
       float noise(vec2 p) {
@@ -618,6 +626,13 @@ export function createCrescentPlanetMaterial(): THREE.ShaderMaterial {
         float rim = pow(1.0 - max(dot(n, v), 0.0), 3.6);
         vec3 lit = mix(uLitColor, uGoldTint, uFragmentRatio * 0.35 + swirl * 0.4) * bands;
         vec3 col = mix(vec3(0.02, 0.04, 0.09), lit, crescent) + uAtmoColor * rim * (0.28 + crescent * 0.65);
+
+        // Parallel universe crimson eclipse moon
+        if (uParallel > 0.01) {
+          vec3 darkCore = vec3(0.04, 0.005, 0.015);
+          vec3 ring = vec3(0.95, 0.16, 0.24) * rim * 1.45;
+          col = mix(col, darkCore + ring, uParallel);
+        }
 
         // Secret Ending: moon subtly morphs into a watching emerald-gold pupil!
         if (uPupilMorph > 0.01) {
@@ -941,19 +956,23 @@ export function createFlowerMaterial(): THREE.ShaderMaterial {
       uDesaturate: { value: 0 },
       uCollapse: { value: 0 },
       uAscend: { value: 0 },
+      uBloomWave: { value: 0 },
+      uParallel: { value: 0 },
     },
     vertexShader: /* glsl */ `
-      uniform float uTime, uPixelRatio, uMaxPx, uCollapse, uAscend;
+      uniform float uTime, uPixelRatio, uMaxPx, uCollapse, uAscend, uBloomWave, uParallel;
       uniform vec3 uPlayerPos;
       attribute vec3 aColor; attribute float aSeed, aSize;
       varying vec3 vColor; varying float vGlow; varying float vNearFade;
       void main() {
-        vColor = aColor;
+        vColor = mix(aColor, vec3(0.95, 0.18, 0.34), uParallel * 0.85);
         vec3 wp = position;
         float d = length(wp.xz - uPlayerPos.xz);
         float stepGlow = smoothstep(4.8, 0.9, d) * step(abs(wp.y - uPlayerPos.y), 2.8);
         float twinkle = 0.55 + 0.45 * sin(uTime * 1.9 + aSeed * 23.0);
-        vGlow = 0.48 + twinkle * 0.42 + stepGlow * 0.9 + uAscend * 0.85;
+        float waveDist = abs(length(wp.xz) - uBloomWave * 140.0);
+        float bloom = exp(-waveDist * waveDist * 0.008) * step(0.01, uBloomWave) * 1.5;
+        vGlow = 0.48 + twinkle * 0.42 + stepGlow * 0.9 + uAscend * 0.85 + bloom;
         wp.y += sin(uTime * 1.2 + aSeed * 15.0) * 0.025 + uAscend * uAscend * (14.0 + aSeed * 38.0);
         wp = mix(wp, vec3(0.0, 12.0, -45.0), uCollapse * uCollapse);
         vec4 mv = modelViewMatrix * vec4(wp, 1.0);
@@ -989,37 +1008,39 @@ export function createWaterfallMaterial(): THREE.ShaderMaterial {
       uTime: { value: 0 },
       uFreeze: { value: 0 },
       uFrozenTime: { value: 0 },
+      uReverse: { value: 0 },
       uCyan: { value: new THREE.Color('#78DCE8') },
       uMoon: { value: new THREE.Color('#E4F5FF') },
       uDeep: { value: new THREE.Color('#0E2F42') },
       uDesaturate: { value: 0 },
     },
     vertexShader: /* glsl */ `
-      uniform float uTime, uFreeze, uFrozenTime; varying vec2 vUv;
+      uniform float uTime, uFreeze, uFrozenTime, uReverse; varying vec2 vUv;
       void main() {
         vUv = uv;
-        float wt = mix(uTime, uFrozenTime, uFreeze);
+        float wt = mix(uTime, uFrozenTime, uFreeze) * (1.0 - 2.0 * uReverse);
         vec3 p = position;
         p.z += sin(vUv.y * 8.0 + wt * 2.8) * 0.08 * (1.0 - vUv.y);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uFreeze, uFrozenTime, uDesaturate; uniform vec3 uCyan, uMoon, uDeep; varying vec2 vUv;
+      uniform float uTime, uFreeze, uFrozenTime, uReverse, uDesaturate; uniform vec3 uCyan, uMoon, uDeep; varying vec2 vUv;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
         vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
       }
       void main() {
-        float wt = mix(uTime, uFrozenTime, uFreeze);
+        float wt = mix(uTime, uFrozenTime, uFreeze) * (1.0 - 2.0 * uReverse);
         vec2 s1 = vec2(vUv.x * 7.5, vUv.y * 2.2 + wt * 1.45);
         vec2 s2 = vec2(vUv.x * 16.0 + 2.1, vUv.y * 4.4 + wt * 2.35);
         float streak = noise(s1) * 0.6 + noise(s2) * 0.4;
         float foamTop = smoothstep(0.84, 1.0, vUv.y);
         float foamBot = smoothstep(0.24, 0.0, vUv.y);
         float edgeFade = smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
-        vec3 col = mix(uDeep, uCyan * 0.9, smoothstep(0.18, 0.82, streak));
+        vec3 baseCyan = mix(uCyan, vec3(0.95, 0.22, 0.34), uReverse * 0.68);
+        vec3 col = mix(uDeep, baseCyan * 0.9, smoothstep(0.18, 0.82, streak));
         col = mix(col, uMoon * 0.96, clamp(foamTop * 0.8 + foamBot * 0.65 + pow(streak, 2.6) * 0.28 + uFreeze * 0.22, 0.0, 0.95));
         float alpha = (0.36 + streak * 0.34 + uFreeze * 0.14) * smoothstep(1.0, 0.72, vUv.y) * smoothstep(0.0, 0.14, vUv.y) * edgeFade;
         float lum = dot(col, vec3(0.299, 0.587, 0.114));

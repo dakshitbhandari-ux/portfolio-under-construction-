@@ -367,6 +367,42 @@ export class DreamAudioEngine {
     this.playChime([329.63, 440.0, 554.37, 659.25, 880.0]);
   }
 
+  public playLumiChime(): void {
+    this.playChime([783.99, 1046.5, 1318.5]);
+  }
+
+  public playEventCue(kind: string): void {
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    if (kind === 'the-eclipse' || kind === 'sleeping-giant') {
+      this.playPortalWhoosh(false);
+    } else if (kind === 'meteor-shower' || kind === 'cosmic-bloom') {
+      this.playChime([523.25, 659.25, 783.99, 1174.66]);
+    } else if (kind === 'frozen-time') {
+      this.playChime([659.25, 493.88, 392.0]);
+    }
+  }
+
+  public setParallelMode(otherSide: boolean): void {
+    if (!this.ctx) return;
+    const targetDetune = otherSide ? -280 : 0;
+    const now = this.ctx.currentTime;
+    this.oscillators.forEach((o, i) => {
+      try {
+        o.detune.setTargetAtTime(targetDetune + (i - 2.5) * (otherSide ? -6 : 4.5), now, 0.65);
+      } catch {}
+    });
+  }
+
+  public setUnderwaterFilter(under: boolean): void {
+    this.ambientNodes.forEach((n) => {
+      if (n instanceof BiquadFilterNode && n.type === 'lowpass' && this.ctx) {
+        try {
+          n.frequency.setTargetAtTime(under ? 260 : 540, this.ctx.currentTime, 0.35);
+        } catch {}
+      }
+    });
+  }
+
   private schedulePiano(): void {
     // Soft atmospheric felt-piano notes floating gently across Dmaj9 / Bm9 / F#m9
     const scale = [220.0, 277.18, 329.63, 369.99, 440.0, 493.88, 554.37, 659.25];
