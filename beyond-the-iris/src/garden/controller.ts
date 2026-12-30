@@ -90,7 +90,13 @@ export class ForgottenGardenController {
   private bellRungOnce = false;
   private ridgeChimePlayed = false;
   private fpsSamples: number[] = [];
-  private dprCap = 2;
+  private dprCap = 1.6;
+  private dprScale = 1.0;
+  private dprEvalCooldown = 0;
+  private sceneCompiled = false;
+  private loopRunning = false;
+  private camFrustum = new THREE.Frustum();
+  private camProjScreenMat = new THREE.Matrix4();
 
   private rafId = 0;
   private lastTime = performance.now();
@@ -125,7 +131,7 @@ export class ForgottenGardenController {
     this.opts = opts;
     const isMobile = window.innerWidth <= 820 || window.matchMedia('(pointer: coarse)').matches;
     this.quality = isMobile ? 'medium' : 'high';
-    this.dprCap = this.quality === 'high' ? 1.85 : 1.5;
+    this.dprCap = this.quality === 'high' ? 1.6 : 1.35;
 
     this.audio = new GardenAudio(Boolean(opts.initialMuted));
     this.shared = createSharedUniforms();
@@ -305,6 +311,7 @@ export class ForgottenGardenController {
   }
 
   private async bootstrap(): Promise<void> {
+    const yieldFrame = () => new Promise<void>((r) => window.setTimeout(r, 0));
     try {
       const assets = await loadGardenAssets(this.renderer, this.opts.assetBase ?? './');
       if (this.disposed) {
@@ -349,6 +356,9 @@ export class ForgottenGardenController {
         });
       }
 
+      await yieldFrame();
+      if (this.disposed) return;
+
       // 1. Exact 120×90 m terrain mesh from Valley-Layout.glb heightmap!
       const isLow = this.quality === 'low';
       const segX = isLow ? 96 : 160;
@@ -374,10 +384,16 @@ export class ForgottenGardenController {
       this.terrainMesh.receiveShadow = true;
       this.scene.add(this.terrainMesh);
 
+      await yieldFrame();
+      if (this.disposed) return;
+
       // 2. Hero Flower Garden (15×15m benchmark around Waypoint 01!)
       this.garden = buildFlowerGarden(assets, this.shared, isLow);
       this.scene.add(this.garden.group);
       this.colliders.push(...this.garden.colliders);
+
+      await yieldFrame();
+      if (this.disposed) return;
 
       // 3. Bicycle & animated cyclist intro rig
       this.ride = createBicycleAndRider(this.scene, assets.terrain);
@@ -392,13 +408,22 @@ export class ForgottenGardenController {
       this.scene.add(this.valleyTrees.group);
       this.colliders.push(...this.valleyTrees.colliders);
 
+      await yieldFrame();
+      if (this.disposed) return;
+
       // 5. Whispering Forest, Forgotten Cottage, Mirror Lake & Ancient Tree, Edge of Dreams
       this.forest = buildForest(assets, this.shared, isLow);
       this.scene.add(this.forest.group);
 
+      await yieldFrame();
+      if (this.disposed) return;
+
       this.cottage = buildCottage(assets, this.shared, isLow);
       this.scene.add(this.cottage.group);
       this.colliders.push(...this.cottage.colliders);
+
+      await yieldFrame();
+      if (this.disposed) return;
 
       this.lakeAndTree = buildLakeAndTree(assets, this.shared, isLow);
       this.scene.add(this.lakeAndTree.group);
@@ -410,22 +435,56 @@ export class ForgottenGardenController {
       // Position player at Waypoint 01 spawn on exact terrain surface
       this.playerPos.set(GARDEN_SPAWN.x, assets.terrain.getHeight(GARDEN_SPAWN.x, GARDEN_SPAWN.z), GARDEN_SPAWN.z);
 
-      // Compile shaders & warm one frame before firing onReady!
-      this.renderer.compile(this.scene, this.camera);
+      await yieldFrame();
+      if (this.disposed) return;
+
+      // Non-blocking async shader compile (uses KHR_parallel_shader_compile so iris dive never freezes!)
+      const anyRenderer = this.renderer as THREE.WebGLRenderer & {
+        compileAsync?: (s: THREE.Object3D, c: THREE.Camera) => Promise<void>;
+      };
+      if (typeof anyRenderer.compileAsync === 'function') {
+        await anyRenderer.compileAsync(this.scene, this.camera);
+      } else {
+        this.renderer.compile(this.scene, this.camera);
+      }
+      if (this.disposed) return;
+
+      this.sceneCompiled = true;
+      // IMPORTANT: Do NOT run a competing 60fps background render loop while the iris dive is playing!
+      // Start the loop only when presentWorld() reveals the scene (or immediately if silentMount is false).
       this.opts.onReady?.();
-      this.lastTime = performance.now();
-      this.tick(this.lastTime);
+      if (this.presented && !this.loopRunning) {
+        this.startRenderLoop();
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err || 'Garden load error');
       this.opts.onFatalError?.('renderer-init-error', msg);
     }
   }
 
+  private startRenderLoop(): void {
+    if (this.loopRunning || this.disposed) return;
+    this.loopRunning = true;
+    // Pose camera on frame 0 and warm-upload GPU buffers right as the golden bloom reveals the scene
+    if (this.rideActive && this.ride) {
+      this.ride.applyRideFrame(0, this.camera);
+    } else {
+      this.camera.position.set(this.playerPos.x, this.playerPos.y + WORLD_EYE_HEIGHT, this.playerPos.z);
+      this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    }
+    this.sunLight.target.position.set(this.camera.position.x, this.playerPos.y, this.camera.position.z - 4);
+    this.sunLight.position.copy(this.sunLight.target.position).addScaledVector(this.shared.uSunDir.value, 36);
+    if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
+    if (this.composer && this.quality !== 'low') this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
+
+    this.lastTime = performance.now();
+    this.rafId = window.requestAnimationFrame((t) => this.tick(t));
+  }
+
   public presentWorld(): void {
     if (this.presented || this.disposed) return;
     this.presented = true;
-    this.ui.setPresented(true);
-    this.audio.init();
 
     // Respect reduced motion: gentle crossfade straight to standing walk at Waypoint 01!
     if (this.opts.reducedMotion) {
@@ -437,6 +496,12 @@ export class ForgottenGardenController {
       this.ride?.setRideVisible(true);
       this.audio.setRideActive(true);
     }
+
+    if (this.sceneCompiled) {
+      this.startRenderLoop();
+    }
+    this.ui.setPresented(true);
+    this.audio.init();
   }
 
   private finishRide(): void {
@@ -464,7 +529,8 @@ export class ForgottenGardenController {
 
   private setQuality(q: QualityPreset): void {
     this.quality = q;
-    this.dprCap = q === 'high' ? 1.85 : q === 'medium' ? 1.5 : 1.0;
+    this.dprCap = q === 'high' ? 1.6 : q === 'medium' ? 1.35 : 1.0;
+    this.dprScale = 1.0;
     this.onResize();
     if (this.bloomPass) this.bloomPass.enabled = q !== 'low';
     this.renderer.shadowMap.enabled = q !== 'low';
@@ -486,20 +552,21 @@ export class ForgottenGardenController {
     if (!dest || !this.assets) return;
     this.seatedMode = 'none';
     this.lakeAndTree?.setRisingLeaves(false);
-    this.playerPos.set(dest.x, this.assets.terrain.getHeight(dest.x, dest.z), dest.z);
+    // Thoughtful arrival vantage points along the trail framing each landmark cleanly
+    const stopPoses: Record<number, { x: number; z: number; yaw: number; pitch: number }> = {
+      1: { x: dest.x, z: dest.z, yaw: 1.04, pitch: -0.04 },
+      2: { x: dest.x, z: dest.z, yaw: 0.98, pitch: -0.02 },
+      3: { x: -34.0, z: -25.4, yaw: 0.0, pitch: 0.02 },
+      4: { x: dest.x, z: dest.z, yaw: -Math.PI * 0.5, pitch: -0.10 },
+      5: { x: 22.8, z: -31.8, yaw: -2.35, pitch: 0.08 },
+      6: { x: 46.8, z: 1.6, yaw: -Math.PI * 0.5, pitch: 0.03 },
+    };
+    const pose = stopPoses[id] ?? { x: dest.x, z: dest.z, yaw: 0, pitch: -0.04 };
+    this.playerPos.set(pose.x, this.assets.terrain.getHeight(pose.x, pose.z), pose.z);
     this.playerVel.x = this.playerVel.y = this.playerVel.z = 0;
     this.grounded = true;
-    // Aim camera thoughtfully toward each destination's focal landmark
-    const lookAngles: Record<number, number> = {
-      1: 1.04,
-      2: 1.15,
-      3: 0.0,
-      4: -Math.PI * 0.5,
-      5: Math.PI,
-      6: -Math.PI * 0.5,
-    };
-    this.yaw = lookAngles[id] ?? 0;
-    this.pitch = -0.04;
+    this.yaw = pose.yaw;
+    this.pitch = pose.pitch;
     this.activeZoneId = id;
     this.ui.setZone(dest.id, dest.label, dest.subtitle);
   }
@@ -884,6 +951,16 @@ export class ForgottenGardenController {
       }
     }
 
+    // Closed cottage front door collision (blocks walking through closed wooden door at [-34, -30.3]!)
+    if (this.cottage && !this.cottage.isDoorOpen()) {
+      const ddx = nx - (-34.0);
+      const ddz = nz - (-30.3);
+      if (Math.abs(ddx) < 0.72 && Math.abs(ddz) < 0.44) {
+        nz = this.playerPos.z >= -30.3 ? -29.86 : -30.74;
+        this.playerVel.z = 0;
+      }
+    }
+
     // Simplified collision cylinders (tree trunks & cottage walls)
     for (const c of this.colliders) {
       const dx = nx - c.x;
@@ -947,6 +1024,19 @@ export class ForgottenGardenController {
     if (this.presented && dt > 0) {
       this.fpsSamples.push(1 / dt);
       if (this.fpsSamples.length > 60) this.fpsSamples.shift();
+      // Gentle adaptive pixel-ratio governor to keep high-DPI laptops locked at smooth 60 FPS
+      this.dprEvalCooldown += dt;
+      if (this.dprEvalCooldown >= 1.4 && this.fpsSamples.length >= 30) {
+        this.dprEvalCooldown = 0;
+        const avg = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
+        if (avg < 46 && this.dprScale > 0.72) {
+          this.dprScale = Math.max(0.72, Number((this.dprScale - 0.12).toFixed(2)));
+          this.applyCurrentDpr();
+        } else if (avg > 57 && this.dprScale < 1.0) {
+          this.dprScale = Math.min(1.0, Number((this.dprScale + 0.08).toFixed(2)));
+          this.applyCurrentDpr();
+        }
+      }
     }
 
     this.shared.uTime.value = this.elapsed;
@@ -990,11 +1080,17 @@ export class ForgottenGardenController {
     this.ridge?.update(this.elapsed, dt, this.playerPos);
     this.evaluateInteraction();
 
-    // Update Mirror Lake planar reflection when player is reasonably close or looking at lake
-    if (this.lakeAndTree && this.assets) {
+    // Update Mirror Lake planar reflection STRICTLY when near the lake (< 28m) AND water is inside camera frustum!
+    // (Prevents rendering the whole scene twice during the cycling intro & Flower Garden 45m away!)
+    if (this.lakeAndTree && this.assets && this.quality !== 'low') {
       const distLake = Math.hypot(this.camera.position.x - 7, this.camera.position.z + 10);
-      if (distLake < 48) {
-        this.lakeAndTree.renderReflection(this.renderer, this.scene, this.camera);
+      if (distLake < 28) {
+        this.camera.updateMatrixWorld();
+        this.camProjScreenMat.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+        this.camFrustum.setFromProjectionMatrix(this.camProjScreenMat);
+        if (this.camFrustum.intersectsObject(this.lakeAndTree.waterMesh)) {
+          this.lakeAndTree.renderReflection(this.renderer, this.scene, this.camera, this.garden?.group ?? null);
+        }
       }
     }
 
@@ -1005,15 +1101,22 @@ export class ForgottenGardenController {
     }
   }
 
+  private applyCurrentDpr(): void {
+    const w = window.innerWidth;
+    const h = Math.max(1, window.innerHeight);
+    const pr = Math.max(0.75, Math.min(window.devicePixelRatio || 1, this.dprCap) * this.dprScale);
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(w, h);
+    this.composer?.setSize(w, h);
+    this.bloomPass?.setSize(w, h);
+  }
+
   private onResize(): void {
     const w = window.innerWidth;
     const h = Math.max(1, window.innerHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.dprCap));
-    this.renderer.setSize(w, h);
-    this.composer?.setSize(w, h);
-    this.bloomPass?.setSize(w, h);
+    this.applyCurrentDpr();
   }
 
   private leave(sawSecret = false): void {

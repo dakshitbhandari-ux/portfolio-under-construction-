@@ -399,17 +399,20 @@ export function createBicycleAndRider(
     const cz = pt.z - pt.tz * camBack + rightZ * camRight;
     const cy = terrain.getHeight(cx, cz) + 1.56 - behind * 0.08;
 
-    // Subtle oak-trunk wipe cue in final 0.5s smoothly blending into first-person spawn at [-9, 1.6+y, 32]!
-    const cutMix = smoothstep(0.84, 1.0, p);
+    // Seamless arrival blend into exact GARDEN_SPAWN [-9, 1.6+y, 32], yaw = 1.04, pitch = -0.04 (zero camera snap!)
+    const cutMix = smoothstep(0.82, 1.0, p);
     const spawnY = terrain.getHeight(-9.0, 32.0) + 1.6;
     camera.position.set(
       THREE.MathUtils.lerp(cx, -9.0, cutMix),
       THREE.MathUtils.lerp(cy, spawnY, cutMix),
       THREE.MathUtils.lerp(cz, 32.0, cutMix)
     );
-    const lookX = THREE.MathUtils.lerp(pt.x + pt.tx * 2.2, -11.5, cutMix);
-    const lookZ = THREE.MathUtils.lerp(pt.z + pt.tz * 2.2, 29.8, cutMix);
-    const lookY = THREE.MathUtils.lerp(pt.y + 1.15, spawnY - 0.12, cutMix);
+    const spawnTargetX = -9.0 - Math.sin(1.04) * Math.cos(-0.04) * 4.0;
+    const spawnTargetY = spawnY + Math.sin(-0.04) * 4.0;
+    const spawnTargetZ = 32.0 - Math.cos(1.04) * Math.cos(-0.04) * 4.0;
+    const lookX = THREE.MathUtils.lerp(pt.x + pt.tx * 2.2, spawnTargetX, cutMix);
+    const lookZ = THREE.MathUtils.lerp(pt.z + pt.tz * 2.2, spawnTargetZ, cutMix);
+    const lookY = THREE.MathUtils.lerp(pt.y + 1.15, spawnTargetY, cutMix);
     camera.lookAt(lookX, lookY, lookZ);
     camera.fov = THREE.MathUtils.lerp(50, 56, cutMix);
     camera.updateProjectionMatrix();

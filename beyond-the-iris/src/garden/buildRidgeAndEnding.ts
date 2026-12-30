@@ -92,7 +92,28 @@ export function buildRidgeAndEnding(
   makeRidgeArc(242, 520, 2, 56, '#3e4f62', 6.8, 0.50, 18.0);
   makeRidgeArc(310, 620, 6, 72, '#536275', 9.2, 0.62, 16.0);
 
-  // 2. Sea of Clouds gently rolling below the east mountain viewpoint!
+  // 2. Eastern forested ridge drop-off + sweeping billowy Sea of Clouds (eliminates flat terrain cutoff!)
+  const cliffSlopeGeo = trG(new THREE.PlaneGeometry(86, 170, 20, 24));
+  cliffSlopeGeo.rotateX(-Math.PI * 0.5);
+  const cPos = cliffSlopeGeo.attributes.position;
+  for (let i = 0; i < cPos.count; i++) {
+    const lx = cPos.getX(i); // -43..+43 -> world x 57..143
+    const lz = cPos.getZ(i);
+    const t = (lx + 43) / 86;
+    const baseRim = assets.terrain.getHeight(58.5, Math.max(-44, Math.min(44, lz))) - 0.35;
+    const drop = baseRim * (1 - t) - t * t * 22.0 + Math.sin(lz * 0.14 + t * 5.0) * 0.85 * t;
+    cPos.setY(i, drop);
+  }
+  cliffSlopeGeo.computeVertexNormals();
+  const cliffSlopeMat = trM(new THREE.MeshStandardMaterial({
+    color: 0x1d2618,
+    roughness: 0.96,
+    metalness: 0.0,
+  }));
+  const cliffSlope = new THREE.Mesh(cliffSlopeGeo, cliffSlopeMat);
+  cliffSlope.position.set(100, 0, 0);
+  group.add(cliffSlope);
+
   const cloudMat = trM(new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -102,23 +123,32 @@ export function buildRidgeAndEnding(
       uniform float uTime; varying vec2 vUv;
       float ch(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float cn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(ch(i),ch(i+vec2(1,0)),f.x),mix(ch(i+vec2(0,1)),ch(i+vec2(1,1)),f.x),f.y); }
-      float cfbm(vec2 p){ float v=0.0, a=0.5; for(int i=0;i<4;i++){ v+=a*cn(p); p*=2.05; a*=0.5; } return v; }
+      float cfbm(vec2 p){ float v=0.0, a=0.5; for(int i=0;i<4;i++){ v+=a*cn(p); p*=2.04; a*=0.5; } return v; }
       void main(){
-        vec2 uv = vUv * 5.0 + vec2(uTime * 0.018, uTime * 0.008);
-        float d = cfbm(uv);
-        float edge = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.72, vUv.x) * smoothstep(0.0, 0.2, vUv.y) * smoothstep(1.0, 0.8, vUv.y);
-        float alpha = smoothstep(0.32, 0.78, d) * edge * 0.62;
-        vec3 col = mix(vec3(0.76, 0.74, 0.72), vec3(0.98, 0.90, 0.76), smoothstep(0.35, 0.82, d));
+        vec2 uv = vUv * vec2(6.5, 8.0) + vec2(uTime * 0.016, uTime * 0.007);
+        float d1 = cfbm(uv);
+        float d2 = cfbm(uv * 2.1 - vec2(uTime * 0.009, 0.0));
+        float d = d1 * 0.68 + d2 * 0.32;
+        float nearFade = smoothstep(0.0, 0.14, vUv.x);
+        float farFade = smoothstep(1.0, 0.72, vUv.x);
+        float sideFade = smoothstep(0.0, 0.18, vUv.y) * smoothstep(1.0, 0.82, vUv.y);
+        float blanket = mix(0.46, 1.0, smoothstep(0.24, 0.74, d));
+        float alpha = blanket * nearFade * farFade * sideFade * 0.88;
+        vec3 shadowCol = vec3(0.46, 0.48, 0.54);
+        vec3 litCol = vec3(0.98, 0.89, 0.74);
+        vec3 crestCol = vec3(1.0, 0.95, 0.86);
+        vec3 col = mix(shadowCol, litCol, smoothstep(0.28, 0.70, d));
+        col = mix(col, crestCol, smoothstep(0.66, 0.88, d) * 0.65);
         gl_FragColor = vec4(col, alpha);
       }
     `,
   }));
-  const seaGeo = trG(new THREE.PlaneGeometry(180, 220));
+  const seaGeo = trG(new THREE.PlaneGeometry(230, 340));
   seaGeo.rotateX(-Math.PI * 0.5);
   const sea1 = new THREE.Mesh(seaGeo, cloudMat);
-  sea1.position.set(138, 1.8, 0);
+  sea1.position.set(168, 1.3, 0);
   const sea2 = new THREE.Mesh(seaGeo, cloudMat);
-  sea2.position.set(148, 3.1, 4);
+  sea2.position.set(176, 2.75, 6);
   group.add(sea1, sea2);
 
   // 3. Weathered wooden bench overlooking the clouds & Himalayan horizon
@@ -179,7 +209,8 @@ export function buildRidgeAndEnding(
   threshold.position.set(0, 0.08, 0);
   archGroup.add(leftP, rightP, lintel, threshold);
 
-  // Transforming Iris portal plane inside stone doorway!
+  // Transforming Procedural Living Iris portal plane inside stone doorway
+  // (matches the exact emerald-gold optical stroma & warm tulip bokeh reflection from the entrance eye!)
   const irisMat = trM(new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -187,28 +218,75 @@ export function buildRidgeAndEnding(
     uniforms: {
       uTime: shared.uTime,
       uReveal: { value: 0.0 },
-      uIrisTex: { value: assets.proceduralTex.irisCanvas },
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: /* glsl */ `
       uniform float uTime, uReveal;
-      uniform sampler2D uIrisTex;
       varying vec2 vUv;
+
+      float iHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float iNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(iHash(i), iHash(i + vec2(1.0, 0.0)), f.x),
+                   mix(iHash(i + vec2(0.0, 1.0)), iHash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      float iFbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        for (int i = 0; i < 3; i++) { v += a * iNoise(p); p *= 2.03; a *= 0.5; }
+        return v;
+      }
+
       void main() {
         vec2 p = vUv - 0.5;
         // Aspect-correct to doorway (1.9 × 3.43m) so the iris renders as a PERFECT crisp circle!
         vec2 pc = vec2(p.x, p.y * 1.805);
         float r = length(pc);
-        vec3 baseGlow = vec3(0.96, 0.84, 0.58) * exp(-r * r * 6.5);
-        vec2 irisUv = vec2(0.5 + pc.x * 1.18, 0.5 + pc.y * 1.18);
-        vec3 irisCol = texture2D(uIrisTex, clamp(irisUv, 0.0, 1.0)).rgb;
-        float irisCircle = smoothstep(0.43, 0.39, r);
-        float pupil = smoothstep(0.16, 0.08, r);
-        vec3 refl = vec3(0.98, 0.78, 0.36) * (0.45 + 0.55 * sin(uTime * 1.1 + pc.x * 14.0)) * smoothstep(0.09, 0.0, length(pc - vec2(-0.03, 0.04)));
-        irisCol += refl * pupil;
-        vec3 col = mix(baseGlow, irisCol * 1.38, irisCircle * smoothstep(0.12, 0.82, uReveal));
+        float ang = atan(pc.y, pc.x);
+
+        float pupilR = 0.145 + sin(uTime * 1.15) * 0.008;
+        float irisOuter = 0.43;
+        float irisNorm = clamp((r - pupilR) / max(0.001, irisOuter - pupilR), 0.0, 1.0);
+
+        // Organic fibrous emerald-gold stroma matching the homepage entrance iris!
+        float f1 = iFbm(vec2(cos(ang) * 8.0, sin(ang) * 8.0) + r * 4.2);
+        float f2 = iNoise(vec2(ang * 28.0 + f1 * 2.0, r * 16.0));
+        float f3 = iNoise(vec2(ang * 54.0 - r * 3.5, r * 11.0));
+        float fibres = f2 * 0.65 + f3 * 0.35;
+        float crypts = smoothstep(0.26, 0.78, iFbm(vec2(ang * 7.0, r * 7.5)));
+
+        vec3 collGold    = vec3(0.66, 0.50, 0.24);
+        vec3 midEmerald  = vec3(0.11, 0.30, 0.21);
+        vec3 deepEmerald = vec3(0.035, 0.12, 0.085);
+        vec3 limbalDark  = vec3(0.015, 0.028, 0.024);
+
+        vec3 stroma = mix(collGold, midEmerald, smoothstep(0.0, 0.28, irisNorm));
+        stroma = mix(stroma, deepEmerald, smoothstep(0.28, 0.80, irisNorm));
+        stroma *= (0.56 + fibres * 0.86) * (0.68 + crypts * 0.44);
+        stroma = mix(stroma, limbalDark, smoothstep(0.84, 1.0, irisNorm));
+
+        // Deep velvet pupil holding subtle circular tulip-garden bokeh memory + corneal catchlight
+        vec2 pupUv = pc / max(0.001, pupilR);
+        float bY = exp(-dot(pupUv - vec2(-0.22, -0.24), pupUv - vec2(-0.22, -0.24)) * 22.0);
+        float bP = exp(-dot(pupUv - vec2(0.18, -0.14), pupUv - vec2(0.18, -0.14)) * 26.0);
+        vec3 pupilCol = vec3(0.016, 0.020, 0.016)
+          + vec3(0.95, 0.76, 0.24) * bY * 0.48
+          + vec3(0.88, 0.48, 0.36) * bP * 0.42;
+
+        float pupilMask = smoothstep(pupilR - 0.012, pupilR + 0.016, r);
+        vec3 eyeCol = mix(pupilCol, stroma, pupilMask);
+
+        // Soft corneal catchlight
+        float glint = exp(-dot(pc - vec2(-0.14, 0.13), pc - vec2(-0.14, 0.13)) * 58.0);
+        eyeCol += vec3(0.86, 0.91, 0.94) * glint * 0.46;
+
+        float irisCircle = smoothstep(irisOuter + 0.02, irisOuter - 0.025, r);
+        vec3 warmVeil = vec3(0.88, 0.74, 0.48) * exp(-r * r * 7.5) * 0.65;
+        float rev = smoothstep(0.10, 0.85, uReveal);
+        vec3 col = mix(warmVeil, eyeCol * 1.15, irisCircle * rev);
+
         float edgeMask = smoothstep(0.5, 0.44, abs(p.x)) * smoothstep(0.5, 0.45, abs(p.y));
-        float alpha = edgeMask * clamp(irisCircle * (0.35 + uReveal * 0.65) + baseGlow.r * 0.32, 0.0, 1.0);
+        float alpha = edgeMask * clamp(irisCircle * (0.28 + rev * 0.68) + exp(-r * r * 8.0) * 0.24, 0.0, 0.96);
         gl_FragColor = vec4(col, alpha);
       }
     `,

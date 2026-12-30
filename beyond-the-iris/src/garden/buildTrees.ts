@@ -314,10 +314,10 @@ export function buildValleyForest(
     side: THREE.DoubleSide,
   });
   mats.push(skirtMat);
-  const skirtGeo = new THREE.CylinderGeometry(102, 74, 24, 64, 4, true, Math.PI * 0.22, Math.PI * 1.56);
+  const skirtGeo = new THREE.CylinderGeometry(102, 57, 25, 64, 4, true, Math.PI * 0.22, Math.PI * 1.56);
   // Gap facing east (+X) so Edge of Dreams Himalayan vista remains wide open!
   skirtGeo.rotateY(Math.PI * 0.5);
-  skirtGeo.translate(0, -1.5, 0);
+  skirtGeo.translate(0, -2.2, 0);
   const sp = skirtGeo.attributes.position;
   for (let i = 0; i < sp.count; i++) {
     const px = sp.getX(i);

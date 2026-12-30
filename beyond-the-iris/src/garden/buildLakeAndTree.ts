@@ -11,7 +11,12 @@ export interface LakeAndTreeResult {
   triggerRipple: (wx: number, wz: number) => void;
   setRisingLeaves: (rising: boolean) => void;
   getSwingCameraPose: (t: number, outPos: THREE.Vector3, outLook: THREE.Vector3) => void;
-  renderReflection: (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => void;
+  renderReflection: (
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    hideFarGroup?: THREE.Object3D | null
+  ) => void;
   colliders: Array<{ x: number; z: number; radius: number; minY: number; maxY: number }>;
   update: (t: number, dt: number) => void;
   dispose: () => void;
@@ -130,27 +135,34 @@ export function buildLakeAndTree(
         float fresnel = 0.24 + 0.76 * pow(1.0 - max(dot(N, V), 0.0), 3.2);
 
         // THE 15% SUBTLE SUPERNATURAL DETAIL:
-        // Reflected sky inside Mirror Lake is a deep star-filled midnight sky with faint Milky Way,
-        // while real valley overhead remains bathed in golden afternoon sunlight!
-        vec2 starUv = R.xz / (abs(R.y) + 0.25) * 24.0 + N.xz * 1.2;
+        // Reflected sky inside Mirror Lake is a deep star-filled midnight sky with luminous Milky Way,
+        // while the real valley overhead remains bathed in golden afternoon sunlight!
+        vec2 starUv = R.xz / (abs(R.y) + 0.24) * 20.0 + N.xz * 1.1;
         vec2 cell = floor(starUv);
         vec2 f = fract(starUv) - 0.5;
         float rnd = wHash(cell);
-        float twinkle = 0.65 + 0.35 * sin(uTime * 2.4 + rnd * 40.0);
-        float star = smoothstep(0.955, 0.992, rnd) * exp(-dot(f, f) * 42.0) * twinkle;
-        float starSoft = smoothstep(0.915, 0.99, wHash(cell + 17.3)) * exp(-dot(f, f) * 22.0) * 0.38;
-        float milky = exp(-pow(R.x * 0.7 - R.z * 0.5, 2.0) * 8.0) * 0.12;
-        vec3 nightSky = vec3(0.015, 0.028, 0.058) + vec3(0.10, 0.14, 0.24) * milky;
-        nightSky += vec3(0.96, 0.94, 0.86) * (star * 2.2 + starSoft);
-        nightSky += vec3(0.32, 0.44, 0.64) * star * 0.6;
+        vec2 sOff = vec2(wHash(cell + 3.7) - 0.5, wHash(cell + 9.1) - 0.5) * 0.42;
+        float twinkle = 0.68 + 0.32 * sin(uTime * 2.2 + rnd * 42.0);
+        float starBright = smoothstep(0.915, 0.985, rnd) * exp(-dot(f - sOff, f - sOff) * 36.0) * twinkle;
+
+        vec2 starUv2 = R.xz / (abs(R.y) + 0.22) * 38.0 + N.xz * 0.85;
+        vec2 cell2 = floor(starUv2);
+        vec2 f2 = fract(starUv2) - 0.5;
+        float rnd2 = wHash(cell2 + 19.4);
+        float starFine = smoothstep(0.885, 0.975, rnd2) * exp(-dot(f2, f2) * 28.0) * 0.65;
+
+        float milkyBand = exp(-pow(R.x * 0.68 - R.z * 0.52 + 0.08, 2.0) * 6.5);
+        vec3 nightSky = vec3(0.022, 0.042, 0.095) + vec3(0.16, 0.22, 0.38) * milkyBand * 0.45;
+        nightSky += vec3(1.0, 0.96, 0.88) * (starBright * 3.1 + starFine * 1.25);
+        nightSky += vec3(0.45, 0.62, 0.92) * (starBright * 0.95 + starFine * 0.55);
 
         vec3 bankRefl = nightSky;
         if (uUseRefl > 0.5) {
           vec2 projUv = vReflUv.xy / max(0.001, vReflUv.w) + N.xz * 0.032;
           vec3 realRefl = texture2D(uReflTex, clamp(projUv, 0.002, 0.998)).rgb;
-          // Keep silhouettes of real banks/trees/dock reflected darkly while replacing bright sky with night stars!
-          float isSkyRefl = smoothstep(0.28, 0.68, dot(realRefl, vec3(0.299, 0.587, 0.114)));
-          bankRefl = mix(realRefl * vec3(0.55, 0.62, 0.72), nightSky, isSkyRefl * 0.88 + 0.18);
+          // Keep silhouettes of real banks/trees/dock reflected darkly while replacing sky with crisp night stars!
+          float isSkyRefl = smoothstep(0.16, 0.52, dot(realRefl, vec3(0.299, 0.587, 0.114)));
+          bankRefl = mix(realRefl * vec3(0.48, 0.56, 0.68), nightSky, clamp(isSkyRefl * 0.94 + 0.24, 0.0, 1.0));
         }
 
         // Shallow warm-tinted depth edge + soft shoreline blend
@@ -348,7 +360,15 @@ export function buildLakeAndTree(
     rope.position.set(rx, -ropeLen * 0.5, 0);
     swingPivot.add(rope);
   });
-  const seatMesh = new THREE.Mesh(trG(new THREE.BoxGeometry(0.84, 0.055, 0.28)), plankMat);
+  const swingSeatMat = trM(new THREE.MeshStandardMaterial({
+    map: assets.pbr.weatheredPlanks.map,
+    normalMap: assets.pbr.weatheredPlanks.normalMap,
+    color: 0xb8966b,
+    emissive: 0x2b1e10,
+    emissiveIntensity: 0.18,
+    roughness: 0.84,
+  }));
+  const seatMesh = new THREE.Mesh(trG(new THREE.BoxGeometry(0.84, 0.055, 0.28)), swingSeatMat);
   seatMesh.position.set(0, -ropeLen, 0);
   seatMesh.castShadow = !isLowQuality;
   swingPivot.add(seatMesh);
@@ -392,7 +412,12 @@ export function buildLakeAndTree(
   };
 
   // Gentle real-time reflection camera pass (mirrors main camera across y = waterY)
-  const renderReflection = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => {
+  const renderReflection = (
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    hideFarGroup?: THREE.Object3D | null
+  ) => {
     if (isLowQuality) return;
     reflCam.copy(camera);
     reflCam.position.y = 2 * waterY - camera.position.y;
@@ -414,12 +439,18 @@ export function buildLakeAndTree(
 
     const prevTarget = renderer.getRenderTarget();
     const prevVis = waterMesh.visible;
+    const prevFarVis = hideFarGroup ? hideFarGroup.visible : false;
+    const prevShadowAuto = renderer.shadowMap.autoUpdate;
     waterMesh.visible = false;
+    if (hideFarGroup) hideFarGroup.visible = false;
+    renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(reflRT);
     renderer.clear();
     renderer.render(scene, reflCam);
     renderer.setRenderTarget(prevTarget);
+    renderer.shadowMap.autoUpdate = prevShadowAuto;
     waterMesh.visible = prevVis;
+    if (hideFarGroup) hideFarGroup.visible = prevFarVis;
   };
 
   const getSwingCameraPose = (t: number, outPos: THREE.Vector3, outLook: THREE.Vector3) => {

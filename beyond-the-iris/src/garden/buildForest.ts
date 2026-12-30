@@ -81,26 +81,56 @@ export function buildForest(
     group.add(cap);
   }
 
-  // Scatter ferns, shrubs & buried mossy stones throughout Whispering Forest
-  const scatter = (proto: THREE.Group | null, count: number, minX: number, maxX: number, minZ: number, maxZ: number, s0: number, s1: number, sink = 0.05) => {
+  // Scatter ferns, shrubs & buried mossy stones throughout Whispering Forest via GPU Instancing!
+  const scatter = (
+    proto: THREE.Group | null,
+    count: number,
+    minX: number,
+    maxX: number,
+    minZ: number,
+    maxZ: number,
+    s0: number,
+    s1: number,
+    sink = 0.05
+  ) => {
     if (!proto) return;
+    proto.updateMatrixWorld(true);
+    const invRoot = proto.matrixWorld.clone().invert();
+    const subParts: Array<{ geo: THREE.BufferGeometry; mat: THREE.Material | THREE.Material[]; local: THREE.Matrix4 }> = [];
+    proto.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) {
+        const m = c as THREE.Mesh;
+        subParts.push({ geo: m.geometry, mat: m.material, local: m.matrixWorld.clone().premultiply(invRoot) });
+      }
+    });
+    if (subParts.length === 0) return;
+
+    const dm = new THREE.Object3D();
+    const spotMats: THREE.Matrix4[] = [];
     for (let i = 0; i < count; i++) {
       const x = minX + rng() * (maxX - minX);
       const z = minZ + rng() * (maxZ - minZ);
       if (assets.terrain.getTrailDistance(x, z) < 1.55) continue;
       if (assets.terrain.isInsideCottageFootprint(x, z, 2.5)) continue;
-      const y = assets.terrain.getHeight(x, z) - sink;
-      const cl = proto.clone(true);
-      cl.position.set(x, y, z);
-      cl.rotation.y = rng() * Math.PI * 2;
-      cl.scale.setScalar(s0 + rng() * (s1 - s0));
-      cl.traverse((c) => {
-        if ((c as THREE.Mesh).isMesh) {
-          c.castShadow = false;
-          c.receiveShadow = true;
-        }
-      });
-      group.add(cl);
+      dm.position.set(x, assets.terrain.getHeight(x, z) - sink, z);
+      dm.rotation.set(0, rng() * Math.PI * 2, 0);
+      dm.scale.setScalar(s0 + rng() * (s1 - s0));
+      dm.updateMatrix();
+      spotMats.push(dm.matrix.clone());
+    }
+    if (spotMats.length === 0) return;
+
+    const fm = new THREE.Matrix4();
+    for (const part of subParts) {
+      const inst = new THREE.InstancedMesh(part.geo, part.mat, spotMats.length);
+      for (let i = 0; i < spotMats.length; i++) {
+        fm.multiplyMatrices(spotMats[i], part.local);
+        inst.setMatrixAt(i, fm);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      inst.castShadow = false;
+      inst.receiveShadow = true;
+      group.add(inst);
     }
   };
   scatter(assets.models.fern, isLowQuality ? 18 : 34, -55, -27, -20, 24, 0.7, 1.35, 0.04);
@@ -110,18 +140,28 @@ export function buildForest(
     const rMeshes: THREE.Mesh[] = [];
     assets.models.rockSet.traverse((c) => { if ((c as THREE.Mesh).isMesh) rMeshes.push(c as THREE.Mesh); });
     if (rMeshes.length > 0) {
+      const buckets: THREE.Matrix4[][] = rMeshes.map(() => []);
+      const rDm = new THREE.Object3D();
       for (let i = 0; i < (isLowQuality ? 10 : 18); i++) {
         const x = -54 + rng() * 28;
         const z = -18 + rng() * 42;
         if (assets.terrain.getTrailDistance(x, z) < 1.8) continue;
-        const m = rMeshes[i % rMeshes.length].clone();
         const sc = 0.55 + rng() * 1.1;
-        m.position.set(x, assets.terrain.getHeight(x, z) - 0.18 * sc, z);
-        m.rotation.set(0, rng() * Math.PI * 2, 0);
-        m.scale.setScalar(sc);
-        m.receiveShadow = true;
-        group.add(m);
+        rDm.position.set(x, assets.terrain.getHeight(x, z) - 0.18 * sc, z);
+        rDm.rotation.set(0, rng() * Math.PI * 2, 0);
+        rDm.scale.setScalar(sc);
+        rDm.updateMatrix();
+        buckets[i % rMeshes.length].push(rDm.matrix.clone());
       }
+      rMeshes.forEach((rm, bi) => {
+        const arr = buckets[bi];
+        if (arr.length === 0) return;
+        const inst = new THREE.InstancedMesh(rm.geometry, rm.material, arr.length);
+        arr.forEach((m, idx) => inst.setMatrixAt(idx, m));
+        inst.instanceMatrix.needsUpdate = true;
+        inst.receiveShadow = true;
+        group.add(inst);
+      });
     }
   }
 
@@ -187,15 +227,27 @@ export function buildForest(
   // -------------------------------------------------------------------------
   const deerGroup = new THREE.Group();
   const deerMat = trM(new THREE.MeshStandardMaterial({
-    color: 0xe6dfd0,
-    roughness: 0.94,
+    color: 0xe8e1d2,
+    roughness: 1.0,
     metalness: 0.0,
-    envMapIntensity: 0.18,
-    emissive: 0x3b3528,
-    emissiveIntensity: 0.14,
+    envMapIntensity: 0.06,
+    emissive: 0x363124,
+    emissiveIntensity: 0.22,
     transparent: true,
     opacity: 0.94,
   }));
+  // Soften specular completely & add subtle velvety woodland rim-wrap so the stag never looks glossy/plastic!
+  deerMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      /* glsl */ `
+      #include <emissivemap_fragment>
+      float stagRim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.2);
+      totalEmissiveRadiance += vec3(0.42, 0.38, 0.28) * stagRim * 0.55;
+      `
+    );
+  };
+  deerMat.customProgramCacheKey = () => 'velvet-white-stag-v1';
   const hoofMat = trM(new THREE.MeshStandardMaterial({ color: 0x3b342d, roughness: 0.9, transparent: true, opacity: 0.94 }));
   const antlerMat = trM(new THREE.MeshStandardMaterial({ color: 0xbda98c, roughness: 0.85, transparent: true, opacity: 0.94 }));
   const eyeMat = trM(new THREE.MeshStandardMaterial({ color: 0x161310, roughness: 0.25 }));

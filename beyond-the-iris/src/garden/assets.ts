@@ -249,20 +249,37 @@ function makeButterflyWingTex(): THREE.CanvasTexture {
   return t;
 }
 
-/** Seamless tileable water ripple normal map */
+/** Seamless tileable water ripple normal map (fast 128×128 separable trig) */
 function makeWaterNormalTex(): THREE.CanvasTexture {
-  const size = 256;
+  const size = 128;
   const h = new Float32Array(size * size);
+  const sin3U = new Float32Array(size);
+  const sin7U = new Float32Array(size);
+  const cos7U = new Float32Array(size);
+  const cos11U = new Float32Array(size);
+  const sin11U = new Float32Array(size);
+  for (let x = 0; x < size; x++) {
+    const u = (x / size) * Math.PI * 2;
+    sin3U[x] = Math.sin(u * 3);
+    sin7U[x] = Math.sin(u * 7);
+    cos7U[x] = Math.cos(u * 7);
+    cos11U[x] = Math.cos(u * 11);
+    sin11U[x] = Math.sin(u * 11);
+  }
   for (let y = 0; y < size; y++) {
     const v = (y / size) * Math.PI * 2;
+    const c2v = Math.cos(v * 2) * 1.1;
+    const s5v = Math.sin(v * 5);
+    const c5v = Math.cos(v * 5);
+    const c9v = Math.cos(v * 9);
+    const s9v = Math.sin(v * 9);
     for (let x = 0; x < size; x++) {
       const u = (x / size) * Math.PI * 2;
       h[y * size + x] =
-        Math.sin(u * 3 + Math.cos(v * 2) * 1.1) * 0.32 +
-        Math.cos(v * 4 - Math.sin(u * 3) * 0.8) * 0.28 +
-        Math.sin(u * 7 + v * 5) * 0.16 +
-        Math.cos(u * 11 - v * 9) * 0.09 +
-        Math.sin(u * 17 + v * 13) * 0.05;
+        Math.sin(u * 3 + c2v) * 0.32 +
+        Math.cos(v * 4 - sin3U[x] * 0.8) * 0.28 +
+        (sin7U[x] * c5v + cos7U[x] * s5v) * 0.16 +
+        (cos11U[x] * c9v + sin11U[x] * s9v) * 0.11;
     }
   }
   const data = new Uint8Array(size * size * 4);
@@ -285,6 +302,8 @@ function makeWaterNormalTex(): THREE.CanvasTexture {
   }
   const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t as unknown as THREE.CanvasTexture;
 }
@@ -511,15 +530,29 @@ export async function loadGardenAssets(
     loadOptGltf('rock_moss_set_01/rock_moss_set_01_1k.gltf'),
   ]);
 
+  const yieldFrame = () => new Promise<void>((r) => window.setTimeout(r, 0));
+  await yieldFrame();
+  const oakSpray = trackTex(makeOakCanopyTex());
+  await yieldFrame();
+  const pineSpray = trackTex(makePineBoughTex());
+  await yieldFrame();
+  const birchSpray = trackTex(makeLightLeafSprayTex());
+  const mistSprite = trackTex(makeSoftRadialTex('rgba(244, 232, 206, 0.42)', 'rgba(220, 212, 192, 0.14)'));
+  const dustSprite = trackTex(makeSoftRadialTex('rgba(255, 240, 196, 0.92)', 'rgba(246, 212, 148, 0.25)'));
+  const butterflyWing = trackTex(makeButterflyWingTex());
+  await yieldFrame();
+  const waterNormal = trackTex(makeWaterNormalTex());
+  const irisCanvas = trackTex(makeIrisPortalTex());
+
   const proceduralTex = {
-    oakSpray: trackTex(makeOakCanopyTex()),
-    pineSpray: trackTex(makePineBoughTex()),
-    birchSpray: trackTex(makeLightLeafSprayTex()),
-    mistSprite: trackTex(makeSoftRadialTex('rgba(244, 232, 206, 0.42)', 'rgba(220, 212, 192, 0.14)')),
-    dustSprite: trackTex(makeSoftRadialTex('rgba(255, 240, 196, 0.92)', 'rgba(246, 212, 148, 0.25)')),
-    butterflyWing: trackTex(makeButterflyWingTex()),
-    waterNormal: trackTex(makeWaterNormalTex()),
-    irisCanvas: trackTex(makeIrisPortalTex()),
+    oakSpray,
+    pineSpray,
+    birchSpray,
+    mistSprite,
+    dustSprite,
+    butterflyWing,
+    waterNormal,
+    irisCanvas,
   };
 
   onProgress?.(0.95, 'Entering the garden…');

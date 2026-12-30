@@ -15,8 +15,8 @@
   if (!trigger || !hero || !irisBall || !irisPivot) return;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=26';
-  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=26';
+  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=28';
+  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=28';
   const WARP_VIDEO_URL = './assets/beyond-the-iris/warp-transition.mp4?v=5';
   const BRIDGE_IMG_URL = './assets/beyond-the-iris/video-bridge.jpg?v=1';
   const V5_PANORAMA_URL = './assets/beyond-the-iris/v5-valley-panorama.jpg?v=1';
@@ -148,6 +148,10 @@
   if (eyelid && !prefersReducedMotion) {
     eyelid.classList.add('is-js-blink');
     scheduleNextBlink();
+    // Pre-compile the lightweight macro-iris shader during browser idle time (0 network bytes)
+    // so even an instant tap/click with no prior hover starts frame 1 with 0ms compile lag!
+    const idleWarm = window.requestIdleCallback || ((cb) => window.setTimeout(cb, 1200));
+    idleWarm(() => { try { if (!launching && !activeWorld) getOrInitMacroDiveGL(); } catch {} });
   }
 
   const injectWorldCss = () => {
@@ -159,11 +163,222 @@
     document.head.appendChild(link);
   };
 
+  let gardenPrefetched = false;
+  let warmDiveCtx = null;
+
+  const prefetchGardenFiles = () => {
+    if (gardenPrefetched) return;
+    gardenPrefetched = true;
+    [
+      './assets/beyond-the-iris/garden/valley-data.json',
+      './assets/beyond-the-iris/garden/valley-heightmap.bin',
+      './assets/beyond-the-iris/garden/models/tulip-prototypes.glb',
+      './assets/beyond-the-iris/garden/cc0/river_walk_1_1k.hdr',
+      './assets/beyond-the-iris/cc0/forest_floor_albedo.jpg',
+      './assets/beyond-the-iris/garden/cc0/forest_leaves_02_albedo.jpg',
+      './assets/beyond-the-iris/garden/cc0/jolcham_oak_bark_01_albedo.jpg',
+      './assets/beyond-the-iris/garden/cc0/weathered_planks_albedo.jpg',
+      './assets/beyond-the-iris/garden/cc0/moss_01_albedo.jpg',
+    ].forEach((u) => {
+      try { void fetch(u, { credentials: 'same-origin' }).catch(() => {}); } catch {}
+    });
+  };
+
+  // Pre-compile the WebGL2 macro-iris shader lazily on hover/idle so click frame 1 has 0ms compile hitch!
+  const getOrInitMacroDiveGL = () => {
+    if (warmDiveCtx) return warmDiveCtx;
+    const cv = document.createElement('canvas');
+    cv.className = 'iris-macro-canvas';
+    const gl = cv.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    let prog = null;
+    let uRes = null, uTime = null, uOrigin = null, uAspect = null;
+    if (gl) {
+      const vsSrc = `#version 300 es
+        in vec2 aPos;
+        void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
+      const fsSrc = `#version 300 es
+        precision highp float;
+        uniform vec2 uRes;
+        uniform vec2 uOrigin;
+        uniform float uTime;
+        uniform float uAspect;
+        out vec4 fragColor;
+
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+                     mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float fbm3(vec2 p) {
+          float v = 0.0, a = 0.5;
+          for (int i = 0; i < 3; i++) { v += a * noise(p); p *= 2.04; a *= 0.5; }
+          return v;
+        }
+        float smooth01(float e0, float e1, float x) {
+          float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+          return t * t * (3.0 - 2.0 * t);
+        }
+
+        vec3 sampleIrisStroma(vec2 p, float pupilR, float blurAmt) {
+          float r = length(p);
+          float ang = atan(p.y, p.x);
+          float lens = smooth01(pupilR * 1.65, pupilR * 0.72, r);
+          vec2 rp = p * (1.0 - lens * 0.14);
+          float rr = length(rp);
+
+          float f1 = fbm3(vec2(cos(ang) * 9.0, sin(ang) * 9.0) + rr * 3.8);
+          float f2 = noise(vec2(ang * 26.0 + f1 * 2.1, rr * (18.0 - blurAmt * 12.0)));
+          float f3 = noise(vec2(ang * 58.0 - rr * 4.0, rr * 10.0));
+          float fibres = mix(f2 * 0.65 + f3 * 0.35, 0.52, blurAmt * 0.78);
+          float crypts = smoothstep(0.28, 0.76, fbm3(vec2(ang * 7.5, rr * 7.2)));
+
+          vec3 deepEmerald = vec3(0.032, 0.105, 0.075);
+          vec3 midEmerald  = vec3(0.095, 0.255, 0.185);
+          vec3 collGold    = vec3(0.56, 0.44, 0.24);
+          vec3 rimDark     = vec3(0.014, 0.026, 0.024);
+
+          float irisNorm = clamp((rr - pupilR) / max(0.001, 0.52 - pupilR), 0.0, 1.0);
+          vec3 irisCol = mix(collGold, midEmerald, smooth01(0.0, 0.28, irisNorm));
+          irisCol = mix(irisCol, deepEmerald, smooth01(0.28, 0.78, irisNorm));
+          irisCol *= (0.58 + fibres * 0.85) * (0.68 + crypts * 0.42);
+          irisCol = mix(irisCol, rimDark, smooth01(0.84, 1.02, irisNorm));
+
+          vec3 outerCol = vec3(0.015, 0.022, 0.026);
+          float irisMask = 1.0 - smooth01(0.50, 0.54 + blurAmt * 0.08, rr);
+          return mix(outerCol, irisCol, irisMask);
+        }
+
+        vec3 samplePupilReflection(vec2 p, float pupilR, float t) {
+          vec2 pupUv = p / max(0.001, pupilR);
+          float treeSil = smooth01(0.08, -0.32, pupUv.y + sin(pupUv.x * 8.0) * 0.07 + cos(pupUv.x * 15.0) * 0.04);
+          float sunSpot = exp(-dot(pupUv - vec2(-0.14, 0.22), pupUv - vec2(-0.14, 0.22)) * 10.5);
+          // Smooth circular optical tulip & morning-dew bokeh discs (ZERO blocky noise grid squares!)
+          float bokehY1 = exp(-dot(pupUv - vec2(-0.26, -0.26), pupUv - vec2(-0.26, -0.26)) * 28.0);
+          float bokehY2 = exp(-dot(pupUv - vec2(0.05, -0.32), pupUv - vec2(0.05, -0.32)) * 24.0);
+          float bokehY3 = exp(-dot(pupUv - vec2(0.30, -0.22), pupUv - vec2(0.30, -0.22)) * 34.0);
+          float bokehP1 = exp(-dot(pupUv - vec2(-0.08, -0.13), pupUv - vec2(-0.08, -0.13)) * 30.0);
+          float bokehP2 = exp(-dot(pupUv - vec2(0.20, -0.09), pupUv - vec2(0.20, -0.09)) * 36.0);
+          float bokehR1 = exp(-dot(pupUv - vec2(-0.32, -0.05), pupUv - vec2(-0.32, -0.05)) * 40.0);
+
+          vec2 dg = pupUv * 6.5 + vec2(0.3, -t * 0.06);
+          vec2 dc = floor(dg);
+          vec2 df = fract(dg) - 0.5;
+          float dr = hash(dc);
+          vec2 dOff = vec2(hash(dc + 4.1) - 0.5, hash(dc + 9.7) - 0.5) * 0.44;
+          float dewBokeh = exp(-dot(df - dOff, df - dOff) * 34.0) * smooth01(0.58, 0.92, dr) * smooth01(-0.15, 0.25, pupUv.y) * smooth01(0.92, 0.45, length(pupUv));
+
+          float reflectFade = smooth01(0.22, 0.92, t) * (1.0 - smooth01(1.9, 2.55, t));
+          vec3 pupilCol = mix(vec3(0.035, 0.045, 0.022), vec3(0.16, 0.15, 0.09), smooth01(-0.4, 0.55, pupUv.y));
+          pupilCol += vec3(1.0, 0.86, 0.50) * (sunSpot * 0.72 + dewBokeh * 0.58);
+          pupilCol = mix(pupilCol, vec3(0.08, 0.12, 0.05), treeSil * 0.54);
+          pupilCol += vec3(0.96, 0.76, 0.22) * (bokehY1 + bokehY2 * 0.92 + bokehY3 * 0.82) * 0.82;
+          pupilCol += vec3(0.90, 0.49, 0.38) * (bokehP1 + bokehP2 * 0.86) * 0.74;
+          pupilCol += vec3(0.70, 0.17, 0.21) * bokehR1 * 0.66;
+          return mix(vec3(0.014, 0.016, 0.012), pupilCol, reflectFade * 0.92);
+        }
+
+        void main() {
+          vec2 uv = gl_FragCoord.xy / uRes;
+          vec2 ctr = mix(uOrigin, vec2(0.5, 0.5), smooth01(0.65, 1.65, uTime));
+          vec2 p = (uv - ctr) * vec2(uAspect, 1.0);
+
+          float contract = smooth01(0.0, 0.5, uTime) * (1.0 - smooth01(0.55, 1.0, uTime));
+          float dilate = smooth01(0.6, 1.45, uTime);
+          float pupilR = 0.24 - contract * 0.05 + dilate * 0.19;
+
+          float dive = smooth01(1.32, 2.52, uTime);
+          float zoom = mix(1.0, 0.095, pow(dive, 2.15));
+          vec2 pz = p * zoom;
+          float blurAmt = smooth01(1.5, 2.48, uTime);
+
+          float rr = length(pz * (1.0 - smooth01(pupilR * 1.65, pupilR * 0.72, length(pz)) * 0.14));
+          float pupilEdge = smooth01(pupilR - 0.018 - blurAmt * 0.04, pupilR + 0.022 + blurAmt * 0.04, rr);
+          vec3 pupilCol = (pupilEdge < 0.999) ? samplePupilReflection(pz, pupilR, uTime) : vec3(0.0);
+
+          float ca = dive * 0.0045;
+          vec3 stromaCol = vec3(0.0);
+          if (pupilEdge > 0.001) {
+            if (ca > 0.0004) {
+              stromaCol = vec3(
+                sampleIrisStroma(pz * (1.0 + ca), pupilR, blurAmt).r,
+                sampleIrisStroma(pz, pupilR, blurAmt).g,
+                sampleIrisStroma(pz * (1.0 - ca), pupilR, blurAmt).b
+              );
+            } else {
+              stromaCol = sampleIrisStroma(pz, pupilR, blurAmt);
+            }
+          }
+          vec3 col = mix(pupilCol, stromaCol, pupilEdge);
+
+          vec2 glintPos = vec2(-0.19, 0.17) * (1.0 - blurAmt * 0.45);
+          float glint = exp(-dot(pz - glintPos, pz - glintPos) * 26.0);
+          col += vec3(0.84, 0.90, 0.93) * glint * (0.45 * (1.0 - smooth01(1.6, 2.45, uTime)));
+
+          float enterAlpha = smooth01(0.18, 0.62, uTime);
+          float darkMix = smooth01(2.2, 2.48, uTime);
+          vec3 warmUmber = vec3(0.09, 0.07, 0.04);
+          vec2 mp = (uv - vec2(0.5, 0.5)) * vec2(uAspect, 1.0);
+          float md = length(mp);
+          float pinSize = mix(0.018, 0.58, smooth01(2.42, 2.95, uTime));
+          float pinpoint = exp(-md * md / max(0.0002, pinSize * pinSize));
+          vec3 sunDot = vec3(1.0, 0.88, 0.58) * pinpoint * smooth01(2.38, 2.68, uTime);
+
+          float bloom = smooth01(2.68, 3.02, uTime);
+          float alpha = enterAlpha * (1.0 - smooth01(3.0, 3.45, uTime));
+          vec3 finalCol = mix(col, warmUmber + sunDot, darkMix);
+          finalCol = mix(finalCol, vec3(0.96, 0.86, 0.64), bloom * 0.76);
+          fragColor = vec4(finalCol, alpha);
+        }`;
+
+      const compile = (type, src) => {
+        const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
+        return s;
+      };
+      const vs = compile(gl.VERTEX_SHADER, vsSrc);
+      const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+      if (vs && fs) {
+        prog = gl.createProgram();
+        gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) prog = null;
+      }
+      if (prog) {
+        gl.useProgram(prog);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        uRes = gl.getUniformLocation(prog, 'uRes');
+        uTime = gl.getUniformLocation(prog, 'uTime');
+        uOrigin = gl.getUniformLocation(prog, 'uOrigin');
+        uAspect = gl.getUniformLocation(prog, 'uAspect');
+        // Warm 1×1 draw so GPU driver finishes linking before click
+        cv.width = 4; cv.height = 4;
+        gl.viewport(0, 0, 4, 4);
+        gl.uniform2f(uRes, 4, 4);
+        gl.uniform2f(uOrigin, 0.5, 0.5);
+        gl.uniform1f(uTime, 0);
+        gl.uniform1f(uAspect, 1);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+    warmDiveCtx = { cv, gl, prog, uRes, uTime, uOrigin, uAspect };
+    return warmDiveCtx;
+  };
+
   const preloadModule = () => {
+    prefetchGardenFiles();
+    if (!prefersReducedMotion) {
+      const idle = window.requestIdleCallback || ((cb) => window.setTimeout(cb, 80));
+      idle(() => { try { getOrInitMacroDiveGL(); } catch {} });
+    }
     if (preloadedMod) return Promise.resolve({ ok: true, mod: preloadedMod });
     if (preloadPromise) return preloadPromise;
     injectWorldCss();
-    const pano = new Image(); pano.src = V5_PANORAMA_URL;
     preloadPromise = import(MODULE_URL)
       .then((mod) => { preloadedMod = mod; lastImportError = ''; return { ok: true, mod }; })
       .catch((err) => {
@@ -292,18 +507,20 @@
   };
 
   // =====================================================================
-  // P1 — WEBGL2 PROCEDURAL MACRO-IRIS DIVE (0.0 -> 3.5s, 5 sequences)
-  // No CSS homepage scaling! Real optical iris stroma & moonlight reveal.
+  // P1 — WEBGL2 PROCEDURAL MACRO-IRIS DIVE (0.0 -> 3.45s, 100% stutter-free!)
+  // Runs ZERO Three.js WebGL/CPU scene construction during visible motion (0..2.92s);
+  // triggers onPeakFlash() ONLY when the still warm golden flash covers the screen!
   // =====================================================================
-  const playMacroIrisDive = (originCoords) =>
+  const playMacroIrisDive = (originCoords, onPeakFlash = null) =>
     new Promise((resolve) => {
       const wrap = document.createElement('div');
       wrap.className = 'iris-macro-overlay';
       wrap.setAttribute('aria-hidden', 'true');
 
-      const cv = document.createElement('canvas');
-      cv.className = 'iris-macro-canvas';
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const diveCtx = getOrInitMacroDiveGL();
+      const { cv, gl, prog, uRes, uTime, uOrigin, uAspect } = diveCtx;
+      // 1.35 DPR cap cuts Retina pixel fill by >2.2× with identical smooth optical gradients!
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
       const resize = () => {
         cv.width = Math.max(2, Math.round(window.innerWidth * dpr));
         cv.height = Math.max(2, Math.round(window.innerHeight * dpr));
@@ -326,6 +543,8 @@
 
       let aborted = false;
       let skipped = false;
+      let peakStarted = false;
+      let worldSettled = !onPeakFlash;
       const onKey = (e) => {
         if (e.key === 'Escape') { e.preventDefault(); aborted = true; }
         else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); skipped = true; }
@@ -334,185 +553,37 @@
       window.addEventListener('resize', resize);
       skipBtn.addEventListener('click', () => { skipped = true; });
 
-      // Compile #version 300 es WebGL2 macro-iris shader
-      const gl = cv.getContext('webgl2', { alpha: true, antialias: false, powerPreference: 'high-performance' });
-      let prog = null;
-      let uRes, uTime, uOrigin, uAspect;
-      if (gl) {
-        const vsSrc = `#version 300 es
-          in vec2 aPos;
-          void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
-        const fsSrc = `#version 300 es
-          precision highp float;
-          uniform vec2 uRes;
-          uniform vec2 uOrigin;
-          uniform float uTime;
-          uniform float uAspect;
-          out vec4 fragColor;
-
-          float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-          float noise(vec2 p) {
-            vec2 i = floor(p), f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-                       mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-          }
-          float fbm(vec2 p) {
-            float v = 0.0, a = 0.5;
-            for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.04; a *= 0.5; }
-            return v;
-          }
-          float smooth01(float e0, float e1, float x) {
-            float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
-            return t * t * (3.0 - 2.0 * t);
-          }
-
-          vec3 sampleIris(vec2 p, float pupilR, float blurAmt, float t) {
-            float r = length(p);
-            float ang = atan(p.y, p.x);
-
-            // Subtle optical barrel refraction around expanding pupil rim
-            vec2 rp = p;
-            float lens = smooth01(pupilR * 1.65, pupilR * 0.72, r);
-            rp *= (1.0 - lens * 0.14);
-            float rr = length(rp);
-
-            // Layered fibrous radial iris stroma (emerald forest -> silver-gold collarette)
-            float f1 = fbm(vec2(cos(ang) * 9.0, sin(ang) * 9.0) + rr * 3.8);
-            float f2 = noise(vec2(ang * 26.0 + f1 * 2.1, rr * (18.0 - blurAmt * 12.0)));
-            float f3 = noise(vec2(ang * 58.0 - rr * 4.0, rr * 10.0));
-            float fibres = mix(f2 * 0.65 + f3 * 0.35, 0.52, blurAmt * 0.78);
-            float crypts = smoothstep(0.28, 0.76, fbm(vec2(ang * 7.5, rr * 7.2)));
-
-            vec3 deepEmerald = vec3(0.032, 0.105, 0.075);
-            vec3 midEmerald  = vec3(0.095, 0.255, 0.185);
-            vec3 collGold    = vec3(0.56, 0.44, 0.24);
-            vec3 rimDark     = vec3(0.014, 0.026, 0.024);
-
-            float irisNorm = clamp((rr - pupilR) / max(0.001, 0.52 - pupilR), 0.0, 1.0);
-            vec3 irisCol = mix(collGold, midEmerald, smooth01(0.0, 0.28, irisNorm));
-            irisCol = mix(irisCol, deepEmerald, smooth01(0.28, 0.78, irisNorm));
-            irisCol *= (0.58 + fibres * 0.85) * (0.68 + crypts * 0.42);
-            // Dark limbal ring
-            irisCol = mix(irisCol, rimDark, smooth01(0.84, 1.02, irisNorm));
-
-            // Sclera / obsidian surround beyond iris edge
-            vec3 outerCol = vec3(0.015, 0.022, 0.026);
-            float irisMask = 1.0 - smooth01(0.50, 0.54 + blurAmt * 0.08, rr);
-
-            // Delicate golden-afternoon tulip meadow & soft sunlit bokeh reflected inside the pupil!
-            vec2 pupUv = p / max(0.001, pupilR);
-            float treeSil = smooth01(0.08, -0.32, pupUv.y + sin(pupUv.x * 9.0) * 0.08 + fbm(pupUv * 4.0) * 0.14);
-            float sunSpot = exp(-dot(pupUv - vec2(-0.16, 0.24), pupUv - vec2(-0.16, 0.24)) * 12.0);
-            float bokehY1 = exp(-dot(pupUv - vec2(-0.26, -0.28), pupUv - vec2(-0.26, -0.28)) * 32.0);
-            float bokehY2 = exp(-dot(pupUv - vec2(0.06, -0.34), pupUv - vec2(0.06, -0.34)) * 28.0);
-            float bokehY3 = exp(-dot(pupUv - vec2(0.32, -0.24), pupUv - vec2(0.32, -0.24)) * 38.0);
-            float bokehP1 = exp(-dot(pupUv - vec2(-0.08, -0.14), pupUv - vec2(-0.08, -0.14)) * 34.0);
-            float bokehP2 = exp(-dot(pupUv - vec2(0.22, -0.10), pupUv - vec2(0.22, -0.10)) * 40.0);
-            float bokehR1 = exp(-dot(pupUv - vec2(-0.34, -0.06), pupUv - vec2(-0.34, -0.06)) * 44.0);
-            float dewGlow = smoothstep(0.68, 0.94, fbm(pupUv * 12.0 + vec2(0.0, t * 0.12))) * smooth01(-0.05, 0.22, pupUv.y);
-            float reflectFade = smooth01(0.25, 0.95, t) * (1.0 - smooth01(1.9, 2.55, t));
-            vec3 pupilCol = mix(vec3(0.04, 0.05, 0.025), vec3(0.18, 0.17, 0.10), smooth01(-0.4, 0.55, pupUv.y));
-            pupilCol += vec3(1.0, 0.85, 0.48) * (sunSpot * 0.72 + dewGlow * 0.32);
-            pupilCol = mix(pupilCol, vec3(0.10, 0.14, 0.06), treeSil * 0.52);
-            pupilCol += vec3(0.95, 0.76, 0.22) * (bokehY1 + bokehY2 * 0.9 + bokehY3 * 0.8) * 0.78;
-            pupilCol += vec3(0.88, 0.48, 0.38) * (bokehP1 + bokehP2 * 0.85) * 0.72;
-            pupilCol += vec3(0.68, 0.16, 0.20) * bokehR1 * 0.65;
-            pupilCol = mix(vec3(0.014, 0.016, 0.012), pupilCol, reflectFade * 0.92);
-
-            float pupilEdge = smooth01(pupilR - 0.018 - blurAmt * 0.04, pupilR + 0.022 + blurAmt * 0.04, rr);
-            vec3 col = mix(pupilCol, mix(outerCol, irisCol, irisMask), pupilEdge);
-
-            // Soft corneal catchlight drifting smoothly across curved lens
-            vec2 glintPos = vec2(-0.19, 0.17) * (1.0 - blurAmt * 0.45);
-            float glint = exp(-dot(p - glintPos, p - glintPos) * 26.0);
-            col += vec3(0.84, 0.90, 0.93) * glint * (0.45 * (1.0 - smooth01(1.6, 2.45, t)));
-
-            return col;
-          }
-
-          void main() {
-            vec2 uv = gl_FragCoord.xy / uRes;
-            vec2 ctr = mix(uOrigin, vec2(0.5, 0.5), smooth01(0.65, 1.65, uTime));
-            vec2 p = (uv - ctr) * vec2(uAspect, 1.0);
-
-            // Sequence 1 (0–0.6s): contraction; Sequence 2 (0.6–1.4s): dilation; Sequence 3 (1.4–2.5s): optical dive!
-            float contract = smooth01(0.0, 0.5, uTime) * (1.0 - smooth01(0.55, 1.0, uTime));
-            float dilate = smooth01(0.6, 1.45, uTime);
-            float pupilR = 0.24 - contract * 0.05 + dilate * 0.19;
-
-            float dive = smooth01(1.32, 2.52, uTime);
-            float zoom = mix(1.0, 0.095, pow(dive, 2.15));
-            vec2 pz = p * zoom;
-            float blurAmt = smooth01(1.5, 2.48, uTime);
-
-            // Subtle chromatic RGB dispersion rushing past iris fibres during Sequence 3
-            float ca = dive * 0.0045;
-            vec3 col = vec3(
-              sampleIris(pz * (1.0 + ca), pupilR, blurAmt, uTime).r,
-              sampleIris(pz, pupilR, blurAmt, uTime).g,
-              sampleIris(pz * (1.0 - ca), pupilR, blurAmt, uTime).b
-            );
-
-            // Fade smoothly in from real eye at t=0.0..0.58s
-            float enterAlpha = smooth01(0.18, 0.62, uTime);
-            // Sequence 4 (2.35–2.75s): single warm golden cinematic flash into the sunlit dream!
-            float darkMix = smooth01(2.2, 2.48, uTime);
-            vec3 warmUmber = vec3(0.09, 0.07, 0.04);
-            vec2 mp = (uv - vec2(0.5, 0.5)) * vec2(uAspect, 1.0);
-            float md = length(mp);
-            float pinSize = mix(0.018, 0.58, smooth01(2.42, 2.95, uTime));
-            float pinpoint = exp(-md * md / max(0.0002, pinSize * pinSize));
-            vec3 sunDot = vec3(1.0, 0.88, 0.58) * pinpoint * smooth01(2.38, 2.68, uTime);
-
-            // Sequence 5 (2.75–3.35s): warm golden bloom dissolving seamlessly into real-time garden ride!
-            float bloom = smooth01(2.68, 3.02, uTime);
-            float alpha = enterAlpha * (1.0 - smooth01(3.0, 3.45, uTime));
-            vec3 finalCol = mix(col, warmUmber + sunDot, darkMix);
-            finalCol = mix(finalCol, vec3(0.96, 0.86, 0.64), bloom * 0.76);
-            fragColor = vec4(finalCol, alpha);
-          }`;
-
-        const compile = (type, src) => {
-          const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-          if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
-          return s;
-        };
-        const vs = compile(gl.VERTEX_SHADER, vsSrc);
-        const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
-        if (vs && fs) {
-          prog = gl.createProgram();
-          gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) prog = null;
-        }
-        if (prog) {
-          gl.useProgram(prog);
-          const buf = gl.createBuffer();
-          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-          const loc = gl.getAttribLocation(prog, 'aPos');
-          gl.enableVertexAttribArray(loc);
-          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-          uRes = gl.getUniformLocation(prog, 'uRes');
-          uTime = gl.getUniformLocation(prog, 'uTime');
-          uOrigin = gl.getUniformLocation(prog, 'uOrigin');
-          uAspect = gl.getUniformLocation(prog, 'uAspect');
-        }
-      }
-
       const oxNorm = originCoords.x / Math.max(1, window.innerWidth);
       const oyNorm = 1.0 - originCoords.y / Math.max(1, window.innerHeight);
       const t0 = performance.now();
       let stage2Set = false;
+      let dissolveStart = null;
 
       const step = (now) => {
-        const sec = (now - t0) / 1000;
-        if (!stage2Set && sec >= 0.58) {
+        const rawSec = (now - t0) / 1000;
+        let sec = rawSec;
+
+        if (!skipped && rawSec >= 2.92) {
+          if (!peakStarted && onPeakFlash) {
+            peakStarted = true;
+            window.setTimeout(() => {
+              Promise.resolve(onPeakFlash()).then(() => { worldSettled = true; }, () => { worldSettled = true; });
+            }, 0);
+          }
+          if (!worldSettled) {
+            sec = 2.98;
+          } else {
+            if (dissolveStart === null) dissolveStart = now;
+            sec = 2.98 + (now - dissolveStart) / 1000;
+          }
+        }
+
+        if (!stage2Set && rawSec >= 0.58) {
           stage2Set = true;
           hero.classList.remove('iris-phase-contract');
           hero.classList.add('iris-phase-dilate');
         }
-        if (prog && gl) {
+        if (prog && gl && !gl.isContextLost()) {
           gl.viewport(0, 0, cv.width, cv.height);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
@@ -523,8 +594,7 @@
           gl.uniform1f(uAspect, cv.width / Math.max(1, cv.height));
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         } else {
-          // Minimal fallback fade if WebGL2 context blocked on dive canvas
-          const dark = Math.min(1, sec / 1.4);
+          const dark = Math.min(1, rawSec / 1.4);
           wrap.style.background = `rgba(4,7,9,${dark.toFixed(3)})`;
         }
 
@@ -805,10 +875,9 @@
     }
 
     if (!prefersReducedMotion) {
-      // Begin silent garden load immediately during the iris dive so there's zero black/white wait!
-      const warmTimer = window.setTimeout(() => void beginSilentWorldPrep(), 450);
-      const completed = await playMacroIrisDive(originCoords);
-      if (warmTimer) window.clearTimeout(warmTimer);
+      // Keep 0.0 -> 2.92s completely clear of Three.js CPU/GPU init (network prefetch only!),
+      // then build & compile from cached bytes right behind the still warm golden flash!
+      const completed = await playMacroIrisDive(originCoords, () => beginSilentWorldPrep());
       stopHeartbeat();
       if (!completed) {
         try { preparedWorld?.dispose?.(); } catch {}

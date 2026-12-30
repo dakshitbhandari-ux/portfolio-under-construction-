@@ -313,17 +313,21 @@ export function buildCottage(
   const doorPanel = new THREE.Mesh(trG(new THREE.BoxGeometry(1.12, 2.14, 0.08)), trM(new THREE.MeshStandardMaterial({ color: 0x7a5436, roughness: 0.84 })));
   doorPanel.position.set(0.56, 1.07, 0);
   doorPanel.castShadow = !isLowQuality;
-  // Recessed panels + brass knob + glowing amber window inset
+  // Recessed panels + brass knob + warm amber paned window with wooden cross-mullions
   const lowerTrim = new THREE.Mesh(trG(new THREE.BoxGeometry(0.84, 0.72, 0.025)), darkBeamMat);
   lowerTrim.position.set(0.56, 0.56, 0.046);
-  const warmPaneMat = trM(new THREE.MeshStandardMaterial({ color: 0xeec482, emissive: 0xd99238, emissiveIntensity: 0.44, roughness: 0.38 }));
+  const warmPaneMat = trM(new THREE.MeshStandardMaterial({ color: 0xc89a5b, emissive: 0xa86722, emissiveIntensity: 0.24, roughness: 0.52 }));
   const doorWin = new THREE.Mesh(trG(new THREE.PlaneGeometry(0.56, 0.54)), warmPaneMat);
   doorWin.position.set(0.56, 1.56, 0.048);
+  const doorMulV = new THREE.Mesh(trG(new THREE.BoxGeometry(0.036, 0.56, 0.024)), darkBeamMat);
+  doorMulV.position.set(0.56, 1.56, 0.054);
+  const doorMulH = new THREE.Mesh(trG(new THREE.BoxGeometry(0.58, 0.036, 0.024)), darkBeamMat);
+  doorMulH.position.set(0.56, 1.56, 0.054);
   const knob = new THREE.Mesh(trG(new THREE.SphereGeometry(0.045, 10, 10)), brassMat);
   knob.position.set(0.96, 1.02, 0.08);
   const knobIn = knob.clone();
   knobIn.position.z = -0.08;
-  doorPivot.add(doorPanel, lowerTrim, doorWin, knob, knobIn);
+  doorPivot.add(doorPanel, lowerTrim, doorWin, doorMulV, doorMulH, knob, knobIn);
   group.add(doorPivot);
 
   // Door frame casing
@@ -368,8 +372,8 @@ export function buildCottage(
   lanternBulb.position.set(0.95, 2.08, d * 0.5 + 0.34);
   const lanternCap = new THREE.Mesh(trG(new THREE.ConeGeometry(0.14, 0.12, 6)), darkBeamMat);
   lanternCap.position.set(0.95, 2.18, d * 0.5 + 0.34);
-  const porchLight = new THREE.PointLight(0xffc36e, 9.5, 13.0, 1.6);
-  porchLight.position.set(0.3, 2.15, d * 0.5 + 1.05);
+  const porchLight = new THREE.PointLight(0xffbe6b, 3.2, 11.5, 1.7);
+  porchLight.position.set(0.55, 2.15, d * 0.5 + 1.15);
   group.add(lanternBulb, lanternCap, porchLight);
 
   // Interior warm amber sunlit lantern fill so cottage interior reads warmly & nostalgically
