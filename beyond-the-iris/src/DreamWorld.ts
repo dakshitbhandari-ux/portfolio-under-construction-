@@ -3,15 +3,58 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { DreamAudioEngine } from './audio';
-import { ATMOSPHERE_PRESETS, CORE_ISLAND_IDS, FRAGMENT_IDS, resolveLocalAtmosphere } from './constants';
+import { createCinematicRide, OVERLOOK_SPAWN, RIDE_DURATION, type CinematicRideHandles } from './cinematicRide';
+import { CORE_ISLAND_IDS, FRAGMENT_IDS } from './constants';
 import { DreamEventManager } from './events';
-import { DreamPhysics, PLAYER_EYE_HEIGHT, SPAWN_POS, type PlayerPhysicsState } from './physics';
+import { createLumi, type LumiHandles } from './lumi';
+import { DreamPhysics, PLAYER_EYE_HEIGHT, type PlayerPhysicsState } from './physics';
 import { createProjectUniverse, type ProjectUniverseHandle } from './projectPortals';
-import { buildTwilightEnvScene } from './shaders';
 import { loadIrisSave, saveIrisData } from './storage';
+import { getTerrainHeight, getTerrainSlope, WATER_LEVEL } from './terrain';
 import { DreamUI } from './ui';
-import { buildDreamWorld, type DreamWorldHandles } from './worldBuilder';
-import type { AtmosphereId, EndingKind, Interactable, IrisSaveData, LaunchOptions, PortfolioProject, QualityPreset } from './types';
+import { buildV5Valley, V5_DESTINATIONS, type V5ValleyHandles } from './v5Valley';
+import type {
+  AtmosphereId,
+  EndingKind,
+  Interactable,
+  IrisSaveData,
+  IslandDef,
+  LaunchOptions,
+  PortfolioProject,
+  QualityPreset,
+} from './types';
+
+function makeButterflyWingTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(18, 32, 2, 24, 32, 34);
+  g.addColorStop(0, 'rgba(255,244,214,0.95)');
+  g.addColorStop(0.55, 'rgba(195,222,228,0.62)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(26, 28, 22, 16, -0.22, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(22, 42, 14, 10, 0.35, 0, Math.PI * 2); ctx.fill();
+  const t = new THREE.CanvasTexture(c); t.needsUpdate = true; return t;
+}
+
+function makeSoftGlowTex(): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+  g.addColorStop(0, 'rgba(244,241,221,0.95)');
+  g.addColorStop(0.35, 'rgba(220,231,237,0.35)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.needsUpdate = true; return t;
+}
+
+const V5_ATMO_TINTS: Record<AtmosphereId, { fog: string; density: number; exposure: number }> = {
+  midnight: { fog: '#081116', density: 0.0062, exposure: 1.08 },
+  morning: { fog: '#16242C', density: 0.0052, exposure: 1.18 },
+  afternoon: { fog: '#1E333E', density: 0.0044, exposure: 1.24 },
+  evening: { fog: '#14111E', density: 0.0058, exposure: 1.06 },
+  '3am': { fog: '#05080A', density: 0.0074, exposure: 0.96 },
+};
 
 export class DreamWorldController {
   private opts: LaunchOptions;
@@ -22,12 +65,15 @@ export class DreamWorldController {
   private events: DreamEventManager;
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
-  private envRT: THREE.WebGLRenderTarget | null = null;
   private camera: THREE.PerspectiveCamera;
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
-  private world: DreamWorldHandles;
+  private valley: V5ValleyHandles;
+  private ride: CinematicRideHandles;
+  private lumi: LumiHandles;
+  private lumiTexs: THREE.Texture[] = [];
   private activePortal: ProjectUniverseHandle | null = null;
+  private destinationList: IslandDef[];
 
   private player: PlayerPhysicsState;
   private keys = new Set<string>();
@@ -40,13 +86,19 @@ export class DreamWorldController {
   private hasMoved = false;
   private pointerLocked = false;
   private presented = false;
+
+  private rideActive = false;
+  private rideElapsed = 0;
+  private rideSeekPinned = false;
+  private isLandscapeLaunch = false;
+
   private wakingUp = false;
   private wakeStart = 0;
   private secretEnding = false;
   private endingStart = 0;
   private stillSeconds = 0;
-  private rippleTimer = 0;
-  private baseFov = 68;
+  private flowerWave = 0;
+  private baseFov = 66;
 
   private otherSide = false;
   private seatedBench = false;
@@ -64,12 +116,11 @@ export class DreamWorldController {
   private fpsSamples: number[] = [];
   private dprScale = 1;
   private clockHintTimer: number | null = null;
-  private arrivalTimer: number | null = null;
-  private arrivalTitleTimer: number | null = null;
   private readyFired = false;
   private tmpPos = new THREE.Vector3();
   private lookFwd = new THREE.Vector3();
   private toItem = new THREE.Vector3();
+  private isSoftwareGL = false;
 
   private boundKeyDown = (e: KeyboardEvent) => this.onKeyDown(e);
   private boundKeyUp = (e: KeyboardEvent) => this.onKeyUp(e);
@@ -88,56 +139,55 @@ export class DreamWorldController {
     this.opts = opts;
     this.save = loadIrisSave();
     if (typeof opts.initialMuted === 'boolean') this.save.muted = opts.initialMuted;
+    this.isLandscapeLaunch = window.innerWidth >= window.innerHeight && !opts.reducedMotion;
+
+    this.destinationList = Object.values(V5_DESTINATIONS).map((d) => ({
+      id: d.id,
+      label: d.label,
+      subtitle: d.subtitle,
+      x: d.x,
+      y: getTerrainHeight(d.x, d.z),
+      z: d.z,
+      radius: d.radius,
+      color: d.color,
+    }));
 
     this.physics = new DreamPhysics();
+    this.physics.terrainHeightFn = getTerrainHeight;
+    this.physics.terrainSlopeFn = getTerrainSlope;
+    this.physics.waterLevel = WATER_LEVEL;
+
     this.audio = new DreamAudioEngine(this.save.muted);
-    this.events = new DreamEventManager(Boolean(opts.reducedMotion), (id, label) => {
-      if (this.presented && !this.activePortal && !this.secretEnding) {
-        this.audio.playEventCue(id);
-        this.ui.showToast(`World Event — ${label}`, 3800);
+    this.events = new DreamEventManager(Boolean(opts.reducedMotion), (_id, label) => {
+      if (this.presented && !this.rideActive && !this.activePortal && !this.secretEnding) {
+        this.ui.showToast(`Sky — ${label}`, 3400);
       }
     });
 
-    if (!opts.silentMount) {
-      this.audio.init();
-      this.audio.playPortalWhoosh(false);
-    }
+    if (!opts.silentMount) this.audio.init();
 
+    const spawnY = getTerrainHeight(OVERLOOK_SPAWN.x, OVERLOOK_SPAWN.z);
     this.player = {
-      x: SPAWN_POS.x, y: SPAWN_POS.y, z: SPAWN_POS.z,
+      x: OVERLOOK_SPAWN.x,
+      y: spawnY,
+      z: OVERLOOK_SPAWN.z,
       vx: 0, vy: 0, vz: 0,
-      yaw: 0, pitch: 0.08,
+      yaw: OVERLOOK_SPAWN.yaw,
+      pitch: OVERLOOK_SPAWN.pitch,
       grounded: true, coyoteTimer: 0.15, jumpBufferTimer: 0,
       bobPhase: 0, movingSpeed: 0, respawning: false,
     };
 
     this.scene = new THREE.Scene();
-    const initialAtmo: AtmosphereId = this.save.atmosphereAuto ? resolveLocalAtmosphere() : this.save.atmosphere;
-    const atmoCfg = ATMOSPHERE_PRESETS[initialAtmo] || ATMOSPHERE_PRESETS.midnight;
-    this.scene.fog = new THREE.FogExp2(atmoCfg.fog, this.computeFogDensity(atmoCfg.fogDensity));
+    const atmo = V5_ATMO_TINTS[this.save.atmosphere] || V5_ATMO_TINTS.midnight;
+    this.scene.fog = new THREE.FogExp2(atmo.fog, atmo.density);
 
-    this.camera = new THREE.PerspectiveCamera(68, window.innerWidth / Math.max(window.innerHeight, 1), 0.15, 480);
+    this.camera = new THREE.PerspectiveCamera(66, window.innerWidth / Math.max(window.innerHeight, 1), 0.15, 520);
     this.camera.rotation.order = 'YXZ';
-
-    this.world = buildDreamWorld(
-      opts.config,
-      this.save.quality,
-      this.save.fragments,
-      this.save.secretUnlocked,
-      opts.assetBase ?? './'
-    );
-    this.world.applyAtmosphere(initialAtmo);
-    this.world.applyUnknownRestoration(this.save.fragments.length);
-    this.world.lumi.setEnabled(this.save.lumiEnabled);
-    this.scene.add(this.world.root);
-
-    this.physics.islands = this.world.islands;
-    this.physics.slabs = this.world.slabs;
-    this.physics.colliders = this.world.colliders;
 
     this.ui = new DreamUI(
       document.body,
-      this.world.islands,
+      this.destinationList,
       this.save.quality,
       this.save.muted,
       this.save.fragments.length,
@@ -148,9 +198,9 @@ export class DreamWorldController {
         onSetQuality: (q) => this.setQuality(q),
         onSetLumi: (on) => {
           this.save.lumiEnabled = on;
-          this.world.lumi.setEnabled(on);
+          this.lumi.setEnabled(on);
           saveIrisData(this.save);
-          this.ui.showToast(on ? 'Lumi returned.' : 'Lumi resting quietly.');
+          this.ui.showToast(on ? 'Companion visible.' : 'Companion resting.');
         },
         onSetAtmosphere: (id) => this.setAtmosphere(id),
         onToggleLucid: (k) => this.toggleLucidAbility(k),
@@ -186,6 +236,7 @@ export class DreamWorldController {
           this.camera.updateProjectionMatrix();
         },
         onInfiniteLoopWake: () => this.wakeUp('infinite-loop'),
+        onSkipRide: () => this.finishRide(true),
         getSave: () => this.save,
       }
     );
@@ -198,91 +249,129 @@ export class DreamWorldController {
         canvas: this.ui.canvas,
         antialias: this.save.quality !== 'low',
         powerPreference: 'high-performance',
-        preserveDrawingBuffer: true, // required for Photo Mode PNG capture!
+        preserveDrawingBuffer: true,
       });
     } catch (err) {
-      this.world.dispose(); this.audio.dispose(); this.ui.dispose();
+      this.audio.dispose();
+      this.ui.dispose();
       throw err;
     }
 
     this.ui.canvas.addEventListener('webglcontextlost', this.boundContextLost, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = atmoCfg.exposure;
+    this.renderer.toneMappingExposure = atmo.exposure;
 
     const gl = this.renderer.getContext();
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     const unmasked = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
-    const isSoftwareGL = /swiftshader|llvmpipe|software/i.test(unmasked);
+    this.isSoftwareGL = /swiftshader|llvmpipe|software/i.test(unmasked);
 
-    try {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      const envScene = buildTwilightEnvScene();
-      this.envRT = pmrem.fromScene(envScene, 0.04);
-      this.scene.environment = this.envRT.texture;
-      (this.scene as THREE.Scene & { environmentIntensity?: number }).environmentIntensity = 0.85;
-      pmrem.dispose();
-    } catch {}
-
-    if (this.save.quality === 'high' && !isSoftwareGL) {
+    if ((this.save.quality === 'high' || this.save.quality === 'cinematic') && !this.isSoftwareGL) {
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     }
-    if (!isSoftwareGL) this.setupPostProcessing();
 
+    // Build photorealistic continuous CC0 mountain valley + cycling rig + restrained companion
+    this.valley = buildV5Valley(this.renderer, this.scene, this.save.quality, opts.assetBase ?? './');
+    this.valley.setUnknownRestoration(this.save.fragments.length);
+    this.save.fragments.forEach((fid) => this.valley.setFragmentCollected(fid));
+    this.scene.add(this.valley.root);
+
+    this.physics.colliders = this.valley.colliders;
+
+    this.ride = createCinematicRide(this.scene);
+
+    const wingTex = makeButterflyWingTex();
+    const glowTex = makeSoftGlowTex();
+    this.lumiTexs.push(wingTex, glowTex);
+    this.lumi = createLumi(wingTex, glowTex, this.save.lumiEnabled);
+    this.lumi.setIslandColor('#E8BC79');
+    this.scene.add(this.lumi.group, this.lumi.trailPoints);
+
+    if (!this.isSoftwareGL) this.setupPostProcessing();
     this.onResize();
     this.bindEvents();
 
-    // Silent shader precompile + frame 1 render
+    // Frame 1 setup matches opening shot immediately (ride Shot 1 on landscape, overlook on portrait)
+    if (this.isLandscapeLaunch) {
+      this.rideActive = true;
+      this.rideElapsed = 0;
+      this.ride.setRideActive(true);
+      this.lumi.group.visible = false;
+      this.lumi.trailPoints.visible = false;
+      this.ride.applyAt(0, this.camera, (p) => this.valley.setAwakeningProgress(p));
+    } else {
+      this.rideActive = false;
+      this.ride.setRideActive(false);
+      this.valley.setAwakeningProgress(0.85);
+      this.camera.position.set(this.player.x, this.player.y + PLAYER_EYE_HEIGHT, this.player.z);
+      this.camera.rotation.y = this.player.yaw;
+      this.camera.rotation.x = this.player.pitch;
+    }
+
     try { this.renderer.compile(this.scene, this.camera); } catch {}
-    this.camera.position.set(this.player.x, this.player.y + PLAYER_EYE_HEIGHT, this.player.z);
-    this.camera.rotation.y = this.player.yaw;
-    this.camera.rotation.x = this.player.pitch;
     this.tmpPos.set(this.player.x, this.player.y, this.player.z);
-    this.world.update(0, 0.016, this.tmpPos, this.player.yaw, 0, 1);
+    this.valley.update(0, 0.016, this.tmpPos);
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
 
     if (!opts.silentMount) this.presentWorld();
 
-    // QA inspection hook
+    // Deterministic QA hook for capturing Shots 1-4, all 5 valley sites, modals & modes
     (window as Window & { __IRIS_WORLD__?: Record<string, unknown> }).__IRIS_WORLD__ = {
       getState: () => ({
         x: this.player.x, y: this.player.y, z: this.player.z,
         yaw: this.player.yaw, pitch: this.player.pitch,
+        rideActive: this.rideActive, rideElapsed: this.rideElapsed,
         fragments: [...this.save.fragments],
         memories: [...this.save.memories],
         achievements: [...this.save.achievements],
         discoveredIslands: [...this.save.discoveredIslands],
         otherSide: this.otherSide,
         inPortal: this.activePortal?.themeId ?? null,
-        lumiState: this.world.lumi.getState(),
-        lucidUnlocked: this.save.lucidUnlocked,
-        flightMode: this.flightMode,
-        slowTime: this.slowTime,
-        gravityPulse: this.gravityPulse,
-        dreamVision: this.dreamVision,
-        secretUnlocked: this.save.secretUnlocked,
-        secretSeen: this.save.secretSeen,
         quality: this.save.quality,
         muted: this.save.muted,
         presented: this.presented,
         ending: this.secretEnding,
         interactable: this.activeInteractable?.id ?? null,
       }),
-      teleport: (x: number, y: number, z: number, yaw = 0, pitch = 0) => {
+      seekRide: (sec: number) => {
+        this.rideActive = true;
+        this.rideSeekPinned = true;
+        this.rideElapsed = Math.max(0, Math.min(RIDE_DURATION, sec));
+        this.ui.setRideHud(true);
+        this.lumi.group.visible = false;
+        this.lumi.trailPoints.visible = false;
+        this.ride.applyAt(this.rideElapsed, this.camera, (p) => this.valley.setAwakeningProgress(p));
+        this.valley.update(this.rideElapsed, 0.016, this.camera.position);
+        this.renderer.render(this.scene, this.camera);
+      },
+      skipRide: () => this.finishRide(true),
+      teleport: (x: number, y: number | null, z: number, yaw = 0, pitch = 0) => {
+        this.rideActive = false;
+        this.rideSeekPinned = false;
+        this.ride.setRideActive(false);
+        this.ui.setRideHud(false);
+        this.lumi.setEnabled(this.save.lumiEnabled);
         this.seatedBench = false;
-        this.player.x = x; this.player.y = y; this.player.z = z;
+        this.player.x = x;
+        this.player.y = y === null ? getTerrainHeight(x, z) : y;
+        this.player.z = z;
         this.player.vx = 0; this.player.vy = 0; this.player.vz = 0;
         this.player.yaw = yaw; this.player.pitch = pitch;
+        this.camera.position.set(this.player.x, this.player.y + PLAYER_EYE_HEIGHT, this.player.z);
+        this.camera.rotation.y = yaw;
+        this.camera.rotation.x = pitch;
+        this.renderer.render(this.scene, this.camera);
       },
       collectAll: () => FRAGMENT_IDS.forEach((id) => this.collectFragment(id)),
       toggleOtherSide: () => this.toggleOtherSide(),
+      setQuality: (q: QualityPreset) => this.setQuality(q),
       enterPortal: (id: string) => {
-        const p = (this.opts.config?.projects ?? []).find((x) => x.id === id);
+        const p = this.findProjectById(id);
         if (p) this.enterProjectUniverse(p);
       },
       exitPortal: () => this.exitProjectUniverse(),
-      triggerEvent: (id: Parameters<DreamEventManager['trigger']>[0]) => this.events.trigger(id),
       openPassport: () => this.ui.showPassportModal(this.save),
       openBuilder: () => this.ui.showWorkshopBuilderModal(this.opts.config),
       triggerSecretEnding: () => this.startSecretEnding(),
@@ -292,16 +381,43 @@ export class DreamWorldController {
     this.rafId = window.requestAnimationFrame((now) => this.loop(now));
   }
 
-  private computeFogDensity(base: number): number {
-    // 3+ Iris Fragments clear the dense mist partially inside The Unknown!
-    return this.save.fragments.length >= 3 ? base * 0.72 : base;
+  private findProjectById(id: string): PortfolioProject | undefined {
+    return (this.opts.config?.projects ?? []).find((p) => p.id === id);
+  }
+
+  private finishRide(instant = false): void {
+    if (!this.rideActive && !instant) return;
+    this.rideActive = false;
+    this.rideSeekPinned = false;
+    this.ride.setRideActive(false);
+    this.audio.setRideActive(false);
+    this.valley.setAwakeningProgress(1.0);
+    this.lumi.setEnabled(this.save.lumiEnabled);
+
+    const sy = getTerrainHeight(OVERLOOK_SPAWN.x, OVERLOOK_SPAWN.z);
+    this.player.x = OVERLOOK_SPAWN.x;
+    this.player.y = sy;
+    this.player.z = OVERLOOK_SPAWN.z;
+    this.player.yaw = OVERLOOK_SPAWN.yaw;
+    this.player.pitch = OVERLOOK_SPAWN.pitch;
+    this.camera.fov = this.baseFov;
+    this.camera.updateProjectionMatrix();
+
+    this.ui.setRideHud(false);
+    this.ui.setArrivalHidden(false);
+    this.ui.showZoneBanner(this.destinationList.find((d) => d.id === 'origin') ?? null);
+
+    if (this.clockHintTimer !== null) window.clearTimeout(this.clockHintTimer);
+    this.clockHintTimer = window.setTimeout(() => {
+      if (!this.hasMoved && !this.disposed) this.ui.showSpawnControlsHint(true);
+    }, 1800);
   }
 
   private awardAchievement(id: string, title?: string): void {
     if (this.save.achievements.includes(id)) return;
     this.save.achievements.push(id);
     saveIrisData(this.save);
-    if (title) this.ui.showToast(`Achievement — ${title}`, 3400);
+    if (title) this.ui.showToast(`Achievement — ${title}`, 3200);
   }
 
   private recordMemory(id: string): void {
@@ -321,30 +437,16 @@ export class DreamWorldController {
   }
 
   private setAtmosphere(choice: AtmosphereId | 'auto'): void {
-    if (choice === 'auto') {
-      this.save.atmosphereAuto = true;
-      const resolved = resolveLocalAtmosphere();
-      this.save.atmosphere = resolved;
-      this.world.applyAtmosphere(resolved);
-      const p = ATMOSPHERE_PRESETS[resolved];
-      if (this.scene.fog instanceof THREE.FogExp2) {
-        this.scene.fog.color.set(p.fog);
-        this.scene.fog.density = this.computeFogDensity(p.fogDensity);
-      }
-      this.renderer.toneMappingExposure = p.exposure;
-      this.ui.showAtmosphereLabel(resolved);
-    } else {
-      this.save.atmosphereAuto = false;
-      this.save.atmosphere = choice;
-      const p = ATMOSPHERE_PRESETS[choice];
-      this.world.applyAtmosphere(choice);
-      if (this.scene.fog instanceof THREE.FogExp2) {
-        this.scene.fog.color.set(p.fog);
-        this.scene.fog.density = this.computeFogDensity(p.fogDensity);
-      }
-      this.renderer.toneMappingExposure = p.exposure;
-      this.ui.showAtmosphereLabel(choice);
+    const resolved: AtmosphereId = choice === 'auto' ? 'midnight' : choice;
+    this.save.atmosphereAuto = choice === 'auto';
+    this.save.atmosphere = resolved;
+    const p = V5_ATMO_TINTS[resolved] || V5_ATMO_TINTS.midnight;
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.set(p.fog);
+      this.scene.fog.density = p.density;
     }
+    this.renderer.toneMappingExposure = p.exposure;
+    this.ui.showAtmosphereLabel(resolved);
     saveIrisData(this.save);
   }
 
@@ -356,38 +458,39 @@ export class DreamWorldController {
     this.awardAchievement('lucid-dreamer', 'Lucid Dreamer');
     if (kind === 'flight') {
       this.flightMode = !this.flightMode;
-      this.ui.showToast(this.flightMode ? 'Flight ON — Space up, Shift down' : 'Flight OFF');
+      this.ui.showToast(this.flightMode ? 'Flight ON — Space up, C down' : 'Flight OFF');
     } else if (kind === 'slow') {
       this.slowTime = !this.slowTime;
       if (this.slowTime) this.awardAchievement('time-traveller', 'Time Traveller');
-      this.ui.showToast(this.slowTime ? 'Time slowed (0.25×)' : 'Normal time restored');
+      this.ui.showToast(this.slowTime ? 'Time slowed' : 'Normal time restored');
     } else if (kind === 'gravity') {
       this.gravityPulse = !this.gravityPulse;
-      this.world.pulseGravity(this.tmpPos, this.gravityPulse);
-      this.ui.showToast(this.gravityPulse ? 'Gravity inverted around rocks' : 'Gravity settled');
+      this.flowerWave = 0.02;
+      this.ui.showToast(this.gravityPulse ? 'Meadow wave pulsed' : 'Settled');
     } else {
       this.dreamVision = !this.dreamVision;
-      this.world.setDreamVision(this.dreamVision);
-      this.ui.showToast(this.dreamVision ? 'Dream Vision ON — hidden paths revealed' : 'Dream Vision OFF');
+      this.valley.setAwakeningProgress(this.dreamVision ? 1.0 : 0.72);
+      this.ui.showToast(this.dreamVision ? 'Starlight lifted' : 'Natural night restored');
     }
     this.syncLucidUI();
   }
 
   private toggleOtherSide(): void {
     this.otherSide = !this.otherSide;
-    this.world.setParallelMode(this.otherSide, this.save.echoCrystals);
+    this.valley.setParallelMode(this.otherSide);
+    this.lumi.setParallelMode(this.otherSide);
     this.audio.setParallelMode(this.otherSide);
     if (this.otherSide) {
       this.save.realityShifts += 1;
       this.recordMemory('mem-other-side');
       this.awardAchievement('beyond-reality', 'Beyond Reality');
       saveIrisData(this.save);
-      if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.color.set('#1C060E');
-      this.ui.showToast('THE OTHER SIDE — Find the 3 Crimson Echoes', 4400);
+      if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.color.set('#14060A');
+      this.ui.showToast('THE OTHER SIDE — Mirror world inverted', 3800);
     } else {
-      const p = ATMOSPHERE_PRESETS[this.save.atmosphere];
+      const p = V5_ATMO_TINTS[this.save.atmosphere] || V5_ATMO_TINTS.midnight;
       if (this.scene.fog instanceof THREE.FogExp2) this.scene.fog.color.set(p.fog);
-      this.ui.showToast('Returned through the mirror.');
+      this.ui.showToast('Returned to the valley.');
     }
   }
 
@@ -407,19 +510,24 @@ export class DreamWorldController {
     this.activePortal.dispose();
     this.activePortal = null;
     this.ui.showProjectPortalBar(null);
-    this.ui.showZoneBanner(this.world.islands.find((i) => i.id === 'archive') ?? null);
+    this.ui.showZoneBanner(this.destinationList.find((i) => i.id === 'archive') ?? null);
   }
 
   private fastTravel(islandId: string): void {
-    const isl = this.world.islands.find((i) => i.id === islandId);
-    if (!isl) return;
+    const dest = this.destinationList.find((i) => i.id === islandId);
+    if (!dest) return;
     this.exitProjectUniverse();
+    if (this.rideActive) this.finishRide(true);
     this.seatedBench = false;
-    this.player.x = isl.x;
-    this.player.y = isl.y + 0.45;
-    this.player.z = isl.z + (isl.id === 'origin' ? 14 : Math.min(8, isl.radius * 0.45));
+    const tx = dest.id === 'archive' ? dest.x + 6 : dest.id === 'workshop' ? dest.x - 4 : dest.x;
+    const tz = dest.id === 'origin' ? OVERLOOK_SPAWN.z : dest.id === 'unknown' ? dest.z + 10 : dest.z + 6;
+    this.player.x = tx;
+    this.player.z = tz;
+    this.player.y = getTerrainHeight(tx, tz);
     this.player.vx = 0; this.player.vy = 0; this.player.vz = 0;
-    this.ui.showToast(`Drifted to ${isl.label}`);
+    this.player.yaw = dest.id === 'archive' ? Math.PI * 0.42 : dest.id === 'workshop' ? -0.6 : 0;
+    this.player.pitch = -0.04;
+    this.ui.showToast(`Arrived at ${dest.label}`);
   }
 
   public presentWorld(): void {
@@ -429,31 +537,18 @@ export class DreamWorldController {
     this.audio.init();
     this.ui.revealScene();
 
-    this.ui.setArrivalHidden(true);
-    if (this.opts.reducedMotion) {
-      this.ui.playArrivalTitle("You've finally arrived.", true);
-      this.arrivalTimer = window.setTimeout(() => {
-        if (this.disposed) return;
-        this.ui.setArrivalHidden(false);
-        this.ui.showZoneBanner(this.world.islands.find((i) => i.id === 'origin') ?? this.world.islands[0] ?? null);
-      }, 900);
+    if (this.rideActive) {
+      this.ui.setRideHud(true);
+      this.audio.setRideActive(true);
       return;
     }
 
-    this.arrivalTitleTimer = window.setTimeout(() => {
-      if (this.disposed || this.hasMoved) return;
-      this.ui.playArrivalTitle("You've finally arrived.", false);
-    }, 5800);
-
-    this.arrivalTimer = window.setTimeout(() => {
-      if (this.disposed || this.hasMoved) return;
-      this.ui.setArrivalHidden(false);
-      this.ui.showZoneBanner(this.world.islands.find((i) => i.id === 'origin') ?? this.world.islands[0] ?? null);
-    }, 9200);
-
+    this.ui.setRideHud(false);
+    this.ui.setArrivalHidden(false);
+    this.ui.showZoneBanner(this.destinationList.find((d) => d.id === 'origin') ?? null);
     this.clockHintTimer = window.setTimeout(() => {
       if (!this.hasMoved && !this.disposed) this.ui.showSpawnControlsHint(true);
-    }, 9800);
+    }, 2400);
   }
 
   public setMuted(muted: boolean): void {
@@ -478,7 +573,7 @@ export class DreamWorldController {
     this.ui.closeModal();
     this.ui.setArrivalHidden(true);
     this.ui.showSpawnControlsHint(false);
-    this.audio.fadeToSilence(4.5);
+    this.audio.fadeToSilence(4.2);
     this.ui.playArrivalTitle('You were never inside my dream.', Boolean(this.opts.reducedMotion));
   }
 
@@ -488,12 +583,8 @@ export class DreamWorldController {
     const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { type: THREE.HalfFloatType });
     const composer = new EffectComposer(this.renderer, rt);
     composer.addPass(new RenderPass(this.scene, this.camera));
-    const bloom = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
-      this.save.quality === 'high' ? 0.28 : 0.18,
-      0.42,
-      1.05
-    );
+    const strength = this.save.quality === 'cinematic' ? 0.16 : this.save.quality === 'high' ? 0.12 : 0.08;
+    const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), strength, 0.36, 1.15);
     composer.addPass(bloom);
     this.composer = composer;
     this.bloomPass = bloom;
@@ -501,31 +592,31 @@ export class DreamWorldController {
 
   private getMaxDpr(): number {
     if (this.save.quality === 'low') return 1.0;
-    if (this.save.quality === 'medium') return 1.35;
-    return Math.min(window.devicePixelRatio || 1, 1.85);
+    if (this.save.quality === 'medium') return 1.25;
+    if (this.save.quality === 'high') return Math.min(window.devicePixelRatio || 1, 1.65);
+    return Math.min(window.devicePixelRatio || 1, 2.0);
   }
 
   private onResize(): void {
     const w = window.innerWidth;
     const h = Math.max(window.innerHeight, 1);
     const aspect = w / h;
-    this.baseFov = aspect < 1 ? Math.min(88, Math.max(72, Math.round((2 * Math.atan(Math.tan((44 * Math.PI) / 180) / aspect) * 180) / Math.PI))) : 68;
+    this.baseFov = aspect < 1 ? Math.min(82, Math.max(68, Math.round((2 * Math.atan(Math.tan((42 * Math.PI) / 180) / aspect) * 180) / Math.PI))) : 66;
     this.camera.aspect = aspect;
-    this.camera.fov = this.baseFov;
+    if (!this.rideActive) this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
 
-    const pr = Math.max(0.7, this.getMaxDpr() * this.dprScale);
+    const pr = Math.max(0.75, this.getMaxDpr() * this.dprScale);
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     this.composer?.setSize(w, h);
     this.bloomPass?.setSize(w, h);
-    if (this.world.flowerMat.uniforms.uPixelRatio) this.world.flowerMat.uniforms.uPixelRatio.value = Math.min(pr, 2);
-    if (this.world.flowerMat.uniforms.uMaxPx) this.world.flowerMat.uniforms.uMaxPx.value = w <= 640 ? 8.0 : 11.5;
     this.ui.updateResponsiveUI();
+    if (this.rideActive) this.ui.setRideHud(true);
   }
 
   private requestPointerLook(): void {
-    if (this.ui.isModalOpen()) return;
+    if (this.ui.isModalOpen() || this.rideActive) return;
     this.audio.init();
     try { this.ui.canvas.requestPointerLock?.(); } catch {}
   }
@@ -539,7 +630,7 @@ export class DreamWorldController {
 
     const canvas = this.ui.canvas;
     canvas.addEventListener('mousedown', (e) => {
-      if (this.ui.isModalOpen()) return;
+      if (this.ui.isModalOpen() || this.rideActive) return;
       this.audio.init(); this.isDragging = true; this.dragX = e.clientX; this.dragY = e.clientY;
     });
     window.addEventListener('mouseup', this.boundMouseUp);
@@ -547,13 +638,13 @@ export class DreamWorldController {
 
     let lookTouchId: number | null = null; let lastTx = 0; let lastTy = 0;
     canvas.addEventListener('touchstart', (e) => {
-      if (this.ui.isModalOpen()) return;
+      if (this.ui.isModalOpen() || this.rideActive) return;
       this.audio.init(); this.ui.enableTouchMode();
       const t = e.changedTouches[0]; if (!t) return;
       lookTouchId = t.identifier; lastTx = t.clientX; lastTy = t.clientY;
     }, { passive: true });
     canvas.addEventListener('touchmove', (e) => {
-      if (lookTouchId === null || this.ui.isModalOpen()) return;
+      if (lookTouchId === null || this.ui.isModalOpen() || this.rideActive) return;
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
         if (t.identifier === lookTouchId) {
@@ -600,7 +691,7 @@ export class DreamWorldController {
   }
 
   private onMouseMove(e: MouseEvent): void {
-    if (this.ui.isModalOpen() || !this.presented || this.secretEnding || this.seatedBench) return;
+    if (this.ui.isModalOpen() || !this.presented || this.rideActive || this.secretEnding || this.seatedBench) return;
     if (this.pointerLocked) {
       this.player.yaw -= e.movementX * 0.0022;
       this.player.pitch = Math.max(-1.28, Math.min(1.28, this.player.pitch - e.movementY * 0.002));
@@ -617,6 +708,12 @@ export class DreamWorldController {
   private onKeyDown(e: KeyboardEvent): void {
     const code = e.code;
     const target = e.target as HTMLElement | null;
+    if (this.rideActive) {
+      if (code === 'Space' || code === 'Enter') { e.preventDefault(); this.finishRide(true); }
+      else if (code === 'Escape') { e.preventDefault(); this.wakeUp(); }
+      else if (code === 'KeyM') this.toggleMute();
+      return;
+    }
     if (code === 'Escape') {
       if (this.photoMode) { this.photoMode = false; this.ui.setPhotoMode(false); return; }
       if (this.activePortal) { this.exitProjectUniverse(); return; }
@@ -632,13 +729,9 @@ export class DreamWorldController {
     }
     if (code === 'KeyE') this.triggerInteract();
     else if (code === 'KeyM') this.ui.toggleMap();
-    else if (code === 'KeyL') {
-      this.world.lumi.summon(this.tmpPos, this.player.yaw);
-      this.audio.playLumiChime();
-    } else if (code === 'KeyP') {
-      this.photoMode = !this.photoMode;
-      this.ui.setPhotoMode(this.photoMode);
-    } else if (code === 'KeyF') this.toggleLucidAbility('flight');
+    else if (code === 'KeyL') { this.lumi.summon(this.tmpPos, this.player.yaw); this.audio.playLumiChime(); }
+    else if (code === 'KeyP') { this.photoMode = !this.photoMode; this.ui.setPhotoMode(this.photoMode); }
+    else if (code === 'KeyF') this.toggleLucidAbility('flight');
     else if (code === 'KeyT') this.toggleLucidAbility('slow');
     else if (code === 'KeyG') this.toggleLucidAbility('gravity');
     else if (code === 'KeyV') this.toggleLucidAbility('vision');
@@ -649,9 +742,6 @@ export class DreamWorldController {
   private markMoved(): void {
     if (this.hasMoved) return;
     this.hasMoved = true;
-    if (this.arrivalTitleTimer !== null) { window.clearTimeout(this.arrivalTitleTimer); this.arrivalTitleTimer = null; }
-    if (this.arrivalTimer !== null) { window.clearTimeout(this.arrivalTimer); this.arrivalTimer = null; }
-    this.ui.setArrivalHidden(false);
     this.ui.dimControlsHint();
     this.audio.init();
   }
@@ -665,8 +755,14 @@ export class DreamWorldController {
   }
 
   private setQuality(q: QualityPreset): void {
-    this.save.quality = q; this.dprScale = 1;
-    this.ui.setQuality(q); this.setupPostProcessing(); this.onResize();
+    this.save.quality = q;
+    this.dprScale = 1;
+    this.ui.setQuality(q);
+    if (!this.isSoftwareGL) {
+      this.renderer.shadowMap.enabled = q === 'high' || q === 'cinematic';
+      this.setupPostProcessing();
+    }
+    this.onResize();
     saveIrisData(this.save);
     this.ui.showToast(`Graphics: ${q.toUpperCase()}`);
   }
@@ -683,7 +779,7 @@ export class DreamWorldController {
     this.save.achievements = ['first-awakening'];
     this.flightMode = false; this.slowTime = false; this.gravityPulse = false; this.dreamVision = false;
     saveIrisData(this.save);
-    this.world.applyUnknownRestoration(0);
+    this.valley.setUnknownRestoration(0);
     this.ui.setFragmentCount(0, []);
     this.syncLucidUI();
     this.ui.showToast('Dream progress reset cleanly.');
@@ -692,29 +788,21 @@ export class DreamWorldController {
   private collectFragment(fragId: string): void {
     if (this.save.fragments.includes(fragId)) return;
     this.save.fragments.push(fragId);
-    this.world.setFragmentCollected(fragId);
-    this.world.applyUnknownRestoration(this.save.fragments.length);
-    this.world.triggerRipple(this.player.x, this.player.z, 1.4);
+    this.valley.setFragmentCollected(fragId);
+    this.valley.setUnknownRestoration(this.save.fragments.length);
+    this.flowerWave = 0.02;
     this.audio.playFragmentUnlock();
     this.ui.setFragmentCount(this.save.fragments.length, this.save.fragments);
 
     const n = this.save.fragments.length;
-    if (this.scene.fog instanceof THREE.FogExp2 && n >= 3) {
-      const p = ATMOSPHERE_PRESETS[this.save.atmosphere];
-      this.scene.fog.density = this.computeFogDensity(p.fogDensity);
-    }
-
-    if (n === 1) this.ui.showToast('1/5 — Ancient symbols awaken inside The Unknown.', 4200);
-    else if (n === 2) this.ui.showToast('2/5 — Floating ruins begin reassembling.', 4200);
-    else if (n === 3) this.ui.showToast('3/5 — The dense mist begins to part.', 4200);
-    else if (n === 4) this.ui.showToast('4/5 — The giant statues open their eyes.', 4200);
-    else if (n >= FRAGMENT_IDS.length) {
+    if (n >= FRAGMENT_IDS.length) {
       this.save.secretUnlocked = true;
       this.save.lucidUnlocked = true;
       this.awardAchievement('collector', 'The Collector');
-      this.world.unlockUnknownDoor(true);
       this.syncLucidUI();
-      this.ui.showToast('5/5 — The Unknown Gate opens & Lucid Mode unlocked!', 4800);
+      this.ui.showToast('5/5 — The Unknown Gate opens & Lucid Mode unlocked!', 4600);
+    } else {
+      this.ui.showToast(`Fragment gathered (${n}/${FRAGMENT_IDS.length})`);
     }
     saveIrisData(this.save);
   }
@@ -725,15 +813,16 @@ export class DreamWorldController {
     const body = `Hi Dakshit,\n\nName: ${name}\nMessage:\n${msg}\n\n— Sent from Beyond the Iris (dakshit.xyz)`;
     if (mode === 'mailto') {
       window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      this.ui.showToast('Email draft opened — lantern released into the stars.');
+      this.ui.showToast('Email draft opened.');
     } else {
       void navigator.clipboard?.writeText(`To: ${email}\nSubject: ${subject}\n\n${body}`).catch(() => {});
-      this.ui.showToast(`Copied for ${email} — lantern released into the stars.`);
+      this.ui.showToast(`Copied for ${email}.`);
     }
     this.save.wishesSent += 1;
     this.awardAchievement('stargazer', 'Stargazer');
     saveIrisData(this.save);
-    this.audio.playWishRise(); this.world.launchWishStar(1); this.world.triggerRipple(0, -56, 1.2);
+    this.audio.playWishRise();
+    this.flowerWave = 0.02;
     this.ui.closeModal();
   }
 
@@ -747,52 +836,29 @@ export class DreamWorldController {
       case 'origin-bench':
         this.seatedBench = !this.seatedBench;
         this.recordMemory('mem-bench'); this.awardAchievement('stargazer', 'Stargazer');
-        this.ui.showToast(this.seatedBench ? 'Sitting quietly — press any move key to stand.' : 'Stood up.');
+        this.ui.showToast(this.seatedBench ? 'Overlooking the valley — press any move key to stand.' : 'Stood up.');
         break;
-      case 'origin-cabin':
-        this.recordMemory('mem-cabin'); this.audio.playChime(); this.ui.showOriginCabinModal(); break;
-      case 'project':
-        this.enterProjectUniverse((item.payload as { project: PortfolioProject }).project); break;
-      case 'workshop':
-      case 'workshop-builder':
-        this.recordMemory('mem-builder'); this.audio.playChime(); this.ui.showWorkshopBuilderModal(this.opts.config); break;
-      case 'workshop-mini-eye':
-        this.recordMemory('mem-infinite'); this.save.infiniteLoopSeen = true; saveIrisData(this.save);
-        this.audio.playChime([392, 523.25, 659.25]); this.ui.showInfiniteLoopModal(); break;
-      case 'abandoned-pc':
-        this.audio.playChime([293.66, 440]);
-        this.ui.showToast('Terminal note: "Click the eye twice if you forget how far curiosity goes."', 4600);
-        break;
-      case 'wishing-well':
-        this.audio.playChime([440, 554.37, 659.25]); this.world.triggerRipple(0, -56, 1.0);
-        this.ui.showWishingWellModal(this.opts.config); break;
-      case 'fragment':
-        this.collectFragment(String(item.payload?.fragmentId ?? item.id)); break;
-      case 'echo-crystal': {
-        const eid = String(item.payload?.echoId ?? item.id);
-        if (!this.save.echoCrystals.includes(eid)) {
-          this.save.echoCrystals.push(eid);
-          this.world.setEchoCollected(eid);
-          this.audio.playFragmentUnlock();
-          saveIrisData(this.save);
-          this.ui.showToast(`Crimson Echo absorbed (${this.save.echoCrystals.length}/3)`);
-        }
+      case 'project': {
+        const pid = String(item.payload?.projectId ?? '');
+        const project = (item.payload?.project as PortfolioProject | undefined) ?? this.findProjectById(pid);
+        if (project) this.enterProjectUniverse(project);
         break;
       }
+      case 'workshop-builder':
+        this.recordMemory('mem-builder'); this.audio.playChime(); this.ui.showWorkshopBuilderModal(this.opts.config); break;
+      case 'wishing-well':
+        this.audio.playChime([440, 554.37, 659.25]); this.ui.showWishingWellModal(this.opts.config); break;
+      case 'fragment':
+        this.collectFragment(String(item.payload?.fragmentId ?? item.id)); break;
       case 'unknown-door':
-        this.audio.playChime([220, 261.63, 329.63]); this.ui.showUnknownDoorModal(this.save.fragments); break;
-      case 'sanctuary-core':
-        this.audio.playFragmentUnlock(); this.startSecretEnding(); break;
-      case 'clock':
-        this.recordMemory('mem-clock'); this.awardAchievement('time-traveller', 'Time Traveller');
-        this.ui.showToast('Time flows backwards beside The Workshop.'); break;
-      case 'mirror':
-        this.toggleOtherSide(); break;
-      case 'astronaut':
-        this.recordMemory('mem-astro'); this.audio.playChime([392, 523.25]);
-        this.ui.showToast('Static crackles: "Look below the clouds. Something sleeps."', 4600); break;
-      case 'shifting-door':
-        this.ui.showToast('Whenever you turn your back, this door finds another edge.'); break;
+        if (this.save.fragments.length >= FRAGMENT_IDS.length) {
+          this.audio.playFragmentUnlock();
+          this.startSecretEnding();
+        } else {
+          this.audio.playChime([220, 261.63, 329.63]);
+          this.ui.showUnknownDoorModal(this.save.fragments);
+        }
+        break;
     }
   }
 
@@ -802,7 +868,6 @@ export class DreamWorldController {
     this.lastFrameTime = now;
     const t = (now - this.startTime) / 1000;
 
-    // Inside lazy themed Archive Project Universe sub-scene!
     if (this.activePortal) {
       this.activePortal.update(t);
       this.camera.position.set(Math.sin(t * 0.25) * 2.2, 3.6 + Math.sin(t * 0.4) * 0.18, 5.2);
@@ -812,19 +877,34 @@ export class DreamWorldController {
       return;
     }
 
-    // Ending 03 — The Hidden Truth: freeze waterfalls, ascend flowers, islands circle, Lumi flies into eye!
+    if (this.rideActive) {
+      if (this.presented && !this.rideSeekPinned) {
+        this.rideElapsed += dt;
+        if (this.rideElapsed >= RIDE_DURATION) {
+          this.finishRide(false);
+        }
+      }
+      if (this.rideActive) {
+        this.ride.applyAt(this.rideElapsed, this.camera, (p) => this.valley.setAwakeningProgress(p));
+        this.valley.update(t, dt, this.camera.position);
+        if (this.composer) this.composer.render();
+        else this.renderer.render(this.scene, this.camera);
+        if (!this.readyFired) { this.readyFired = true; this.opts.onReady?.(); }
+        this.rafId = window.requestAnimationFrame((n) => this.loop(n));
+        return;
+      }
+    }
+
     if (this.secretEnding) {
-      const dur = this.opts.reducedMotion ? 900 : 5400;
+      const dur = this.opts.reducedMotion ? 900 : 4800;
       const ep = Math.min(1, (now - this.endingStart) / dur);
-      const ease = 1 - Math.pow(1 - ep, 2.4);
-      this.world.setEndingProgress(ease);
-      this.camera.position.set(0, 12 + ease * 34, -92 + ease * 212);
-      this.camera.lookAt(0, 12 + ease * 10, -140);
-      this.camera.fov = this.baseFov + ease * 18;
+      const ease = 1 - Math.pow(1 - ep, 2.2);
+      this.camera.position.set(14, getTerrainHeight(14, -94) + 5 + ease * 36, -86 + ease * 96);
+      this.camera.lookAt(4, 24, -158);
+      this.camera.fov = this.baseFov + ease * 14;
       this.camera.updateProjectionMatrix();
-      this.tmpPos.copy(this.camera.position);
-      this.world.update(t, dt, this.tmpPos, 0, 0, 1);
-      if (ep > 0.82) this.ui.fadeToDark();
+      this.valley.update(t, dt, this.camera.position);
+      if (ep > 0.8) this.ui.fadeToDark();
       if (this.composer) this.composer.render();
       else this.renderer.render(this.scene, this.camera);
       if (ep >= 1) {
@@ -838,12 +918,10 @@ export class DreamWorldController {
     }
 
     if (this.wakingUp) {
-      const wp = Math.min(1, (now - this.wakeStart) / (this.opts.reducedMotion ? 320 : 980));
-      this.world.setWakeProgress(wp);
-      this.camera.fov = this.baseFov + wp * 22;
+      const wp = Math.min(1, (now - this.wakeStart) / (this.opts.reducedMotion ? 320 : 880));
+      this.camera.fov = this.baseFov + wp * 18;
       this.camera.updateProjectionMatrix();
-      this.tmpPos.set(this.player.x, this.player.y, this.player.z);
-      this.world.update(t, dt, this.tmpPos, this.player.yaw, 0, 1);
+      this.valley.update(t, dt, this.camera.position);
       if (this.composer) this.composer.render();
       else this.renderer.render(this.scene, this.camera);
       if (wp >= 1) {
@@ -856,15 +934,18 @@ export class DreamWorldController {
       return;
     }
 
-    // Tick dynamic world events safely
-    const ev = this.events.tick(dt);
-    this.world.setEventState(ev.id, ev.progress);
+    this.events.tick(dt);
+    if (this.flowerWave > 0) {
+      this.flowerWave += dt * 0.42;
+      if (this.flowerWave > 1.6) this.flowerWave = 0;
+      this.valley.setFlowerWave(this.flowerWave);
+    }
 
     this.fpsSamples.push(dt);
     if (this.fpsSamples.length >= 60) {
       const avgDt = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
       this.fpsSamples = [];
-      if (avgDt > 0.036 && this.dprScale > 0.72) { this.dprScale = Math.max(0.72, this.dprScale - 0.14); this.onResize(); }
+      if (avgDt > 0.036 && this.dprScale > 0.76) { this.dprScale = Math.max(0.76, this.dprScale - 0.12); this.onResize(); }
     }
 
     if (this.presented && !this.ui.isModalOpen() && !this.seatedBench) {
@@ -877,7 +958,7 @@ export class DreamWorldController {
         this.player.z += (-Math.cos(this.player.yaw) * fwd - Math.sin(this.player.yaw) * right) * speed * dt;
         if (this.keys.has('Space')) this.player.y += 9 * dt;
         if (this.keys.has('KeyC')) this.player.y -= 9 * dt;
-        this.player.y = Math.max(-10, Math.min(48, this.player.y));
+        this.player.y = Math.max(WATER_LEVEL + 1, Math.min(48, this.player.y));
         this.player.movingSpeed = Math.hypot(fwd, right) * speed;
       } else {
         this.physics.step(this.player, {
@@ -886,48 +967,46 @@ export class DreamWorldController {
           sprint: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchSprint,
           jumpPressed: this.keys.has('Space') || this.touchJump,
         }, dt, () => {
-          this.ui.fadeToDark(); this.ui.showToast('You drifted into the clouds — waking back at The Origin.');
-          window.setTimeout(() => {
-            this.player.x = SPAWN_POS.x; this.player.y = SPAWN_POS.y; this.player.z = SPAWN_POS.z;
-            this.player.vx = 0; this.player.vy = 0; this.player.vz = 0; this.player.respawning = false;
-            this.ui.revealScene();
-          }, 520);
+          this.player.x = OVERLOOK_SPAWN.x;
+          this.player.z = OVERLOOK_SPAWN.z;
+          this.player.y = getTerrainHeight(OVERLOOK_SPAWN.x, OVERLOOK_SPAWN.z);
+          this.player.vx = 0; this.player.vy = 0; this.player.vz = 0; this.player.respawning = false;
         });
       }
     }
 
     this.stillSeconds = this.player.movingSpeed < 0.25 && this.presented ? this.stillSeconds + dt : 0;
-    this.rippleTimer += dt;
-    if (this.rippleTimer > 1.8 && this.player.movingSpeed > 1.0 && !this.flightMode) {
-      this.rippleTimer = 0; this.world.triggerRipple(this.player.x, this.player.z, 0.72);
-    }
 
     if (this.seatedBench) {
-      this.camera.position.lerp(new THREE.Vector3(this.world.benchWorldPos.x, this.world.benchWorldPos.y + 1.4, this.world.benchWorldPos.z), Math.min(1, dt * 3));
-      this.camera.lookAt(0, 6.2, -78);
+      this.camera.position.lerp(new THREE.Vector3(this.valley.benchWorldPos.x, this.valley.benchWorldPos.y + 1.38, this.valley.benchWorldPos.z), Math.min(1, dt * 3));
+      this.camera.lookAt(-2, 0.5, -42);
     } else {
-      const bobOffset = !this.flightMode && this.player.grounded && this.player.movingSpeed > 0.6 && !this.opts.reducedMotion ? Math.sin(this.player.bobPhase) * 0.055 : Math.sin(t * 1.1) * 0.02;
+      const bobOffset = !this.flightMode && this.player.grounded && this.player.movingSpeed > 0.6 && !this.opts.reducedMotion ? Math.sin(this.player.bobPhase) * 0.05 : Math.sin(t * 1.1) * 0.014;
       this.camera.position.set(this.player.x, this.player.y + PLAYER_EYE_HEIGHT + bobOffset, this.player.z);
-      this.camera.rotation.y = this.player.yaw; this.camera.rotation.x = this.player.pitch;
+      this.camera.rotation.y = this.player.yaw;
+      this.camera.rotation.x = this.player.pitch;
     }
 
     this.tmpPos.set(this.player.x, this.player.y, this.player.z);
-    this.world.update(t, dt, this.tmpPos, this.player.yaw, this.stillSeconds, this.slowTime ? 0.25 : 1);
+    const timeScale = this.slowTime ? 0.25 : 1;
+    this.valley.update(t * timeScale, dt * timeScale, this.tmpPos);
+    this.lumi.update(t, dt, this.tmpPos, this.player.yaw, this.player.movingSpeed, this.stillSeconds, () => this.audio.playLumiChime());
 
     if (this.presented) {
       this.audio.updateListener(this.player.x, this.player.y + PLAYER_EYE_HEIGHT, this.player.z, -Math.sin(this.player.yaw), -Math.cos(this.player.yaw));
       this.audio.tickFootsteps(dt, this.flightMode ? 0 : this.player.movingSpeed, this.player.grounded);
 
-      let currentIsland = null; let bestIslDist = Infinity;
-      for (const isl of this.world.islands) {
-        const d = Math.hypot(this.player.x - isl.x, this.player.z - isl.z);
-        if (d <= isl.radius + 2.5 && d < bestIslDist) { bestIslDist = d; currentIsland = isl; }
+      let currentDest: IslandDef | null = null;
+      let bestDist = Infinity;
+      for (const d of this.destinationList) {
+        const dist = Math.hypot(this.player.x - d.x, this.player.z - d.z);
+        if (dist <= d.radius + 4 && dist < bestDist) { bestDist = dist; currentDest = d; }
       }
-      if (currentIsland) {
-        this.ui.showZoneBanner(currentIsland);
-        this.world.lumi.setIslandColor(currentIsland.color);
-        if ((CORE_ISLAND_IDS as readonly string[]).includes(currentIsland.id) && !this.save.discoveredIslands.includes(currentIsland.id)) {
-          this.save.discoveredIslands.push(currentIsland.id);
+      if (currentDest) {
+        this.ui.showZoneBanner(currentDest);
+        this.lumi.setIslandColor(currentDest.color);
+        if ((CORE_ISLAND_IDS as readonly string[]).includes(currentDest.id) && !this.save.discoveredIslands.includes(currentDest.id)) {
+          this.save.discoveredIslands.push(currentDest.id);
           const foundCore = this.save.discoveredIslands.filter((x) => (CORE_ISLAND_IDS as readonly string[]).includes(x)).length;
           if (foundCore >= CORE_ISLAND_IDS.length) this.awardAchievement('wanderer', 'The Wanderer');
           saveIrisData(this.save);
@@ -937,20 +1016,23 @@ export class DreamWorldController {
 
       this.lookFwd.set(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw)).normalize();
       let nearest: Interactable | null = null; let bestScore = Infinity;
-      for (const inter of this.world.interactables) {
+      for (const inter of this.valley.interactables) {
         if (!inter.active) continue;
         const d = Math.hypot(this.player.x - inter.x, this.player.y + 1.2 - inter.y, this.player.z - inter.z);
         if (d > inter.radius) continue;
         this.toItem.set(inter.x - this.player.x, 0, inter.z - this.player.z);
         const hLen = this.toItem.length();
         const dot = hLen > 0.3 ? this.toItem.divideScalar(hLen).dot(this.lookFwd) : 1;
-        if (dot < 0.05 && d > 1.8) continue;
+        if (dot < 0.05 && d > 2.0) continue;
         const score = d * (1.25 - dot * 0.45);
         if (score < bestScore) { bestScore = score; nearest = inter; }
       }
       if (nearest?.id === 'unknown-door') {
         const rem = Math.max(0, FRAGMENT_IDS.length - this.save.fragments.length);
-        nearest = { ...nearest, prompt: `Collect ${rem} more Iris fragment${rem === 1 ? '' : 's'} (${this.save.fragments.length}/${FRAGMENT_IDS.length})` };
+        nearest = {
+          ...nearest,
+          prompt: rem === 0 ? 'Unseal The Unknown Gate' : `Collect ${rem} more Fragment${rem === 1 ? '' : 's'} (${this.save.fragments.length}/${FRAGMENT_IDS.length})`,
+        };
       }
       this.activeInteractable = nearest;
       this.ui.setTargetInteractable(nearest);
@@ -967,9 +1049,10 @@ export class DreamWorldController {
     if (this.disposed || this.wakingUp || this.secretEnding) return;
     this.exitProjectUniverse();
     this.wakingUp = true; this.wakeStart = performance.now();
+    this.audio.setRideActive(false);
     if (document.pointerLockElement === this.ui.canvas) document.exitPointerLock?.();
     this.audio.playPortalWhoosh(true);
-    this.ui.closePopovers(); this.ui.closeModal(); this.ui.setArrivalHidden(true); this.ui.fadeToDark();
+    this.ui.closePopovers(); this.ui.closeModal(); this.ui.setRideHud(false); this.ui.setArrivalHidden(true); this.ui.fadeToDark();
   }
 
   public dispose(): void {
@@ -978,8 +1061,6 @@ export class DreamWorldController {
     this.exitProjectUniverse();
     window.cancelAnimationFrame(this.rafId);
     if (this.clockHintTimer !== null) window.clearTimeout(this.clockHintTimer);
-    if (this.arrivalTimer !== null) window.clearTimeout(this.arrivalTimer);
-    if (this.arrivalTitleTimer !== null) window.clearTimeout(this.arrivalTitleTimer);
 
     window.removeEventListener('keydown', this.boundKeyDown);
     window.removeEventListener('keyup', this.boundKeyUp);
@@ -989,8 +1070,10 @@ export class DreamWorldController {
     window.removeEventListener('mouseup', this.boundMouseUp);
     this.ui.canvas.removeEventListener('webglcontextlost', this.boundContextLost);
 
-    this.envRT?.dispose();
-    this.world.dispose();
+    this.ride.dispose();
+    this.valley.dispose();
+    this.lumi.dispose();
+    this.lumiTexs.forEach((tx) => tx.dispose());
     this.audio.dispose();
     this.composer?.dispose();
     this.renderer.dispose();

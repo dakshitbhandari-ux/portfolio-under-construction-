@@ -32,6 +32,10 @@ export class DreamPhysics {
   public islands: IslandDef[] = [];
   public slabs: WalkableSlab[] = [];
   public colliders: CylinderCollider[] = [];
+  public terrainHeightFn?: (x: number, z: number) => number;
+  public terrainSlopeFn?: (x: number, z: number) => number;
+  public waterLevel = -2.2;
+  public bounds = { minX: -88, maxX: 88, minZ: -112, maxZ: 78 };
 
   public getIslandSurfaceY(island: IslandDef, wx: number, wz: number): number | null {
     const dx = wx - island.x;
@@ -59,6 +63,9 @@ export class DreamPhysics {
   }
 
   public getGroundHeightAt(wx: number, wz: number, currentFeetY: number): number | null {
+    if (this.terrainHeightFn) {
+      return Math.max(this.waterLevel - 0.14, this.terrainHeightFn(wx, wz));
+    }
     let best: number | null = null;
     const stepAllowance = 1.65;
 
@@ -139,6 +146,21 @@ export class DreamPhysics {
     let nextX = player.x + player.vx * safeDt;
     let nextZ = player.z + player.vz * safeDt;
     let nextY = player.y + player.vy * safeDt;
+
+    // Resolve bounds & steep cliff slope limits for continuous heightmap valley
+    if (this.terrainHeightFn) {
+      nextX = Math.max(this.bounds.minX, Math.min(this.bounds.maxX, nextX));
+      nextZ = Math.max(this.bounds.minZ, Math.min(this.bounds.maxZ, nextZ));
+      if (this.terrainSlopeFn && this.terrainSlopeFn(nextX, nextZ) > 1.32) {
+        const nextH = this.terrainHeightFn(nextX, nextZ);
+        if (nextH > player.y + 0.15) {
+          nextX = player.x;
+          nextZ = player.z;
+          player.vx *= 0.25;
+          player.vz *= 0.25;
+        }
+      }
+    }
 
     // Resolve cylinder colliders (ancient tree trunk, well rim, monoliths, doors)
     for (const c of this.colliders) {

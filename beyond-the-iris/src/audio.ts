@@ -393,6 +393,41 @@ export class DreamAudioEngine {
     });
   }
 
+  private rideGain: GainNode | null = null;
+  private rideSrc: AudioBufferSourceNode | null = null;
+
+  public setRideActive(active: boolean): void {
+    if (!active) {
+      if (this.rideGain && this.ctx) {
+        try { this.rideGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.45); } catch {}
+      }
+      return;
+    }
+    if (!this.ctx || !this.masterGain) return;
+    if (!this.rideSrc) {
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.createPinkNoiseBuffer(this.ctx, 3);
+        src.loop = true;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 820;
+        bp.Q.value = 1.1;
+        const g = this.ctx.createGain();
+        g.gain.value = 0.0001;
+        src.connect(bp).connect(g).connect(this.masterGain);
+        src.start();
+        this.sources.push(src);
+        this.ambientNodes.push(bp, g);
+        this.rideSrc = src;
+        this.rideGain = g;
+      } catch {}
+    }
+    if (this.rideGain && this.ctx && !this.muted) {
+      try { this.rideGain.gain.setTargetAtTime(0.11, this.ctx.currentTime, 0.35); } catch {}
+    }
+  }
+
   public setUnderwaterFilter(under: boolean): void {
     this.ambientNodes.forEach((n) => {
       if (n instanceof BiquadFilterNode && n.type === 'lowpass' && this.ctx) {

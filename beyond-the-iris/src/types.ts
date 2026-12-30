@@ -1,4 +1,4 @@
-export type QualityPreset = 'low' | 'medium' | 'high';
+export type QualityPreset = 'low' | 'medium' | 'high' | 'cinematic';
 export type AtmosphereId = 'midnight' | 'morning' | 'afternoon' | 'evening' | '3am';
 
 export interface AtmosphereConfig {

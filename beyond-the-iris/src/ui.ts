@@ -4,10 +4,10 @@ import {
   CORE_ISLAND_IDS,
   FRAGMENT_CLUES,
   FRAGMENT_IDS,
-  FRAGMENT_SPECS,
   MEMORY_SPECS,
   VERIFIED_TIMELINE,
 } from './constants';
+import { V5_FRAGMENTS } from './v5Valley';
 import type {
   AtmosphereId,
   Interactable,
@@ -66,6 +66,7 @@ export interface DreamUICallbacks {
   onPhotoCapture: () => void;
   onPhotoClose: () => void;
   onInfiniteLoopWake: () => void;
+  onSkipRide?: () => void;
   getSave: () => IrisSaveData;
 }
 
@@ -102,6 +103,8 @@ export class DreamUI {
   private portalBar: HTMLDivElement;
   private photoBar: HTMLDivElement;
   private lucidBar: HTMLDivElement;
+  private rideHud: HTMLDivElement;
+  private rideMuteBtn: HTMLButtonElement;
 
   private toastTimer: number | null = null;
   private zoneTimer: number | null = null;
@@ -178,6 +181,7 @@ export class DreamUI {
             <button type="button" data-q="low" class="${quality === 'low' ? 'is-on' : ''}">Low</button>
             <button type="button" data-q="medium" class="${quality === 'medium' ? 'is-on' : ''}">Med</button>
             <button type="button" data-q="high" class="${quality === 'high' ? 'is-on' : ''}">High</button>
+            <button type="button" data-q="cinematic" class="${quality === 'cinematic' ? 'is-on' : ''}">Cine</button>
           </div>
         </div>
         <div class="bti-settings__row">
@@ -244,15 +248,19 @@ export class DreamUI {
 
       <div class="bti-toast" role="status" aria-live="polite"></div>
 
+      <div class="bti-ride-hud" hidden aria-label="Cinematic intro controls">
+        <button type="button" class="bti-pill bti-pill--icon" data-act="ride-mute" aria-label="${muted ? 'Unmute audio' : 'Mute audio'}">${muted ? SVG_VOL_OFF : SVG_VOL_ON}</button>
+        <button type="button" class="bti-pill bti-pill--wake" data-act="skip-ride">Skip Ride</button>
+      </div>
+
       <div class="bti-map" hidden>
-        <div class="bti-map__head"><span>Celestial Chart · Click Island</span><span>N</span></div>
-        <svg viewBox="-68 -132 142 162" width="100%" height="202">
-          <g stroke="rgba(228,245,255,0.22)" stroke-width="0.9" stroke-dasharray="1.8 2.4">
-            <line x1="0" y1="0" x2="-42" y2="-24"/>
-            <line x1="0" y1="0" x2="40" y2="-22"/>
-            <line x1="0" y1="0" x2="0" y2="-56"/>
-            <line x1="0" y1="-56" x2="0" y2="-108"/>
-            <line x1="0" y1="0" x2="-24" y2="-57.5"/>
+        <div class="bti-map__head"><span>Valley Chart · Click Destination</span><span>N</span></div>
+        <svg viewBox="-64 -116 128 148" width="100%" height="202">
+          <g stroke="rgba(220,231,237,0.22)" stroke-width="0.9" stroke-dasharray="1.8 2.4">
+            <line x1="0" y1="12" x2="-36" y2="-28"/>
+            <line x1="0" y1="12" x2="28" y2="-22"/>
+            <line x1="0" y1="12" x2="-8" y2="-56"/>
+            <line x1="-8" y1="-56" x2="14" y2="-94"/>
           </g>
           ${mapNodes
             .map(
@@ -322,6 +330,10 @@ export class DreamUI {
     this.portalBar = el.querySelector('.bti-portal-bar')!;
     this.photoBar = el.querySelector('.bti-photo-bar')!;
     this.lucidBar = el.querySelector('.bti-lucid-bar')!;
+    this.rideHud = el.querySelector('.bti-ride-hud')!;
+    this.rideMuteBtn = el.querySelector('[data-act="ride-mute"]')!;
+    this.rideMuteBtn.addEventListener('click', () => this.callbacks.onToggleMute());
+    el.querySelector('[data-act="skip-ride"]')?.addEventListener('click', () => this.callbacks.onSkipRide?.());
 
     el.querySelector('[data-act="wake"]')!.addEventListener('click', () => this.callbacks.onWakeUp());
     this.muteBtn.addEventListener('click', () => this.callbacks.onToggleMute());
@@ -518,10 +530,26 @@ export class DreamUI {
 
   public showSpawnControlsHint(show: boolean): void { this.controlsHint.classList.toggle('is-visible', show && !this.isTouch); }
 
+  public setRideHud(active: boolean): void {
+    this.rideHud.hidden = !active;
+    this.hudTop.classList.toggle('is-arrival-hidden', active);
+    this.reticle.classList.toggle('is-arrival-hidden', active);
+    this.zoneLabel.classList.toggle('is-visible', !active && Boolean(this.lastZoneId));
+    if (active) {
+      this.closePopovers();
+      this.controlsHint.classList.remove('is-visible');
+      this.touchLayer.hidden = true;
+    } else {
+      this.updateResponsiveUI();
+    }
+  }
+
   public setMuted(muted: boolean): void {
     this.currentMuted = muted;
     this.muteBtn.innerHTML = muted ? SVG_VOL_OFF : SVG_VOL_ON;
     this.muteBtn.setAttribute('aria-label', muted ? 'Unmute audio' : 'Mute audio');
+    this.rideMuteBtn.innerHTML = muted ? SVG_VOL_OFF : SVG_VOL_ON;
+    this.rideMuteBtn.setAttribute('aria-label', muted ? 'Unmute audio' : 'Mute audio');
     const mirror = this.el.querySelector('[data-act="mute-mirror"]');
     if (mirror) mirror.textContent = muted ? 'Muted' : 'Enabled';
   }
@@ -536,10 +564,10 @@ export class DreamUI {
     this.fragBtn.setAttribute('aria-label', `Iris fragments collected (${count} of ${FRAGMENT_IDS.length})`);
     this.fragBtn.onclick = () => this.showFragmentLog(collectedIds);
 
-    // Authoritative map coordinates directly from FRAGMENT_SPECS (fixes previous drift!)
-    this.mapFragsGroup.innerHTML = FRAGMENT_SPECS
+    // Authoritative V5 valley coordinates for map dots
+    this.mapFragsGroup.innerHTML = V5_FRAGMENTS
       .filter((c) => !collectedIds.includes(c.id))
-      .map((c) => `<circle cx="${c.x}" cy="${c.z}" r="2.1" fill="#FFE6A3" opacity="0.92"/>`)
+      .map((c) => `<circle cx="${c.x}" cy="${c.z}" r="2.2" fill="#E8BC79" opacity="0.92"/>`)
       .join('');
   }
 
