@@ -66,10 +66,48 @@ export interface ValleyData {
   heroBedInstances: BedInstanceTuple[];
 }
 
+export interface KumaonExtrasData {
+  walkSpeedMps: number;
+  fullWalkM: number;
+  anemones: Array<[number, number, number, number, number, number, number]>; // [variant, x, y, z, qy, qw, scale]
+  lamps: Array<[number, number, number, number, number, number]>; // [x, y, z, qy, qw, scale]
+  obstacles: Array<[number, number, number]>; // [x, z, radius]
+}
+
 export const WORLD_EYE_HEIGHT = 1.6;
-export const WORLD_WALK_SPEED = 4.8;
-export const WORLD_STROLL_FAST_SPEED = 8.5;
-export const WORLD_BOUNDS = { minX: -58.5, maxX: 58.5, minZ: -43.5, maxZ: 43.5 };
+/** Route.json default walking pace: 396.2 m at 1.3 m/s ≈ 5 min 05 s */
+export const WORLD_WALK_SPEED = 1.3;
+/** Brisk stroll / run pace on Shift (~3.25 m/s) */
+export const WORLD_STROLL_FAST_SPEED = 3.25;
+export const WORLD_BOUNDS = { minX: -58.3, maxX: 54.4, minZ: -43.3, maxZ: 43.3 };
+
+/** Single authoritative Foxglove Cottage transform & collision envelope (matches parts/Foxglove-Cottage.glb) */
+export const FOXGLOVE_COTTAGE = {
+  cx: -37.0,
+  floorBaseY: 2.1,
+  interiorFloorY: 2.315,
+  stepFloorY: 2.206,
+  cz: -34.7,
+  doorHalfWidth: 0.60,
+  frontWallOffsetZ: 2.96, // world z = -31.74
+  backWallOffsetZ: -2.95, // world z = -37.65
+  sideWallHalfX: 3.70,    // world x = -40.70 .. -33.30
+};
+
+/** Single authoritative Larch Jetty & Mirror Lake bounds (matches parts/Koi-Pond.glb & viewer.js) */
+export const MIRROR_LAKE_BOUNDS = {
+  cx: 7.0,
+  cz: -10.0,
+  waterY: 0.92,
+  rx: 9.38,
+  rz: 7.48,
+  jettyMinX: -5.62,
+  jettyMaxX: 1.345,
+  jettyCenterZ: -9.0,
+  jettyHalfZ: 1.14,
+  jettyWalkHalfZ: 0.84,
+  jettyFloorY: 1.192,
+};
 
 /**
  * Shared warm nostalgic three-note motif (D5 -> F#5 -> A5, slightly intimate)
@@ -106,20 +144,21 @@ export const REFERENCE_PHOTO_CAM = {
 };
 
 /**
- * First-person spawn right at Waypoint 01 looking west-northwest down the trail toward Waypoint 02.
+ * First-person spawn at The Tulip Walk trailhead framing the dark right-hand oak trunk,
+ * the parked green touring bicycle [-12.08, 28.37], and the sunlit trail curving ahead (views/Garden.jpg!).
  */
 export const GARDEN_SPAWN = {
-  x: -9.0,
-  z: 32.0,
-  yaw: 1.04, // facing -X, -Z down the trail toward Waypoint 02 (-41, 9)
-  pitch: -0.04,
+  x: -6.7,
+  z: 33.55,
+  yaw: 0.965, // facing [-14, 28.5] down the sunlit tulip curve past the dark trunk & green bicycle!
+  pitch: -0.095,
 };
 
-export const DESTINATION_SLUGS: Record<number, { slug: ValleyDestination['slug']; subtitle: string; color: string; radius: number }> = {
-  1: { slug: 'garden', subtitle: 'Park the bicycle in the tulips', color: '#E9C455', radius: 13 },
-  2: { slug: 'forest', subtitle: 'Follow a butterfly to a clearing', color: '#799968', radius: 13 },
-  3: { slug: 'cottage', subtitle: 'Play a three-note melody', color: '#D49A6A', radius: 10 },
-  4: { slug: 'lake', subtitle: 'Touch a reflection of night', color: '#72A5B8', radius: 12 },
-  5: { slug: 'tree', subtitle: 'Sit while the leaves rise', color: '#A3B86C', radius: 11 },
-  6: { slug: 'edge', subtitle: 'See the valley in the iris', color: '#F2C98A', radius: 11 },
+export const DESTINATION_SLUGS: Record<number, { slug: ValleyDestination['slug']; title: string; subtitle: string; color: string; radius: number }> = {
+  1: { slug: 'garden', title: 'The Tulip Walk', subtitle: 'Ring the bicycle bell in the tulips', color: '#E9C455', radius: 13 },
+  2: { slug: 'forest', title: 'Butterfly Clearing', subtitle: 'Pause by the spotted fawn among the anemones', color: '#799968', radius: 13 },
+  3: { slug: 'cottage', title: 'Foxglove Cottage', subtitle: 'Step inside to hear the three-note record', color: '#D49A6A', radius: 11 },
+  4: { slug: 'lake', title: 'The Lily Pond', subtitle: 'Watch the koi and touch a reflection of stars', color: '#72A5B8', radius: 12 },
+  5: { slug: 'tree', title: 'The Memory Oak', subtitle: 'Read the open book or sit while the leaves rise', color: '#A3B86C', radius: 11 },
+  6: { slug: 'edge', title: 'The Iris', subtitle: 'Find the valley reflected in the copper spiral', color: '#F2C98A', radius: 11 },
 };

@@ -744,6 +744,10 @@
           const sy = Math.max(-14, Math.min(14, curGy * 14));
           irisPivot.style.transform = `translate3d(calc(-50% + ${sx.toFixed(2)}%), calc(-50% + ${sy.toFixed(2)}%), 0)`;
           irisBall.style.transform = `rotateY(${(curGx * 18).toFixed(2)}deg) rotateX(${(-curGy * 15).toFixed(2)}deg) scale(1.02)`;
+          const portalBtn = document.getElementById('iris-portal-trigger');
+          if (portalBtn) {
+            portalBtn.style.transform = `translate3d(${(sx * 0.46).toFixed(2)}%, ${(sy * 0.46).toFixed(2)}%, 0)`;
+          }
         }
         if (eyeReflections) {
           eyeReflections.style.transform = `translate3d(${(-curGx * 10).toFixed(2)}%, ${(-curGy * 8).toFixed(2)}%, 0)`;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GardenAssets } from './assets';
 import { HERO_BED_ANCHOR, type BedInstanceTuple } from './constants';
-import { createBacklitHedgeMaterial, createTulipMaterial, type GardenSharedUniforms } from './materials';
+import { createTulipMaterial, type GardenSharedUniforms } from './materials';
 import { buildHeroOakTree } from './buildTrees';
 
 export interface ButterflyAgent {
@@ -132,47 +132,44 @@ export function buildFlowerGarden(
     }
   };
 
-  // Hero dark oak tree standing right in the upper-right of the 00-Original / 01-Front-South frame
-  const heroRotQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), HERO_BED_ANCHOR.rotY);
-  const heroTreeOff = new THREE.Vector3(0.84 * HERO_BED_ANCHOR.scale, 0, -0.72 * HERO_BED_ANCHOR.scale).applyQuaternion(heroRotQ);
-  const htx = HERO_BED_ANCHOR.x + heroTreeOff.x;
-  const htz = HERO_BED_ANCHOR.z + heroTreeOff.z;
+  // Compose the opening view from GARDEN_SPAWN [-6.7, 33.55] -> [-14, 28.5] matching views/Garden.jpg:
+  // ONE bold dark weathered oak trunk framing the right third [-9.15, 29.85], with the green Touring-Bicycle [-11.65, 28.85]
+  // clearly readable in full view beside the sunlit curve ahead!
+  const htx = -9.15;
+  const htz = 29.85;
   const hty = assets.terrain.getHeight(htx, htz);
 
-  // Second guardian oak beside the trail where the bicycle is parked
-  const parkTreeX = -5.85;
-  const parkTreeZ = 30.25;
+  const parkTreeX = -17.4;
+  const parkTreeZ = 32.85;
   const parkTreeY = assets.terrain.getHeight(parkTreeX, parkTreeZ);
 
   const treeClear = [
-    { x: htx, z: htz, r: 0.62 },
-    { x: parkTreeX, z: parkTreeZ, r: 0.56 },
+    { x: htx, z: htz, r: 0.72 },
+    { x: parkTreeX, z: parkTreeZ, r: 0.62 },
+    { x: -11.65, z: 28.85, r: 1.15 }, // keep parked green Touring-Bicycle clearly readable!
   ];
 
-  // 1. Primary Hero Bed matching 01-Front-South.png / 00-Original.webp verbatim!
-  placeFullWoodlandBed(HERO_BED_ANCHOR.x, HERO_BED_ANCHOR.z, HERO_BED_ANCHOR.rotY, HERO_BED_ANCHOR.scale, false, treeClear, 1);
+  // Zoned natural tulip placement along both sides of the clear curving trail (trail exclusion >= 1.38m):
+  // - Closest to viewer: butter-yellow & ivory heads
+  // - Middle: peach, apricot & coral-salmon
+  // - Deeper under trees: wine reds, crimson, claret & tiny white starflowers
+  placeFullWoodlandBed(HERO_BED_ANCHOR.x, HERO_BED_ANCHOR.z, HERO_BED_ANCHOR.rotY, HERO_BED_ANCHOR.scale, true, treeClear, isLowQuality ? 2 : 1);
+  placeFullWoodlandBed(-4.2, 29.8, -0.22, 1.04, true, treeClear, isLowQuality ? 2 : 1);
+  placeFullWoodlandBed(-14.2, 27.6, 0.36, 1.02, true, treeClear, isLowQuality ? 2 : 1);
+  placeFullWoodlandBed(-10.8, 34.8, -0.24, 1.04, true, treeClear, isLowQuality ? 2 : 1);
+  placeFullWoodlandBed(-16.8, 32.2, 0.32, 1.02, true, treeClear, isLowQuality ? 2 : 1);
 
-  // 2. Full RIGHT-SIDE Tulip Beds (continuing past the oak trunk & right flank of arrival trail!)
-  placeFullWoodlandBed(-3.6, 28.1, -0.22, 1.06, true, treeClear, isLowQuality ? 2 : 1);
-  placeFullWoodlandBed(-13.8, 28.4, 0.36, 1.04, true, treeClear, isLowQuality ? 2 : 1);
-  placeFullWoodlandBed(0.8, 30.6, -0.45, 1.02, true, treeClear, isLowQuality ? 2 : 1);
-
-  // 3. Full LEFT-SIDE Tulip Beds (mirroring the exact same density & lighting along the LEFT flank of the trail!)
-  placeFullWoodlandBed(-11.8, 34.4, -0.24, 1.05, true, treeClear, isLowQuality ? 2 : 1);
-  placeFullWoodlandBed(-17.4, 32.0, 0.32, 1.04, true, treeClear, isLowQuality ? 2 : 1);
-  placeFullWoodlandBed(-22.8, 30.4, 0.56, 1.02, true, treeClear, isLowQuality ? 2 : 1);
-
-  const heroOak = buildHeroOakTree(assets, shared, htx, hty, htz, 14.2, 0.46, 707, -0.22, 0.15);
+  const heroOak = buildHeroOakTree(assets, shared, htx, hty, htz, 14.8, 0.56, 707, -0.16, 0.12);
   group.add(heroOak.group);
   geos.push(...heroOak.disposables.geos);
   mats.push(...heroOak.disposables.mats);
-  colliders.push({ x: htx, z: htz, radius: 0.48, minY: hty, maxY: hty + 4.0 });
+  colliders.push({ x: htx, z: htz, radius: 0.56, minY: hty, maxY: hty + 4.0 });
 
-  const parkOak = buildHeroOakTree(assets, shared, parkTreeX, parkTreeY, parkTreeZ, 12.6, 0.38, 919, 0.35, -0.18);
+  const parkOak = buildHeroOakTree(assets, shared, parkTreeX, parkTreeY, parkTreeZ, 13.4, 0.46, 919, 0.25, -0.15);
   group.add(parkOak.group);
   geos.push(...parkOak.disposables.geos);
   mats.push(...parkOak.disposables.mats);
-  colliders.push({ x: parkTreeX, z: parkTreeZ, radius: 0.42, minY: parkTreeY, maxY: parkTreeY + 4.0 });
+  colliders.push({ x: parkTreeX, z: parkTreeZ, radius: 0.46, minY: parkTreeY, maxY: parkTreeY + 4.0 });
 
   // 3. Populate natural surrounding irregular tulip drifts seamlessly linking all beds
   const patchScale = isLowQuality ? 0.55 : 1.0;
@@ -199,10 +196,10 @@ export function buildFlowerGarden(
       const dist = Math.pow(rng(), 0.72) * radius;
       const wx = cx + Math.cos(ang) * dist;
       const wz = cz + Math.sin(ang) * dist;
-      if (assets.terrain.getTrailDistance(wx, wz) < 1.32) continue;
-      if (Math.hypot(wx - htx, wz - htz) < 0.70) continue;
-      if (Math.hypot(wx - parkTreeX, wz - parkTreeZ) < 0.62) continue;
-      if (Math.abs(wx - HERO_BED_ANCHOR.x) < 2.3 && Math.abs(wz - HERO_BED_ANCHOR.z) < 1.55) continue;
+      if (assets.terrain.getTrailDistance(wx, wz) < 1.48) continue;
+      if (Math.hypot(wx - htx, wz - htz) < 0.78) continue;
+      if (Math.hypot(wx - parkTreeX, wz - parkTreeZ) < 0.68) continue;
+      if (Math.hypot(wx - (-12.08), wz - 28.374) < 1.05) continue;
 
       const wy = assets.terrain.getHeight(wx, wz) - 0.025;
       const rv = rng() * acc;
@@ -266,15 +263,17 @@ export function buildFlowerGarden(
     scatterTulipCluster(p.x, p.z, p.r * 1.45, Math.round(14 * patchScale), weights);
   }
 
-  // Deep backdrop drift behind hero bed AND right-side extension bed (dark tall reds + peach!)
-  scatterTulipCluster(-9.2, 24.4, 4.4, Math.round(48 * patchScale), [0.06, 0.20, 0.36, 0.22, 0.14, 0.02]);
-  scatterTulipCluster(-3.8, 25.0, 4.0, Math.round(44 * patchScale), [0.10, 0.28, 0.32, 0.16, 0.12, 0.02]);
-  scatterTulipCluster(-14.6, 25.6, 3.6, Math.round(36 * patchScale), [0.22, 0.32, 0.24, 0.12, 0.08, 0.02]);
-  // Right-side trail sweep as visitor walks from Waypoint 01 toward Waypoint 02
-  scatterTulipCluster(-18.6, 27.6, 3.8, Math.round(38 * patchScale), [0.36, 0.30, 0.16, 0.06, 0.06, 0.06]);
-  // Foreground yellow/ivory extension along cycling arrival trail (east & south-east)
-  scatterTulipCluster(-3.6, 33.8, 3.8, Math.round(34 * patchScale), [0.46, 0.26, 0.08, 0.04, 0.06, 0.10]);
-  scatterTulipCluster(1.8, 34.4, 4.2, Math.round(32 * patchScale), [0.42, 0.30, 0.10, 0.06, 0.06, 0.06]);
+  // Foreground closest to viewer: butter-yellow & ivory heads on both borders of the clear path!
+  scatterTulipCluster(-5.0, 32.2, 2.4, Math.round(36 * patchScale), [0.68, 0.14, 0.02, 0.02, 0.02, 0.12]);
+  scatterTulipCluster(-8.4, 35.2, 2.5, Math.round(38 * patchScale), [0.66, 0.16, 0.02, 0.02, 0.02, 0.12]);
+  // Midground peach & coral-salmon drifts
+  scatterTulipCluster(-8.6, 29.6, 3.0, Math.round(34 * patchScale), [0.22, 0.56, 0.10, 0.04, 0.04, 0.04]);
+  scatterTulipCluster(-13.2, 32.6, 3.0, Math.round(32 * patchScale), [0.24, 0.52, 0.12, 0.04, 0.04, 0.04]);
+  // Deeper wine reds, claret & tiny white starflowers under the trees
+  scatterTulipCluster(-9.6, 25.0, 4.2, Math.round(44 * patchScale), [0.04, 0.16, 0.34, 0.24, 0.18, 0.04]);
+  scatterTulipCluster(-4.2, 25.6, 3.8, Math.round(38 * patchScale), [0.06, 0.20, 0.32, 0.22, 0.16, 0.04]);
+  scatterTulipCluster(-15.5, 25.8, 3.8, Math.round(36 * patchScale), [0.08, 0.24, 0.32, 0.18, 0.14, 0.04]);
+  scatterTulipCluster(-19.5, 28.2, 3.6, Math.round(34 * patchScale), [0.34, 0.34, 0.16, 0.06, 0.05, 0.05]);
 
   // DENSE sparkling backlit meadow star-flowers & tall foliage screen framing behind ALL beds (01-Front-South.png!)
   const starBackCount = Math.round(190 * patchScale);
@@ -453,54 +452,30 @@ export function buildFlowerGarden(
   );
   scatterModel(assets.models.shrub, shrubSpots);
 
-  // Radiant backlit golden-olive dew hedge wall behind ALL beds (recreates 01-Front-South.png upper-third shimmer!)
-  const hedgeCardMat = createBacklitHedgeMaterial(assets.proceduralTex.birchSpray, shared);
-  mats.push(hedgeCardMat);
-  const hedgeCardGeo = new THREE.PlaneGeometry(2.3, 2.1);
-  geos.push(hedgeCardGeo);
-  const hedgeCount = isLowQuality ? 95 : 190;
-  const hedgeInst = new THREE.InstancedMesh(hedgeCardGeo, hedgeCardMat, hedgeCount);
-  const hDummy = new THREE.Object3D();
-  for (let i = 0; i < hedgeCount; i++) {
-    const isLeftFlank = i > hedgeCount * 0.72;
-    const hx = isLeftFlank ? -25.0 + rng() * 17.0 : -20.5 + rng() * 26.5;
-    const hz = isLeftFlank ? 38.0 + rng() * 2.6 : 21.8 + rng() * 3.0;
-    const hy = assets.terrain.getHeight(hx, hz) + 0.65 + rng() * 0.85;
-    hDummy.position.set(hx, hy, hz);
-    hDummy.rotation.set((rng() - 0.5) * 0.35, rng() * Math.PI * 2, (rng() - 0.5) * 0.2);
-    const hsc = 0.92 + rng() * 0.82;
-    hDummy.scale.set(hsc, hsc, hsc);
-    hDummy.updateMatrix();
-    hedgeInst.setMatrixAt(i, hDummy.matrix);
-    hedgeInst.setColorAt(i, new THREE.Color(0.75 + rng() * 0.35, 0.80 + rng() * 0.32, 0.54 + rng() * 0.22));
-  }
-  hedgeInst.instanceMatrix.needsUpdate = true;
-  if (hedgeInst.instanceColor) hedgeInst.instanceColor.needsUpdate = true;
-  hedgeInst.receiveShadow = true;
-  group.add(hedgeInst);
-
-  // Subtle wet-dew leaf glints tucked STRICTLY on the real hedge surface & star flowers (zero floating snow!)
-  const dewCount = isLowQuality ? 260 : 560;
-  const dewPos = new Float32Array(dewCount * 3);
-  const dewPhases = new Float32Array(dewCount);
-  const dewSizes = new Float32Array(dewCount);
-  for (let i = 0; i < dewCount; i++) {
-    const dx = -18.5 + rng() * 23.0;
-    const dz = 22.8 + rng() * 2.2;
-    // Strictly inside the glowing hedge bank height band (0.75..1.75m right behind tall red tulips!)
-    const dy = assets.terrain.getHeight(dx, dz) + 0.72 + rng() * 1.05;
-    dewPos[i * 3] = dx;
-    dewPos[i * 3 + 1] = dy;
-    dewPos[i * 3 + 2] = dz;
-    dewPhases[i] = rng() * Math.PI * 2;
-    dewSizes[i] = 0.52 + Math.pow(rng(), 2.2) * 1.05;
+  // Replace the old dense yellow-blob hedge wall with a few subtle depth-tested morning-dew glints
+  // on sunlit flower tips AND occasional slowly drifting golden pollen motes!
+  const glintCount = isLowQuality ? 22 : 44;
+  const glintPos = new Float32Array(glintCount * 3);
+  const glintPhases = new Float32Array(glintCount);
+  const glintSizes = new Float32Array(glintCount);
+  for (let i = 0; i < glintCount; i++) {
+    const isPollen = i >= glintCount * 0.6;
+    const dx = -19.5 + rng() * 18.0;
+    const dz = 25.0 + rng() * 10.5;
+    const dy = assets.terrain.getHeight(dx, dz) + (isPollen ? 0.55 + rng() * 1.45 : 0.32 + rng() * 0.22);
+    glintPos[i * 3] = dx;
+    glintPos[i * 3 + 1] = dy;
+    glintPos[i * 3 + 2] = dz;
+    glintPhases[i] = rng() * Math.PI * 2;
+    glintSizes[i] = isPollen ? 0.38 + rng() * 0.35 : 0.45 + rng() * 0.45;
   }
   const dewGeo = new THREE.BufferGeometry();
-  dewGeo.setAttribute('position', new THREE.BufferAttribute(dewPos, 3));
-  dewGeo.setAttribute('aPhase', new THREE.BufferAttribute(dewPhases, 1));
-  dewGeo.setAttribute('aSize', new THREE.BufferAttribute(dewSizes, 1));
+  dewGeo.setAttribute('position', new THREE.BufferAttribute(glintPos, 3));
+  dewGeo.setAttribute('aPhase', new THREE.BufferAttribute(glintPhases, 1));
+  dewGeo.setAttribute('aSize', new THREE.BufferAttribute(glintSizes, 1));
   const dewMat = new THREE.ShaderMaterial({
     transparent: true,
+    depthTest: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
     uniforms: { uTime: shared.uTime },
@@ -510,9 +485,13 @@ export function buildFlowerGarden(
       uniform float uTime;
       varying float vTw;
       void main() {
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vTw = 0.52 + 0.48 * sin(uTime * 1.85 + aPhase * 3.1);
-        gl_PointSize = clamp(((18.0 + 20.0 * vTw) * aSize) / max(1.0, -mv.z), 1.4, 8.2);
+        vec3 p = position;
+        p.x += sin(uTime * 0.45 + aPhase) * 0.14;
+        p.y += cos(uTime * 0.38 + aPhase * 1.3) * 0.08;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        float distFade = smoothstep(24.0, 4.0, -mv.z) * smoothstep(0.8, 2.4, -mv.z);
+        vTw = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * 1.35 + aPhase * 2.7), 2.0)) * distFade;
+        gl_PointSize = clamp((14.0 * aSize) / max(1.2, -mv.z), 1.2, 4.6);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -521,17 +500,46 @@ export function buildFlowerGarden(
       void main() {
         vec2 p = gl_PointCoord - 0.5;
         float d = length(p);
-        float core = exp(-d * d * 28.0);
-        float crossS = (exp(-abs(p.x) * 16.0) * exp(-abs(p.y) * 4.5) + exp(-abs(p.y) * 16.0) * exp(-abs(p.x) * 4.5)) * 0.28;
-        float a = (core * 1.05 + crossS) * vTw;
-        if (a < 0.03) discard;
-        gl_FragColor = vec4(0.92, 0.85, 0.56, a * 0.58);
+        float core = exp(-d * d * 26.0);
+        float a = core * vTw;
+        if (a < 0.02) discard;
+        gl_FragColor = vec4(1.0, 0.90, 0.62, a * 0.46);
       }
     `,
   });
   geos.push(dewGeo);
   mats.push(dewMat);
   group.add(new THREE.Points(dewGeo, dewMat));
+
+  // Instanced wooden Kumaon trail lanterns (33 authored posts along the 396m loop guiding sight lines!)
+  if (assets.models.anemonesAndLamps && assets.extras.lamps.length > 0) {
+    const lampParts: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material }> = {};
+    assets.models.anemonesAndLamps.traverse((ch) => {
+      if ((ch as THREE.Mesh).isMesh) {
+        const m = ch as THREE.Mesh;
+        if (m.name === 'Post' || m.name === 'Light' || m.name === 'Canopy') {
+          lampParts[m.name] = { geo: m.geometry, mat: m.material as THREE.Material };
+        }
+      }
+    });
+    const lDummy = new THREE.Object3D();
+    for (const partName of ['Post', 'Light', 'Canopy']) {
+      const part = lampParts[partName];
+      if (!part) continue;
+      const inst = new THREE.InstancedMesh(part.geo, part.mat, assets.extras.lamps.length);
+      assets.extras.lamps.forEach(([lx, ly, lz, qy, qw, sc], idx) => {
+        lDummy.position.set(lx, ly, lz);
+        lDummy.quaternion.set(0, qy, 0, qw);
+        lDummy.scale.setScalar(sc);
+        lDummy.updateMatrix();
+        inst.setMatrixAt(idx, lDummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      inst.castShadow = partName !== 'Light';
+      inst.receiveShadow = true;
+      group.add(inst);
+    }
+  }
 
   // Shade ferns tucked gently near oak trunks and bed borders
   const fernSpots: Array<{ x: number; z: number; s: number; sink?: number }> = [];
@@ -642,22 +650,24 @@ export function buildFlowerGarden(
     };
   };
 
-  const guideHome = new THREE.Vector3(-8.4, assets.terrain.getHeight(-8.4, 29.0) + 0.52, 29.0);
+  // Cream guide butterfly rests beside the green bicycle's flower basket [-12.08, 28.374];
+  // ringing the three-note bell lifts it along the sunlit trail to settle gently near the spotted fawn [-36.82, 6.25]!
+  const guideHome = new THREE.Vector3(-11.85, assets.terrain.getHeight(-11.85, 28.55) + 1.08, 28.55);
   butterflies.push(createButterfly(guideHome, true));
   const bfCount = isLowQuality ? 4 : 9;
   for (let i = 0; i < bfCount; i++) {
-    const bx = -15.5 + rng() * 18.0;
-    const bz = 25.0 + rng() * 8.5;
+    const bx = -16.5 + rng() * 17.0;
+    const bz = 25.5 + rng() * 9.0;
     butterflies.push(createButterfly(new THREE.Vector3(bx, assets.terrain.getHeight(bx, bz) + 0.7 + rng() * 0.9, bz), false));
   }
 
   const guideCurve = new THREE.CatmullRomCurve3([
     guideHome.clone(),
-    new THREE.Vector3(-12.5, assets.terrain.getHeight(-12.5, 30.2) + 1.35, 30.2),
-    new THREE.Vector3(-20.0, assets.terrain.getHeight(-20.0, 29.5) + 1.6, 29.5),
-    new THREE.Vector3(-28.5, assets.terrain.getHeight(-28.5, 25.0) + 1.75, 25.0),
-    new THREE.Vector3(-37.0, assets.terrain.getHeight(-37.0, 16.5) + 1.6, 16.5),
-    new THREE.Vector3(-42.5, assets.terrain.getHeight(-42.5, 7.5) + 1.35, 7.5),
+    new THREE.Vector3(-16.5, assets.terrain.getHeight(-16.5, 29.8) + 1.45, 29.8),
+    new THREE.Vector3(-25.5, assets.terrain.getHeight(-25.5, 27.5) + 1.65, 27.5),
+    new THREE.Vector3(-35.5, assets.terrain.getHeight(-35.5, 19.5) + 1.7, 19.5),
+    new THREE.Vector3(-39.5, assets.terrain.getHeight(-39.5, 11.2) + 1.5, 11.2),
+    new THREE.Vector3(-36.95, assets.terrain.getHeight(-36.82, 6.25) + 1.24, 6.55),
   ]);
 
   const triggerGuideButterfly = () => {

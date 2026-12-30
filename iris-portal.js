@@ -15,8 +15,9 @@
   if (!trigger || !hero || !irisBall || !irisPivot) return;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=28';
-  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=28';
+  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=29';
+  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=29';
+  const GARDEN_PREVIEW_STILL = './assets/beyond-the-iris/garden/stills/01-garden.jpg?v=29';
   const WARP_VIDEO_URL = './assets/beyond-the-iris/warp-transition.mp4?v=5';
   const BRIDGE_IMG_URL = './assets/beyond-the-iris/video-bridge.jpg?v=1';
   const V5_PANORAMA_URL = './assets/beyond-the-iris/v5-valley-panorama.jpg?v=1';
@@ -163,22 +164,31 @@
     document.head.appendChild(link);
   };
 
+  const checkHostWebGL2 = () => {
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2', { failIfMajorPerformanceCaveat: false });
+      return Boolean(gl && typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
+    } catch {
+      return false;
+    }
+  };
   let gardenPrefetched = false;
   let warmDiveCtx = null;
+  let activeSessionToken = 0;
 
   const prefetchGardenFiles = () => {
     if (gardenPrefetched) return;
     gardenPrefetched = true;
     [
+      GARDEN_PREVIEW_STILL,
       './assets/beyond-the-iris/garden/valley-data.json',
       './assets/beyond-the-iris/garden/valley-heightmap.bin',
+      './assets/beyond-the-iris/garden/kumaon-extras.json',
       './assets/beyond-the-iris/garden/models/tulip-prototypes.glb',
+      './assets/beyond-the-iris/garden/models/touring-bicycle.glb',
+      './assets/beyond-the-iris/garden/models/anemones-and-lamps.glb',
       './assets/beyond-the-iris/garden/cc0/river_walk_1_1k.hdr',
-      './assets/beyond-the-iris/cc0/forest_floor_albedo.jpg',
-      './assets/beyond-the-iris/garden/cc0/forest_leaves_02_albedo.jpg',
-      './assets/beyond-the-iris/garden/cc0/jolcham_oak_bark_01_albedo.jpg',
-      './assets/beyond-the-iris/garden/cc0/weathered_planks_albedo.jpg',
-      './assets/beyond-the-iris/garden/cc0/moss_01_albedo.jpg',
     ].forEach((u) => {
       try { void fetch(u, { credentials: 'same-origin' }).catch(() => {}); } catch {}
     });
@@ -457,14 +467,26 @@
   trigger.addEventListener('focus', () => {
     if (launching || activeWorld) return;
     hero.classList.add('iris-portal-hover');
+    hero.style.setProperty('--iris-prox', '1');
+    document.body.classList.add('iris-hover-dim');
     if (trigger.matches(':focus-visible')) document.body.classList.add('iris-kb-focus');
+    const c = getPupilCenter();
+    document.documentElement.style.setProperty('--iris-ox', `${c.x.toFixed(1)}px`);
+    document.documentElement.style.setProperty('--iris-oy', `${c.y.toFixed(1)}px`);
     void preloadModule();
+    if (!prefersReducedMotion) {
+      ensureHoverCanvas();
+      hovering = true;
+      if (!hoverRaf) hoverRaf = window.requestAnimationFrame(tickHover);
+    }
   });
 
   trigger.addEventListener('blur', () => {
     document.body.classList.remove('iris-kb-focus');
-    if (!hovering && !launching) {
-      hero.classList.remove('iris-portal-hover');
+    hovering = false;
+    hero.style.removeProperty('--iris-prox');
+    if (!launching) {
+      hero.classList.remove('iris-portal-hover', 'iris-phase-alt-reflect');
       document.body.classList.remove('iris-hover-dim');
     }
   });
@@ -492,34 +514,41 @@
   };
 
   const restorePortfolio = (opts = { blink: true, focusTrigger: true, secretSeen: false }) => {
-    document.body.classList.remove('iris-portal-dark', 'iris-hover-dim', 'iris-entry-dim');
-    hero.classList.remove('iris-portal-hover', 'iris-phase-contract', 'iris-phase-dilate');
+    document.body.classList.remove('iris-portal-dark', 'iris-hover-dim', 'iris-entry-dim', 'iris-kb-focus');
+    hero.classList.remove('iris-portal-hover', 'iris-phase-contract', 'iris-phase-dilate', 'iris-phase-alt-reflect');
+    hero.style.removeProperty('--iris-prox');
     window.__IRIS_EYE_OVERRIDE__ = null;
     document.body.style.overflow = '';
+    document.documentElement.style.overflow = '';
     if (document.fullscreenElement) {
       void (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
     }
     window.scrollTo({ top: savedScrollY, behavior: 'auto' });
-    if (opts.blink) void triggerBlink('is-natural-blink', 280);
+    if (opts.blink) void triggerBlink('is-natural-blink', 310);
     if (opts.secretSeen) showReturnWhisper();
     if (opts.focusTrigger) window.setTimeout(() => { try { trigger.focus({ preventScroll: true }); } catch {} }, 60);
     launching = false;
   };
 
   // =====================================================================
-  // P1 — WEBGL2 PROCEDURAL MACRO-IRIS DIVE (0.0 -> 3.45s, 100% stutter-free!)
-  // Runs ZERO Three.js WebGL/CPU scene construction during visible motion (0..2.92s);
-  // triggers onPeakFlash() ONLY when the still warm golden flash covers the screen!
+  // P1 — COMPRESSED MACRO-IRIS DIVE (~1.95s -> warm exposure bloom -> backlit petals!)
+  // Pushes smoothly into the actual clicked pupil, blooms softly once, and reveals
+  // backlit garden petals with exit/preview/retry controls if loading takes longer.
   // =====================================================================
-  const playMacroIrisDive = (originCoords, onPeakFlash = null) =>
+  const playMacroIrisDive = (originCoords, onBloomPeak = null, callbacks = {}) =>
     new Promise((resolve) => {
       const wrap = document.createElement('div');
       wrap.className = 'iris-macro-overlay';
-      wrap.setAttribute('aria-hidden', 'true');
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:9550;overflow:hidden;pointer-events:auto;';
+
+      // Backlit garden petal preview layer sitting behind the dissolving bloom so a visitor NEVER sees a blank black/white hold!
+      const petalBg = document.createElement('div');
+      petalBg.style.cssText = `position:absolute;inset:0;background:#1d2116 url("${GARDEN_PREVIEW_STILL}") center 54%/cover no-repeat;opacity:0;transform:scale(1.035);transition:opacity 0.42s ease,transform 1.4s ease-out;filter:brightness(0.94) saturate(1.05);`;
+      wrap.appendChild(petalBg);
 
       const diveCtx = getOrInitMacroDiveGL();
       const { cv, gl, prog, uRes, uTime, uOrigin, uAspect } = diveCtx;
-      // 1.35 DPR cap cuts Retina pixel fill by >2.2× with identical smooth optical gradients!
+      cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;';
       const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
       const resize = () => {
         cv.width = Math.max(2, Math.round(window.innerWidth * dpr));
@@ -528,86 +557,175 @@
       resize();
       wrap.appendChild(cv);
 
+      // Persistent top-right Exit + Skip controls throughout entry
+      const topBar = document.createElement('div');
+      topBar.style.cssText = 'position:absolute;top:max(16px,env(safe-area-inset-top));right:max(18px,env(safe-area-inset-right));display:flex;gap:8px;z-index:3;';
       const skipBtn = document.createElement('button');
       skipBtn.type = 'button';
       skipBtn.className = 'iris-macro-skip';
+      skipBtn.style.cssText = 'position:static;height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(246,240,226,0.28);background:rgba(18,20,14,0.58);backdrop-filter:blur(8px);color:#f6f0e2;font-size:0.8rem;cursor:pointer;';
       skipBtn.textContent = 'Skip';
-      wrap.appendChild(skipBtn);
+      const exitBtn = document.createElement('button');
+      exitBtn.type = 'button';
+      exitBtn.setAttribute('aria-label', 'Exit back to portfolio');
+      exitBtn.style.cssText = 'height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(246,240,226,0.28);background:rgba(18,20,14,0.58);backdrop-filter:blur(8px);color:#f6f0e2;font-size:0.8rem;cursor:pointer;';
+      exitBtn.textContent = 'Exit ×';
+      topBar.append(skipBtn, exitBtn);
+      wrap.appendChild(topBar);
 
+      // Slow-connection / retry status bar (shown ONLY if 3D preparation takes > 3.2s or fails)
+      const statusBox = document.createElement('div');
+      statusBox.hidden = true;
+      statusBox.setAttribute('role', 'status');
+      statusBox.setAttribute('data-dive-status', '');
+      statusBox.style.cssText = 'position:absolute;bottom:max(26px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:10px 18px;border-radius:999px;background:rgba(18,20,14,0.78);border:1px solid rgba(233,196,106,0.38);backdrop-filter:blur(10px);color:#f6f0e2;font-size:0.82rem;z-index:3;max-width:92vw;';
+      statusBox.innerHTML = `
+        <span data-dive-msg>Preparing the woodland trail…</span>
+        <button type="button" data-dive-stills style="height:30px;padding:0 12px;border-radius:999px;border:none;background:#e9c46a;color:#1d180f;font-weight:500;font-size:0.78rem;cursor:pointer;">Open Stills Edition</button>
+        <button type="button" data-dive-retry hidden style="height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(246,240,226,0.35);background:transparent;color:#f6f0e2;font-size:0.78rem;cursor:pointer;">Retry 3D</button>
+      `;
+      wrap.appendChild(statusBox);
       document.body.appendChild(wrap);
 
-      // Lock character eye gaze straight at visitor for Sequence 1 (0–0.6s)
+      // Immediate pupil contraction on click frame 0!
       window.__IRIS_EYE_OVERRIDE__ = { gx: 0, gy: 0 };
       hero.classList.add('iris-phase-contract');
       document.body.classList.add('iris-entry-dim');
 
-      let aborted = false;
+      let settled = false;
       let skipped = false;
       let peakStarted = false;
-      let worldSettled = !onPeakFlash;
+      let worldReady = !onBloomPeak;
+      let slowTimer = 0;
+
+      const finish = (outcome) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(slowTimer);
+        window.removeEventListener('keydown', onKey);
+        window.removeEventListener('resize', resize);
+        resolve({ outcome, overlayEl: wrap });
+      };
+
       const onKey = (e) => {
-        if (e.key === 'Escape') { e.preventDefault(); aborted = true; }
-        else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); skipped = true; }
+        if (e.key === 'Escape') { e.preventDefault(); finish('cancelled'); }
+        else if (e.key === ' ' || e.key === 'Enter') {
+          if (document.activeElement && wrap.contains(document.activeElement) && document.activeElement !== skipBtn) return;
+          e.preventDefault();
+          skipped = true;
+        }
       };
       window.addEventListener('keydown', onKey);
       window.addEventListener('resize', resize);
       skipBtn.addEventListener('click', () => { skipped = true; });
+      exitBtn.addEventListener('click', () => finish('cancelled'));
+      statusBox.querySelector('[data-dive-stills]')?.addEventListener('click', () => finish('stills'));
+      statusBox.querySelector('[data-dive-retry]')?.addEventListener('click', () => {
+        if (callbacks.onRetry) {
+          const msgEl = statusBox.querySelector('[data-dive-msg]');
+          const retryEl = statusBox.querySelector('[data-dive-retry]');
+          if (msgEl) msgEl.textContent = 'Retrying 3D garden…';
+          if (retryEl) retryEl.hidden = true;
+          Promise.resolve(callbacks.onRetry()).then((ok) => {
+            if (ok) worldReady = true;
+            else {
+              if (msgEl) msgEl.textContent = '3D load slow or interrupted.';
+              if (retryEl) retryEl.hidden = false;
+            }
+          });
+        }
+      });
 
-      const oxNorm = originCoords.x / Math.max(1, window.innerWidth);
-      const oyNorm = 1.0 - originCoords.y / Math.max(1, window.innerHeight);
+      // Push directly toward the actual clicked pupil coordinates (gentle 22% drift toward centre during dive)
+      const oxStart = originCoords.x / Math.max(1, window.innerWidth);
+      const oyStart = 1.0 - originCoords.y / Math.max(1, window.innerHeight);
       const t0 = performance.now();
       let stage2Set = false;
+      let petalsShown = false;
       let dissolveStart = null;
 
-      const step = (now) => {
-        const rawSec = (now - t0) / 1000;
-        let sec = rawSec;
+      // Compress 3.45s shader timeline into a crisp 1.95s dive (timeScale = 1.62)!
+      const TIME_SCALE = 1.62;
 
-        if (!skipped && rawSec >= 2.92) {
-          if (!peakStarted && onPeakFlash) {
-            peakStarted = true;
-            window.setTimeout(() => {
-              Promise.resolve(onPeakFlash()).then(() => { worldSettled = true; }, () => { worldSettled = true; });
-            }, 0);
-          }
-          if (!worldSettled) {
-            sec = 2.98;
-          } else {
-            if (dissolveStart === null) dissolveStart = now;
-            sec = 2.98 + (now - dissolveStart) / 1000;
-          }
+      const startPeakPrep = () => {
+        if (peakStarted) return;
+        peakStarted = true;
+        if (!petalsShown) {
+          petalsShown = true;
+          petalBg.style.opacity = '1';
+          petalBg.style.transform = 'scale(1.0)';
         }
+        if (onBloomPeak) {
+          slowTimer = window.setTimeout(() => {
+            if (!settled && !worldReady) {
+              statusBox.hidden = false;
+              statusBox.style.display = 'flex';
+            }
+          }, 3200);
+          window.setTimeout(() => {
+            Promise.resolve(onBloomPeak()).then((res) => {
+              if (settled) return;
+              if (res && res.failed) {
+                statusBox.hidden = false;
+                statusBox.style.display = 'flex';
+                const msgEl = statusBox.querySelector('[data-dive-msg]');
+                const retryEl = statusBox.querySelector('[data-dive-retry]');
+                if (msgEl) msgEl.textContent = 'Connection interrupted while loading 3D assets.';
+                if (retryEl) retryEl.hidden = false;
+              } else {
+                worldReady = true;
+              }
+            });
+          }, 0);
+        }
+      };
 
-        if (!stage2Set && rawSec >= 0.58) {
+      const step = (now) => {
+        if (settled) return;
+        const elapsedSec = (now - t0) / 1000;
+        const scaledSec = skipped ? 3.0 : elapsedSec * TIME_SCALE;
+        let shaderSec = scaledSec;
+
+        if (!stage2Set && scaledSec >= 0.52) {
           stage2Set = true;
           hero.classList.remove('iris-phase-contract');
           hero.classList.add('iris-phase-dilate');
         }
+
+        // At warm exposure bloom peak (shaderSec >= 2.86 -> ~1.76s real time), reveal backlit petals & run prep
+        if (scaledSec >= 2.86) {
+          startPeakPrep();
+          if (!worldReady) {
+            // Softly fade bloom slightly to 0.35 so backlit tulip petals remain warmly visible while loading (no white/black freeze!)
+            shaderSec = 3.22;
+            skipBtn.hidden = true;
+          } else {
+            if (dissolveStart === null) dissolveStart = now;
+            shaderSec = 3.12 + ((now - dissolveStart) / 1000) * 1.45;
+          }
+        }
+
+        // Keep shader origin anchored on the actual clicked pupil instead of snapping early to screen center!
+        const ox = oxStart + (0.5 - oxStart) * 0.22;
+        const oy = oyStart + (0.5 - oyStart) * 0.22;
+
         if (prog && gl && !gl.isContextLost()) {
           gl.viewport(0, 0, cv.width, cv.height);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
           gl.useProgram(prog);
           gl.uniform2f(uRes, cv.width, cv.height);
-          gl.uniform2f(uOrigin, oxNorm, oyNorm);
-          gl.uniform1f(uTime, sec);
+          gl.uniform2f(uOrigin, ox, oy);
+          gl.uniform1f(uTime, Math.min(3.46, shaderSec));
           gl.uniform1f(uAspect, cv.width / Math.max(1, cv.height));
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        } else {
-          const dark = Math.min(1, rawSec / 1.4);
-          wrap.style.background = `rgba(4,7,9,${dark.toFixed(3)})`;
+        } else if (!petalsShown) {
+          petalsShown = true;
+          petalBg.style.opacity = '1';
         }
 
-        if (aborted) {
-          window.removeEventListener('keydown', onKey);
-          window.removeEventListener('resize', resize);
-          wrap.remove();
-          resolve(false);
-        } else if (skipped || sec >= 3.45) {
-          window.removeEventListener('keydown', onKey);
-          window.removeEventListener('resize', resize);
-          wrap.remove();
-          resolve(true);
+        if (worldReady && shaderSec >= 3.45) {
+          finish('completed');
         } else {
           window.requestAnimationFrame(step);
         }
@@ -620,25 +738,93 @@
   // Zero separated cutout islands! Clean architectural landmark pins!
   // =====================================================================
   const REASON_COPY = {
-    'webgl2-unsupported': 'WebGL2 hardware acceleration is unavailable on this browser/device.',
-    'module-import-error': 'The full 3D engine could not finish downloading on this connection.',
-    'renderer-init-error': 'The graphics driver declined creating the real-time 3D context.',
-    'context-lost': 'The real-time 3D graphics context was interrupted by the operating system.',
+    'webgl2-unsupported': 'Stills Edition · 3D graphics unavailable on this device',
+    'module-import-error': 'Stills Edition · Connection too slow for 3D stream',
+    'renderer-init-error': 'Stills Edition · 3D context declined by graphics driver',
+    'context-lost': 'Stills Edition · 3D graphics session interrupted',
+    'preview': 'Stills Edition · Illustrated six-stop lookbook',
   };
 
   const showDreamFallback = (reason = 'webgl2-unsupported', detail = '') => {
-    if (activeFallbackCleanup) activeFallbackCleanup();
+    // Guarantee at most ONE fallback instance ever exists
+    if (activeFallbackCleanup) {
+      activeFallbackCleanup({ silent: true });
+    }
+    document.querySelectorAll('#iris-webgl-fallback').forEach((n) => n.remove());
+
     const STILLS = [
-      { id: 'garden', num: '01', name: 'Flower Garden', img: './assets/beyond-the-iris/garden/stills/01-garden.jpg', text: 'Sunlight filters through the oak onto butter-yellow, peach and dark red tulips. Ring the bell beside the parked bicycle to hear three soft notes.', action: 'Ring bell (3 notes)', notes: [1174.66, 1479.98, 1760.0] },
-      { id: 'forest', num: '02', name: 'Whispering Forest', img: './assets/beyond-the-iris/garden/stills/02-forest.jpg', text: 'Mossy fallen logs, sunlit ferns and a pale stag pausing quietly between the trunks before stepping back into the shade.', action: 'Listen quietly', notes: [587.33, 739.99, 880.0] },
-      { id: 'cottage', num: '03', name: 'Forgotten Cottage', img: './assets/beyond-the-iris/garden/stills/03-cottage.jpg', text: 'Warm lamplight glows through paned windows above tulip boxes. Inside waits a ticking pendulum clock, a diary sketch of Mirror Lake, and a vinyl record.', action: 'Play record (3 notes)', notes: [293.66, 369.99, 440.0] },
-      { id: 'lake', num: '04', name: 'Mirror Lake', img: './assets/beyond-the-iris/garden/stills/04-lake.jpg', text: 'Beneath the golden afternoon valley, the lake reflects a quiet night sky filled with stars and real woodland silhouettes.', action: 'Touch water', notes: [523.25, 659.25, 783.99] },
-      { id: 'tree', num: '05', name: 'Ancient Tree', img: './assets/beyond-the-iris/garden/stills/05-tree.jpg', text: 'Sit on the wooden swing beneath the old oak. Slowly, golden autumn leaves begin floating gently back up toward the branches.', action: 'Sit on swing', notes: [587.33, 739.99, 880.0] },
-      { id: 'edge', num: '06', name: 'Edge of Dreams', img: './assets/beyond-the-iris/garden/stills/06-edge.jpg', text: 'Above a sea of clouds and layered ridges, a weathered stone doorway reveals the same iris through which you entered.', action: 'Return to dakshit.xyz', notes: [587.33, 739.99, 880.0], isEnding: true },
+      {
+        id: 'garden',
+        num: '01',
+        name: 'The Tulip Walk',
+        img: './assets/beyond-the-iris/garden/stills/01-garden.jpg?v=29',
+        focal: '56% 58%',
+        alt: 'Late afternoon sunlight filtering past a dark oak trunk and a parked green touring bicycle with a flower basket onto butter-yellow, peach and dark red woodland tulips.',
+        text: 'Butter-yellow and coral tulips line the sunlit curve beneath the guardian oak, where a green touring bicycle rests with its basket of flowers.',
+        action: 'Ring bicycle bell',
+        notes: [1174.66, 1479.98, 1760.0],
+      },
+      {
+        id: 'forest',
+        num: '02',
+        name: 'Butterfly Clearing',
+        img: './assets/beyond-the-iris/garden/stills/02-forest.jpg?v=29',
+        focal: '52% 54%',
+        alt: 'A small chestnut fawn with ivory spots standing among cream and blush wood anemones in a sunlit forest clearing, looking up toward a pale butterfly.',
+        text: 'In a break beneath the oaks and pines, a spotted chestnut fawn pauses among wild anemones while a cream butterfly hovers just above its nose.',
+        action: 'Listen to the clearing',
+        notes: [587.33, 739.99, 880.0],
+      },
+      {
+        id: 'cottage',
+        num: '03',
+        name: 'Foxglove Cottage',
+        img: './assets/beyond-the-iris/garden/stills/03-cottage.jpg?v=29',
+        focal: '50% 48%',
+        alt: 'Three-quarter view of Foxglove Cottage with cream lime plaster, dark aged timber framing, offset gables, flower balconies, climbing roses and warm lamplight inside.',
+        text: 'Half-timbered gables and climbing roses frame Foxglove Cottage. Through the open door wait bookshelves, a hearth clock, an open diary and a brass gramophone.',
+        action: 'Play gramophone motif',
+        notes: [293.66, 369.99, 440.0],
+      },
+      {
+        id: 'lake',
+        num: '04',
+        name: 'The Lily Pond',
+        img: './assets/beyond-the-iris/garden/stills/04-lake.jpg?v=29',
+        focal: '50% 60%',
+        alt: 'Weathered larch dock with rope rails and warm lanterns overlooking clear teal water with koi fish, white water lilies, and a deeper reflection of night stars in daylight.',
+        text: 'Beside the larch jetty, orange koi glide over sunlit pebbles and white water lilies — while farther out, the afternoon pond quietly reflects a sky of stars.',
+        action: 'Disturb the water',
+        notes: [523.25, 659.25, 783.99],
+      },
+      {
+        id: 'tree',
+        num: '05',
+        name: 'The Memory Oak',
+        img: './assets/beyond-the-iris/garden/stills/05-tree.jpg?v=29',
+        focal: '52% 55%',
+        alt: 'A broad twisted oak tree with branching roots, an open book resting on a carved wooden bench, and a cedar rope swing hanging from a heavy bough as golden leaves drift upward.',
+        text: 'Under the twisted boughs of the Memory Oak, an open notebook rests on a carved bench beside a cedar rope swing where autumn leaves drift slowly upward.',
+        action: 'Turn a page',
+        notes: [587.33, 739.99, 880.0],
+      },
+      {
+        id: 'edge',
+        num: '06',
+        name: 'The Iris',
+        img: './assets/beyond-the-iris/garden/stills/06-edge.jpg?v=29',
+        focal: '50% 46%',
+        alt: 'A weathered copper spiral iris sculpture with verdigris patina, radial teal fibres and a star-filled pupil overlooking distant Himalayan mountain ridges.',
+        text: 'High on the ridge above the Kumaon hills stands a weathered copper spiral — its star-filled pupil holding a quiet reflection of the tulips where you began.',
+        action: 'Return to dakshit.xyz',
+        notes: [587.33, 739.99, 880.0],
+        isEnding: true,
+      },
     ];
 
+    let muted = readMutedPref();
     const playChime = (freqs) => {
-      if (readMutedPref()) return;
+      if (muted) return;
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
@@ -648,15 +834,15 @@
           const o = ac.createOscillator();
           const g = ac.createGain();
           o.type = 'triangle';
-          o.frequency.setValueAtTime(f, now + i * 0.34);
-          g.gain.setValueAtTime(0.0001, now + i * 0.34);
-          g.gain.linearRampToValueAtTime(0.08, now + i * 0.34 + 0.02);
-          g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.34 + 1.4);
+          o.frequency.setValueAtTime(f, now + i * 0.32);
+          g.gain.setValueAtTime(0.0001, now + i * 0.32);
+          g.gain.linearRampToValueAtTime(0.075, now + i * 0.32 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.32 + 1.35);
           o.connect(g).connect(ac.destination);
-          o.start(now + i * 0.34);
-          o.stop(now + i * 0.34 + 1.5);
+          o.start(now + i * 0.32);
+          o.stop(now + i * 0.32 + 1.45);
         });
-        window.setTimeout(() => void ac.close().catch(() => {}), 2600);
+        window.setTimeout(() => void ac.close().catch(() => {}), 2500);
       } catch {}
     };
 
@@ -665,31 +851,38 @@
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', 'Beyond the Iris — The Forgotten Garden (Stills Edition)');
-    root.style.cssText = 'position:fixed;inset:0;z-index:9600;background:#1a1d15;color:#f6f0e2;font-family:Inter,-apple-system,sans-serif;overflow:hidden;';
+    root.style.cssText = 'position:fixed;inset:0;z-index:9600;background:#171a12;color:#f6f0e2;font-family:Inter,-apple-system,sans-serif;overflow:hidden;user-select:none;';
 
-    let idx = 0;
+    const noticeCopy = REASON_COPY[reason] || REASON_COPY['webgl2-unsupported'];
+    void detail;
+
     root.innerHTML = `
-      <img id="fgfb-img" src="${STILLS[0].img}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity 0.55s ease;">
-      <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(18,20,14,0.88) 0%,rgba(18,20,14,0.18) 45%,rgba(18,20,14,0.42) 100%);pointer-events:none;"></div>
-      <header style="position:absolute;top:max(16px,env(safe-area-inset-top));left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;gap:12px;">
-        <div style="padding:6px 12px;border-radius:999px;background:rgba(20,22,16,0.58);backdrop-filter:blur(8px);font-size:0.86rem;">
-          <span style="font-family:'JetBrains Mono',monospace;color:#e9c46a;margin-right:8px;" id="fgfb-num">01</span>
-          <span style="font-family:Georgia,serif;" id="fgfb-title">Flower Garden</span>
+      <img id="fgfb-img" src="${STILLS[0].img}" alt="${esc(STILLS[0].alt)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${STILLS[0].focal};transition:opacity 0.28s ease;">
+      <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(14,16,11,0.92) 0%,rgba(14,16,11,0.32) 42%,rgba(14,16,11,0.12) 72%,rgba(14,16,11,0.52) 100%);pointer-events:none;"></div>
+      <header style="position:absolute;top:max(16px,env(safe-area-inset-top));left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:2;">
+        <div style="display:inline-flex;align-items:baseline;gap:9px;padding:6px 14px;border-radius:999px;background:rgba(18,20,14,0.68);border:1px solid rgba(246,240,226,0.18);backdrop-filter:blur(10px);">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:#e9c46a;" id="fgfb-num">01</span>
+          <h2 style="margin:0;font-family:Georgia,serif;font-size:0.98rem;font-weight:500;" id="fgfb-title">${esc(STILLS[0].name)}</h2>
         </div>
-        <button type="button" id="fgfb-exit" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(246,240,226,0.3);background:rgba(20,22,16,0.68);color:#f6f0e2;cursor:pointer;font-size:0.82rem;">Exit ×</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="fgfb-mute" aria-label="${muted ? 'Unmute sound' : 'Mute sound'}" style="width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid rgba(246,240,226,0.26);background:rgba(18,20,14,0.68);color:#f6f0e2;cursor:pointer;">${muted ? ICON_VOL_OFF : ICON_VOL_ON}</button>
+          <button type="button" id="fgfb-exit" aria-label="Exit to portfolio" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(246,240,226,0.28);background:rgba(18,20,14,0.68);color:#f6f0e2;cursor:pointer;font-size:0.82rem;">Exit ×</button>
+        </div>
       </header>
-      <main style="position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:12px;">
-        <p id="fgfb-text" style="font-family:Georgia,serif;font-size:0.96rem;line-height:1.5;color:rgba(250,244,228,0.92);text-shadow:0 2px 12px rgba(0,0,0,0.7);"></p>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <button type="button" id="fgfb-act" style="height:38px;padding:0 16px;border-radius:999px;border:none;background:#e9c46a;color:#1e1910;font-weight:500;font-size:0.84rem;cursor:pointer;"></button>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;" role="tablist" aria-label="Locations">
-            ${STILLS.map((s, i) => `<button type="button" data-fgfb-i="${i}" style="height:34px;padding:0 10px;border-radius:999px;border:1px solid rgba(246,240,226,0.28);background:rgba(20,22,16,0.52);color:#f6f0e2;font-size:0.76rem;cursor:pointer;">${esc(s.num)}</button>`).join('')}
-          </div>
+      <main style="position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:12px;z-index:2;">
+        <p id="fgfb-text" style="margin:0;font-family:Georgia,serif;font-size:0.98rem;line-height:1.52;color:rgba(250,244,228,0.95);text-shadow:0 2px 12px rgba(0,0,0,0.8);">${esc(STILLS[0].text)}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+          <button type="button" id="fgfb-act" style="height:38px;padding:0 18px;border-radius:999px;border:none;background:#e9c46a;color:#1b160d;font-weight:600;font-size:0.84rem;cursor:pointer;">${esc(STILLS[0].action)}</button>
+          <nav aria-label="Six garden stops" style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${STILLS.map((s, i) => `<button type="button" data-fgfb-i="${i}" aria-label="${esc(s.num + ' ' + s.name)}" aria-current="${i === 0 ? 'step' : 'false'}" style="height:34px;padding:0 11px;border-radius:999px;border:1px solid ${i === 0 ? '#e9c46a' : 'rgba(246,240,226,0.24)'};background:${i === 0 ? 'rgba(233,196,106,0.26)' : 'rgba(18,20,14,0.58)'};color:#f6f0e2;font-size:0.75rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;"><span style="font-family:'JetBrains Mono',monospace;color:#e9c46a;">${esc(s.num)}</span><span>${esc(s.name.replace(/^The\s+/, ''))}</span></button>`).join('')}
+          </nav>
         </div>
-        <small style="font-size:0.72rem;color:rgba(246,240,226,0.6);">${esc(REASON_COPY[reason] || REASON_COPY['webgl2-unsupported'])} Viewing illustrated stills edition.${detail ? ` (${esc(detail)})` : ''}</small>
+        <small style="font-size:0.72rem;color:rgba(246,240,226,0.58);letter-spacing:0.01em;">${esc(noticeCopy)}</small>
       </main>
     `;
 
+    // Lock underlying portfolio scroll cleanly
+    document.documentElement.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
     document.body.appendChild(root);
 
@@ -698,44 +891,80 @@
     const titleEl = root.querySelector('#fgfb-title');
     const textEl = root.querySelector('#fgfb-text');
     const actBtn = root.querySelector('#fgfb-act');
+    const muteBtn = root.querySelector('#fgfb-mute');
+    muteBtn.querySelector('svg')?.setAttribute('width', '16');
+    muteBtn.querySelector('svg')?.setAttribute('height', '16');
 
-    const show = (next) => {
-      idx = Math.max(0, Math.min(STILLS.length - 1, next));
-      const s = STILLS[idx];
-      imgEl.style.opacity = '0.35';
-      window.setTimeout(() => { imgEl.src = s.img; imgEl.alt = s.name; imgEl.style.opacity = '1'; }, 120);
+    let idx = 0;
+    let loadSeq = 0;
+
+    // Pre-decode all 6 stills quietly in background for instant taps
+    STILLS.forEach((s) => { const im = new Image(); im.src = s.img; });
+
+    const show = async (next) => {
+      const targetIdx = Math.max(0, Math.min(STILLS.length - 1, next));
+      const s = STILLS[targetIdx];
+      const reqId = ++loadSeq;
+
+      // Decode incoming image BEFORE swapping so a forest caption NEVER flashes over the previous tulip image!
+      try {
+        const pre = new Image();
+        pre.src = s.img;
+        if (pre.decode) await pre.decode();
+      } catch {}
+      if (reqId !== loadSeq || !root.isConnected) return;
+
+      idx = targetIdx;
+      imgEl.src = s.img;
+      imgEl.alt = s.alt;
+      imgEl.style.objectPosition = s.focal;
       numEl.textContent = s.num;
       titleEl.textContent = s.name;
       textEl.textContent = s.text;
       actBtn.textContent = s.action;
       root.querySelectorAll('[data-fgfb-i]').forEach((b, bi) => {
-        b.style.background = bi === idx ? 'rgba(233,196,106,0.28)' : 'rgba(20,22,16,0.52)';
-        b.style.borderColor = bi === idx ? '#e9c46a' : 'rgba(246,240,226,0.28)';
+        const on = bi === idx;
+        b.setAttribute('aria-current', on ? 'step' : 'false');
+        b.style.background = on ? 'rgba(233,196,106,0.26)' : 'rgba(18,20,14,0.58)';
+        b.style.borderColor = on ? '#e9c46a' : 'rgba(246,240,226,0.24)';
       });
     };
-    show(0);
+
+    muteBtn.addEventListener('click', () => {
+      muted = !muted;
+      writeMutedPref(muted);
+      muteBtn.innerHTML = muted ? ICON_VOL_OFF : ICON_VOL_ON;
+      muteBtn.querySelector('svg')?.setAttribute('width', '16');
+      muteBtn.querySelector('svg')?.setAttribute('height', '16');
+      muteBtn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+    });
 
     actBtn.addEventListener('click', () => {
       const s = STILLS[idx];
       playChime(s.notes);
-      if (s.isEnding) cleanup(true);
-      else show(idx + 1);
+      if (s.isEnding) cleanup({ sawSecret: true });
+      else void show(idx + 1);
     });
-    root.querySelectorAll('[data-fgfb-i]').forEach((b) => b.addEventListener('click', () => show(Number(b.getAttribute('data-fgfb-i')))));
+    root.querySelectorAll('[data-fgfb-i]').forEach((b) =>
+      b.addEventListener('click', () => void show(Number(b.getAttribute('data-fgfb-i'))))
+    );
 
     const onKey = (e) => {
-      if (e.key === 'Escape') cleanup(false);
-      else if (e.key === 'ArrowRight') show(idx + 1);
-      else if (e.key === 'ArrowLeft') show(idx - 1);
+      if (e.key === 'Escape') { e.preventDefault(); cleanup({ sawSecret: false }); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); void show(idx + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); void show(idx - 1); }
     };
-    const cleanup = (sawSecret = false) => {
+    const cleanup = (opts = { sawSecret: false, silent: false }) => {
+      loadSeq++;
       window.removeEventListener('keydown', onKey);
       root.remove();
       activeFallbackCleanup = null;
-      restorePortfolio({ blink: true, focusTrigger: true, secretSeen: sawSecret });
+      if (!opts.silent) {
+        restorePortfolio({ blink: true, focusTrigger: true, secretSeen: Boolean(opts.sawSecret) });
+      }
     };
-    activeFallbackCleanup = () => cleanup(false);
-    root.querySelector('#fgfb-exit').addEventListener('click', () => cleanup(false));
+    activeFallbackCleanup = cleanup;
+    root.querySelector('#fgfb-exit').addEventListener('click', () => cleanup({ sawSecret: false }));
     window.addEventListener('keydown', onKey);
     window.setTimeout(() => actBtn.focus(), 60);
   };
@@ -797,126 +1026,236 @@
       });
     });
 
-  // Main Entry Pipeline!
-  const enterDreamWorld = async () => {
+  // Main Entry Pipeline — real first-frame handshake, early WebGL2/reduced-motion checks, stale-callback guards!
+  const enterDreamWorld = async (clickCoords = null) => {
     if (launching || activeWorld) return;
-    launching = true;
+    const sessionToken = ++activeSessionToken;
     savedScrollY = window.scrollY;
     hovering = false;
-    hero.classList.remove('iris-portal-hover');
-    document.body.classList.remove('iris-hover-dim');
+    window.clearTimeout(longHoverTimer);
+    hero.classList.remove('iris-portal-hover', 'iris-phase-alt-reflect');
+    document.body.classList.remove('iris-hover-dim', 'iris-kb-focus');
+
+    // Early fallback / WebGL2 hardware check BEFORE running heavy transitions!
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('iris') === 'fallback') {
+      launching = true;
+      showDreamFallback('preview', '');
+      return;
+    }
+    if (!checkHostWebGL2()) {
+      launching = true;
+      showDreamFallback('webgl2-unsupported', '');
+      return;
+    }
+
+    launching = true;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+
     const unifiedMuted = readMutedPref();
     const stopHeartbeat = playPortalHeartbeat(unifiedMuted);
-
-    const originCoords = getPupilCenter();
-    const modPromise = preloadModule();
+    const originCoords = clickCoords || getPupilCenter();
+    let modPromise = preloadModule();
     const isLandscape = window.innerWidth >= window.innerHeight;
 
     let preparedWorld = null;
     let worldReadyPromise = null;
     let fatalPrepError = null;
+    let fallbackShownForSession = false;
 
-    const beginSilentWorldPrep = () => {
-      if (worldReadyPromise) return worldReadyPromise;
-      worldReadyPromise = (async () => {
-        const res = await modPromise;
-        if (!res || !res.ok || !res.mod) {
-          fatalPrepError = { reason: 'module-import-error', detail: lastImportError || res?.error || '' };
-          return false;
+    const disposeAbandoned = () => {
+      if (preparedWorld) {
+        try { preparedWorld.dispose?.(); } catch {}
+        preparedWorld = null;
+      }
+      if (activeWorld) {
+        try { activeWorld.dispose?.(); } catch {}
+        activeWorld = null;
+      }
+    };
+
+    const showSingleFallback = (reason, detail) => {
+      if (sessionToken !== activeSessionToken || fallbackShownForSession) return;
+      fallbackShownForSession = true;
+      disposeAbandoned();
+      showDreamFallback(reason, detail || '');
+    };
+
+    // Real first-frame world preparation (NO fake 6s finish(true) timeout!)
+    const prepareWorldAttempt = async (forceReloadMod = false) => {
+      if (forceReloadMod) {
+        preloadPromise = null;
+        preloadedMod = null;
+        modPromise = preloadModule();
+      }
+      fatalPrepError = null;
+      const res = await modPromise;
+      if (sessionToken !== activeSessionToken) return { failed: true };
+      if (!res || !res.ok || !res.mod) {
+        fatalPrepError = { reason: 'module-import-error', detail: lastImportError || res?.error || '' };
+        return { failed: true };
+      }
+      const mod = res.mod;
+      if (!mod.isWebGL2Available || !mod.isWebGL2Available()) {
+        fatalPrepError = { reason: 'webgl2-unsupported', detail: '' };
+        return { failed: true };
+      }
+      return await new Promise((resolveReady) => {
+        try {
+          let settled = false;
+          const finish = (payload) => {
+            if (!settled) {
+              settled = true;
+              resolveReady(payload);
+            }
+          };
+          preparedWorld = mod.launchDreamWorld({
+            config: window.PIXELHAUS_CONFIG,
+            reducedMotion: prefersReducedMotion,
+            assetBase: './',
+            originScreenPos: originCoords,
+            initialMuted: readMutedPref(),
+            silentMount: true,
+            onReady: () => {
+              if (sessionToken !== activeSessionToken) {
+                try { preparedWorld?.dispose?.(); } catch {}
+                finish({ failed: true });
+                return;
+              }
+              finish({ failed: false });
+            },
+            onMuteChange: (m) => {
+              if (sessionToken === activeSessionToken) writeMutedPref(m);
+            },
+            onFatalError: (reason, detail) => {
+              if (sessionToken !== activeSessionToken) return;
+              fatalPrepError = { reason, detail: detail || '' };
+              if (activeWorld) {
+                showSingleFallback(reason, detail || '');
+              }
+              finish({ failed: true });
+            },
+            onWakeUp: (finalState) => {
+              if (sessionToken !== activeSessionToken) return;
+              activeSessionToken++;
+              if (typeof finalState?.muted === 'boolean') writeMutedPref(finalState.muted);
+              const sawSecret = Boolean(finalState?.secretSeen);
+              activeWorld = null;
+              preparedWorld = null;
+              restorePortfolio({ blink: true, focusTrigger: true, secretSeen: sawSecret });
+            },
+          });
+        } catch (err) {
+          fatalPrepError = { reason: 'renderer-init-error', detail: err instanceof Error ? err.message : String(err || '') };
+          resolveReady({ failed: true });
         }
-        const mod = res.mod;
-        if (!mod.isWebGL2Available || !mod.isWebGL2Available()) {
-          fatalPrepError = { reason: 'webgl2-unsupported', detail: '' };
-          return false;
-        }
-        return await new Promise((resolveReady) => {
-          try {
-            let settled = false;
-            const finish = (ok) => { if (!settled) { settled = true; resolveReady(ok); } };
-            const timeout = window.setTimeout(() => finish(true), 6000);
-            preparedWorld = mod.launchDreamWorld({
-              config: window.PIXELHAUS_CONFIG,
-              reducedMotion: prefersReducedMotion,
-              assetBase: './',
-              originScreenPos: originCoords,
-              initialMuted: readMutedPref(),
-              silentMount: true,
-              onReady: () => { window.clearTimeout(timeout); finish(true); },
-              onMuteChange: (m) => writeMutedPref(m),
-              onFatalError: (reason, detail) => {
-                window.clearTimeout(timeout);
-                fatalPrepError = { reason, detail: detail || '' };
-                if (activeWorld || preparedWorld) {
-                  try { (activeWorld || preparedWorld)?.dispose?.(); } catch {}
-                  activeWorld = null; preparedWorld = null;
-                  showDreamFallback(reason, detail || '');
-                }
-                finish(false);
-              },
-              onWakeUp: (finalState) => {
-                if (typeof finalState?.muted === 'boolean') writeMutedPref(finalState.muted);
-                const sawSecret = Boolean(finalState?.secretSeen);
-                activeWorld = null; preparedWorld = null;
-                restorePortfolio({ blink: true, focusTrigger: true, secretSeen: sawSecret });
-              },
-            });
-          } catch (err) {
-            fatalPrepError = { reason: 'renderer-init-error', detail: err instanceof Error ? err.message : String(err || '') };
-            resolveReady(false);
-          }
-        });
-      })();
+      });
+    };
+
+    const beginSilentWorldPrep = (forceRetry = false) => {
+      if (worldReadyPromise && !forceRetry) return worldReadyPromise;
+      if (forceRetry && preparedWorld) {
+        try { preparedWorld.dispose?.(); } catch {}
+        preparedWorld = null;
+      }
+      worldReadyPromise = prepareWorldAttempt(forceRetry);
       return worldReadyPromise;
     };
 
-    if (new URLSearchParams(window.location.search).get('iris') === 'fallback') {
-      showDreamFallback('webgl2-unsupported', 'Preview');
-      return;
-    }
+    let diveOverlayToCleanup = null;
 
     if (!prefersReducedMotion) {
-      // Keep 0.0 -> 2.92s completely clear of Three.js CPU/GPU init (network prefetch only!),
-      // then build & compile from cached bytes right behind the still warm golden flash!
-      const completed = await playMacroIrisDive(originCoords, () => beginSilentWorldPrep());
+      const diveRes = await playMacroIrisDive(
+        originCoords,
+        () => beginSilentWorldPrep(false),
+        {
+          onRetry: async () => {
+            const r = await beginSilentWorldPrep(true);
+            return Boolean(r && !r.failed);
+          },
+        }
+      );
       stopHeartbeat();
-      if (!completed) {
-        try { preparedWorld?.dispose?.(); } catch {}
-        preparedWorld = null;
+
+      if (diveRes.outcome === 'cancelled') {
+        activeSessionToken++;
+        diveRes.overlayEl?.remove();
+        disposeAbandoned();
         restorePortfolio({ blink: true, focusTrigger: true, secretSeen: false });
         return;
       }
+      if (diveRes.outcome === 'stills') {
+        diveRes.overlayEl?.remove();
+        showSingleFallback('preview', '');
+        return;
+      }
+      diveOverlayToCleanup = diveRes.overlayEl;
 
-      // Use native real-time 3D cycling sequence on BOTH laptop (16:9 / 16:10) and mobile!
-      // Only fall back to legacy portrait video if user explicitly passes ?iris=v5.
-      if (!isLandscape && new URLSearchParams(window.location.search).get('iris') === 'v5') {
-        const vidRes = await playMobilePortraitVideo(unifiedMuted, () => void beginSilentWorldPrep());
+      if (!isLandscape && urlParams.get('iris') === 'v5') {
+        diveOverlayToCleanup?.remove();
+        diveOverlayToCleanup = null;
+        const vidRes = await playMobilePortraitVideo(unifiedMuted, () => void beginSilentWorldPrep(false));
         if (vidRes.outcome === 'closed') {
-          try { preparedWorld?.dispose?.(); } catch {}
-          preparedWorld = null;
+          activeSessionToken++;
+          disposeAbandoned();
           restorePortfolio({ blink: true, focusTrigger: true, secretSeen: false });
           return;
         }
       }
     } else {
       stopHeartbeat();
+      // Reduced-motion path: quiet garden-petal crossfade veil with Exit button while preparing real first frame
+      const rmWrap = document.createElement('div');
+      rmWrap.style.cssText = `position:fixed;inset:0;z-index:9550;background:#1b1f15 url("${GARDEN_PREVIEW_STILL}") center/cover no-repeat;display:flex;align-items:flex-start;justify-content:flex-end;padding:18px;`;
+      const rmExit = document.createElement('button');
+      rmExit.type = 'button';
+      rmExit.textContent = 'Exit ×';
+      rmExit.style.cssText = 'height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(246,240,226,0.3);background:rgba(18,20,14,0.72);color:#f6f0e2;cursor:pointer;font-size:0.82rem;';
+      rmExit.addEventListener('click', () => {
+        activeSessionToken++;
+        rmWrap.remove();
+        disposeAbandoned();
+        restorePortfolio({ blink: false, focusTrigger: true, secretSeen: false });
+      });
+      rmWrap.appendChild(rmExit);
+      document.body.appendChild(rmWrap);
+      diveOverlayToCleanup = rmWrap;
     }
 
-    await beginSilentWorldPrep();
+    const prepOutcome = await beginSilentWorldPrep(false);
+    if (sessionToken !== activeSessionToken) {
+      diveOverlayToCleanup?.remove();
+      disposeAbandoned();
+      return;
+    }
 
-    if (fatalPrepError || !preparedWorld) {
-      showDreamFallback(fatalPrepError?.reason || 'renderer-init-error', fatalPrepError?.detail || '');
+    if (!prepOutcome || prepOutcome.failed || fatalPrepError || !preparedWorld) {
+      diveOverlayToCleanup?.remove();
+      showSingleFallback(fatalPrepError?.reason || 'renderer-init-error', fatalPrepError?.detail || '');
       return;
     }
 
     activeWorld = preparedWorld;
-    document.body.style.overflow = 'hidden';
     if (typeof activeWorld.setMuted === 'function') activeWorld.setMuted(readMutedPref());
     if (typeof activeWorld.presentWorld === 'function') activeWorld.presentWorld();
+
+    // Remove the entrance veil ONLY AFTER the 3D garden root is 100% opaque & first frame is live (zero homepage bleed-through!)
+    if (diveOverlayToCleanup) {
+      diveOverlayToCleanup.querySelector('[data-dive-status]')?.remove();
+      diveOverlayToCleanup.style.transition = 'opacity 0.34s ease';
+      diveOverlayToCleanup.style.opacity = '0';
+      diveOverlayToCleanup.style.pointerEvents = 'none';
+      const el = diveOverlayToCleanup;
+      window.setTimeout(() => el.remove(), 360);
+    }
   };
 
   trigger.addEventListener('click', (e) => {
     e.preventDefault();
-    void enterDreamWorld();
+    const hasCoords = typeof e.clientX === 'number' && (e.clientX > 0 || e.clientY > 0);
+    const coords = hasCoords ? { x: e.clientX, y: e.clientY } : getPupilCenter();
+    void enterDreamWorld(coords);
   });
 
   window.__BEYOND_THE_IRIS_TRIGGER__ = enterDreamWorld;

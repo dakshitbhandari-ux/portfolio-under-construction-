@@ -9,7 +9,6 @@
   color: #f6f0e2;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.65s ease;
   user-select: none;
   -webkit-user-select: none;
   overflow: hidden;
@@ -369,6 +368,40 @@
   background: rgba(233, 196, 106, 0.24);
   border-color: rgba(233, 196, 106, 0.62);
   color: #fff8e6;
+}
+
+.fg-sens-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.fg-sens-head .fg-drawer__label {
+  margin-bottom: 0;
+}
+
+.fg-sens-val {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  color: #e9c46a;
+}
+
+.fg-sens-range {
+  width: 100%;
+  accent-color: #e9c46a;
+  cursor: pointer;
+}
+
+.fg-root.is-hud-hidden .fg-hud,
+.fg-root.is-hud-hidden .fg-reticle,
+.fg-root.is-hud-hidden .fg-whisper,
+.fg-root.is-hud-hidden .fg-interact,
+.fg-root.is-hud-hidden .fg-controls-hint,
+.fg-root.is-hud-hidden .fg-ride-bar,
+.fg-root.is-hud-hidden .fg-drawer,
+.fg-root.is-hud-hidden .fg-touch {
+  display: none !important;
 }
 
 .fg-drawer__foot {

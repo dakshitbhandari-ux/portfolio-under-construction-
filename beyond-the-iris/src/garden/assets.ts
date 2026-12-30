@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
-import type { ValleyData } from './constants';
+import type { KumaonExtrasData, ValleyData } from './constants';
 import { ValleyTerrain } from './terrain';
 
 export interface PBRMapSet {
@@ -18,6 +18,7 @@ export interface TulipPrototypes {
 
 export interface GardenAssets {
   terrain: ValleyTerrain;
+  extras: KumaonExtrasData;
   tulips: TulipPrototypes;
   envTexture: THREE.Texture | null;
   pbr: {
@@ -33,7 +34,14 @@ export interface GardenAssets {
     fern: THREE.Group | null;
     shrub: THREE.Group | null;
     rockSet: THREE.Group | null;
+    touringBicycle: THREE.Group | null;
+    anemonesAndLamps: THREE.Group | null;
   };
+  loadLandmarkModel: (
+    name: 'fawn-and-butterfly.glb' | 'foxglove-cottage.glb' | 'koi-pond.glb' | 'memory-oak.glb' | 'iris-sculpture.glb',
+    immediate?: boolean
+  ) => Promise<THREE.Group | null>;
+  unlockLandmarkStreaming: () => void;
   proceduralTex: {
     oakSpray: THREE.CanvasTexture;
     pineSpray: THREE.CanvasTexture;
@@ -371,15 +379,20 @@ export async function loadGardenAssets(
   };
 
   onProgress?.(0.06, 'Reading valley elevation…');
-  const [dataRes, hRes] = await Promise.all([
+  const [dataRes, hRes, extRes] = await Promise.all([
     fetch(`${root}/valley-data.json`),
     fetch(`${root}/valley-heightmap.bin`),
+    fetch(`${root}/kumaon-extras.json`).catch(() => null),
   ]);
   if (!dataRes.ok || !hRes.ok) {
     throw new Error('Failed to load Forgotten Garden valley data');
   }
   const valleyData = (await dataRes.json()) as ValleyData;
   const heightBytes = await hRes.arrayBuffer();
+  const extras: KumaonExtrasData =
+    extRes && extRes.ok
+      ? ((await extRes.json()) as KumaonExtrasData)
+      : { walkSpeedMps: 1.3, fullWalkM: 396.2, anemones: [], lamps: [], obstacles: [] };
   const terrain = new ValleyTerrain(valleyData, heightBytes);
 
   const tl = new THREE.TextureLoader();
@@ -494,19 +507,25 @@ export async function loadGardenAssets(
     }
   });
 
-  // Load optional CC0 glTF scatter props (non-fatal if slow/missing)
+  // Load optional CC0 & authored glTF props (tracks all GPU resources for clean disposal!)
   onProgress?.(0.78, 'Gathering ferns & mossy stones…');
-  const loadOptGltf = async (rel: string): Promise<THREE.Group | null> => {
+  let disposed = false;
+  const loadTrackedGltf = async (fullUrl: string): Promise<THREE.Group | null> => {
     try {
-      const gltf = await gltfLoader.loadAsync(`${root}/cc0/${rel}`);
+      const gltf = await gltfLoader.loadAsync(fullUrl);
       gltf.scene.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
           const m = child as THREE.Mesh;
           geometries.push(m.geometry);
+          const hasVertexColors = Boolean(m.geometry.attributes.color);
           const ms = Array.isArray(m.material) ? m.material : [m.material];
           ms.forEach((mat) => {
             materials.push(mat);
             const std = mat as THREE.MeshStandardMaterial;
+            if (hasVertexColors) {
+              std.vertexColors = true;
+              std.needsUpdate = true;
+            }
             if (std.map) {
               std.map.anisotropy = 4;
               textures.push(std.map);
@@ -518,17 +537,65 @@ export async function loadGardenAssets(
           });
         }
       });
+      if (disposed) {
+        geometries.forEach((g) => g.dispose());
+        materials.forEach((m) => m.dispose());
+        textures.forEach((t) => t.dispose());
+        return null;
+      }
       return gltf.scene;
     } catch {
       return null;
     }
   };
 
-  const [fern, shrub, rockSet] = await Promise.all([
-    loadOptGltf('fern_02/fern_02_1k.gltf'),
-    loadOptGltf('shrub_03/shrub_03_1k.gltf'),
-    loadOptGltf('rock_moss_set_01/rock_moss_set_01_1k.gltf'),
+  const [fern, shrub, rockSet, touringBicycle, anemonesAndLamps] = await Promise.all([
+    loadTrackedGltf(`${root}/cc0/fern_02/fern_02_1k.gltf`),
+    loadTrackedGltf(`${root}/cc0/shrub_03/shrub_03_1k.gltf`),
+    loadTrackedGltf(`${root}/cc0/rock_moss_set_01/rock_moss_set_01_1k.gltf`),
+    loadTrackedGltf(`${root}/models/touring-bicycle.glb`),
+    loadTrackedGltf(`${root}/models/anemones-and-lamps.glb`),
   ]);
+
+  let stage2Unlocked = false;
+  let unlockStage2Resolve!: () => void;
+  const stage2Gate = new Promise<void>((r) => {
+    unlockStage2Resolve = () => {
+      if (!stage2Unlocked) {
+        stage2Unlocked = true;
+        r();
+      }
+    };
+  });
+  const stage2DelayMs: Record<string, number> = {
+    'fawn-and-butterfly.glb': 120,
+    'foxglove-cottage.glb': 520,
+    'koi-pond.glb': 950,
+    'memory-oak.glb': 1400,
+    'iris-sculpture.glb': 1850,
+  };
+
+  const landmarkCache = new Map<string, Promise<THREE.Group | null>>();
+  const loadLandmarkModel: GardenAssets['loadLandmarkModel'] = (name, immediate = false) => {
+    if (immediate) unlockStage2Resolve();
+    let p = landmarkCache.get(name);
+    if (!p) {
+      p = (async () => {
+        if (!stage2Unlocked) {
+          await stage2Gate;
+          if (disposed) return null;
+          const waitMs = stage2DelayMs[name] ?? 200;
+          if (!immediate && waitMs > 0) {
+            await new Promise<void>((r) => window.setTimeout(r, waitMs));
+          }
+        }
+        if (disposed) return null;
+        return loadTrackedGltf(`${root}/models/${name}`);
+      })();
+      landmarkCache.set(name, p);
+    }
+    return p;
+  };
 
   const yieldFrame = () => new Promise<void>((r) => window.setTimeout(r, 0));
   await yieldFrame();
@@ -559,12 +626,16 @@ export async function loadGardenAssets(
 
   return {
     terrain,
+    extras,
     tulips: { meshes: tulipMeshes, byGroup },
     envTexture,
     pbr: { forestFloor, forestLeaves, oakBark, weatheredPlanks, moss, darkRock, stoneWall },
-    models: { fern, shrub, rockSet },
+    models: { fern, shrub, rockSet, touringBicycle, anemonesAndLamps },
+    loadLandmarkModel,
+    unlockLandmarkStreaming: () => unlockStage2Resolve(),
     proceduralTex,
     dispose: () => {
+      disposed = true;
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());

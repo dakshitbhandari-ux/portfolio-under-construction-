@@ -19,10 +19,12 @@ function makeRng(seedStart: number) {
 }
 
 /**
- * 02 — WHISPERING FOREST (around [-41, y, 9])
- * Hidden mossy clearing west of the trail, fallen mossy logs, buried boulders, ferns,
- * sunlit canopy dust motes strictly inside light shafts, soaring distant birds,
- * and an ethereal white deer that quietly watches and steps softly back into the trunks.
+ * 02 — BUTTERFLY CLEARING & WHISPERING FOREST (fawn encounter at [-36.82, y, 6.25])
+ * Primary encounter: spotted chestnut fawn (parts/Fawn-and-Butterfly.glb) grounded in a sunlit
+ * canopy break surrounded by 252 wild wood anemones, lush grass tufts, moss, fallen logs,
+ * and a cream butterfly hovering above its nose — rigged via vertex deformation for subtle
+ * anatomically believable head/neck tilt, ear twitches, and ribcage breathing!
+ * Secondary distant optional sighting: quiet white stag deep among the western trees [-53.8, -5.4].
  */
 export function buildForest(
   assets: GardenAssets,
@@ -37,7 +39,164 @@ export function buildForest(
   const trG = <T extends THREE.BufferGeometry>(g: T): T => { geos.push(g); return g; };
   const trM = <T extends THREE.Material>(m: T): T => { mats.push(m); return m; };
 
-  const clearingCenter = new THREE.Vector3(-47.2, assets.terrain.getHeight(-47.2, 5.5), 5.5);
+  const fawnX = -36.82;
+  const fawnZ = 6.25;
+  const fawnY = assets.terrain.getHeight(fawnX, fawnZ);
+  const clearingCenter = new THREE.Vector3(fawnX, fawnY, fawnZ);
+
+  // 1. Spotted Chestnut Fawn + Hovering Butterfly (streamed from parts/Fawn-and-Butterfly.glb)
+  const fawnAnchor = new THREE.Group();
+  fawnAnchor.position.set(fawnX, fawnY - 0.012, fawnZ); // ground hooves firmly into moss!
+  group.add(fawnAnchor);
+
+  let fawnButterflyObj: THREE.Object3D | null = null;
+  let fawnButterflyBaseY = 1.226;
+  let fawnButterflyBaseScaleY = 1.84;
+
+  // Apply anatomically grounded vertex animation (hooves y<0.48 locked; chest breathes; neck/head tilt; ears flick!)
+  const injectFawnLifeShader = (mat: THREE.Material) => {
+    const cloned = mat.clone();
+    mats.push(cloned);
+    cloned.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = shared.uTime;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace(
+          '#include <begin_vertex>',
+          /* glsl */ `
+          #include <begin_vertex>
+          // Subtle ribcage breathing (y in 0.45..0.68, hooves y < 0.44 stay 100% locked to ground!)
+          float breathMask = smoothstep(0.42, 0.56, transformed.y) * smoothstep(0.76, 0.58, transformed.y);
+          float breath = sin(uTime * 1.55) * 0.006 * breathMask;
+          transformed.z += sign(transformed.z + 0.0001) * breath;
+          transformed.y += breath * 0.4;
+
+          // Smooth neck & head articulation around base-of-neck pivot (0.15, 0.63, 0.0)
+          // Shared identically across fawn body, brown eyes & catchlights so eyes never drift!
+          float neckW = smoothstep(0.60, 0.84, transformed.y) * smoothstep(-0.02, 0.22, transformed.x);
+          if (neckW > 0.001) {
+            vec3 pivot = vec3(0.15, 0.63, 0.0);
+            vec3 rel = transformed - pivot;
+            // Gentle curious upward nod toward butterfly + subtle side-to-side listening tilt
+            float nod = (sin(uTime * 0.92) * 0.045 + sin(uTime * 2.1) * 0.012) * neckW;
+            float yawTilt = sin(uTime * 0.58 + 0.7) * 0.055 * neckW;
+            float cn = cos(nod), sn = sin(nod);
+            rel = vec3(rel.x * cn - rel.y * sn, rel.x * sn + rel.y * cn, rel.z);
+            float cy = cos(yawTilt), sy = sin(yawTilt);
+            rel = vec3(rel.x * cy + rel.z * sy, rel.y, -rel.x * sy + rel.z * cy);
+            transformed = pivot + rel;
+          }
+
+          // Independent delicate ear flicks on outer ear pinnae (y > 0.88, x < 0.27, |z| > 0.055)
+          float earW = smoothstep(0.87, 0.98, transformed.y) * smoothstep(0.28, 0.16, transformed.x) * smoothstep(0.045, 0.10, abs(transformed.z));
+          if (earW > 0.001) {
+            float side = sign(transformed.z);
+            float pulse = pow(max(0.0, sin(uTime * 1.35 + side * 1.7)), 10.0);
+            transformed.x -= pulse * 0.028 * earW;
+            transformed.z += side * pulse * 0.016 * earW;
+          }
+          `
+        );
+    };
+    cloned.customProgramCacheKey = () => `fawn-life-${cloned.uuid.slice(0, 6)}`;
+    return cloned;
+  };
+
+  void assets.loadLandmarkModel('fawn-and-butterfly.glb').then((fawnScene) => {
+    if (!fawnScene) return;
+    const instance = fawnScene.clone(true);
+    instance.traverse((ch) => {
+      if ((ch as THREE.Mesh).isMesh) {
+        const m = ch as THREE.Mesh;
+        m.castShadow = !isLowQuality;
+        m.receiveShadow = true;
+        if (m.name.toLowerCase().includes('butterfly') || m.parent?.name.toLowerCase().includes('butterfly')) {
+          fawnButterflyObj = m;
+          fawnButterflyBaseY = m.position.y || 1.226;
+          fawnButterflyBaseScaleY = m.scale.y || 1.84;
+        } else if (!Array.isArray(m.material)) {
+          m.material = injectFawnLifeShader(m.material);
+        }
+      }
+    });
+    fawnAnchor.add(instance);
+  });
+
+  // 2. Surround the Fawn with 252 authored Wood Anemones (cream, blush, pale lavender) + lush meadow grass & moss!
+  if (assets.models.anemonesAndLamps && assets.extras.anemones.length > 0) {
+    const anemoneVariants: Array<{ geo: THREE.BufferGeometry; mat: THREE.Material } | null> = [null, null, null];
+    assets.models.anemonesAndLamps.traverse((ch) => {
+      if ((ch as THREE.Mesh).isMesh) {
+        const m = ch as THREE.Mesh;
+        if (m.name.includes('fff8cc')) anemoneVariants[0] = { geo: m.geometry, mat: m.material as THREE.Material };
+        else if (m.name.includes('ffcfce')) anemoneVariants[1] = { geo: m.geometry, mat: m.material as THREE.Material };
+        else if (m.name.includes('a9a3ee')) anemoneVariants[2] = { geo: m.geometry, mat: m.material as THREE.Material };
+      }
+    });
+    const buckets: Array<Array<[number, number, number, number, number, number]>> = [[], [], []];
+    for (const [v, ax, ay, az, qy, qw, sc] of assets.extras.anemones) {
+      if (buckets[v]) buckets[v].push([ax, ay, az, qy, qw, sc]);
+    }
+    const aDummy = new THREE.Object3D();
+    buckets.forEach((arr, vi) => {
+      const proto = anemoneVariants[vi];
+      if (!proto || arr.length === 0) return;
+      const inst = new THREE.InstancedMesh(proto.geo, proto.mat, arr.length);
+      arr.forEach(([ax, _ay, az, qy, qw, sc], idx) => {
+        aDummy.position.set(ax, assets.terrain.getHeight(ax, az) - 0.015, az);
+        aDummy.quaternion.set(0, qy, 0, qw);
+        aDummy.scale.setScalar(sc);
+        aDummy.updateMatrix();
+        inst.setMatrixAt(idx, aDummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      inst.receiveShadow = true;
+      group.add(inst);
+    });
+  }
+
+  // Dense lush woodland grass tufts & fallen autumn leaves carpeting Butterfly Clearing around the fawn
+  const clearGrassGeo = trG(new THREE.BufferGeometry());
+  {
+    const pos: number[] = [];
+    const col: number[] = [];
+    const blades = [
+      { a: 0.0, h: 0.32, l: 0.08, w: 0.024 },
+      { a: 2.1, h: 0.27, l: 0.07, w: 0.020 },
+      { a: 4.2, h: 0.30, l: 0.09, w: 0.022 },
+    ];
+    for (const b of blades) {
+      const ca = Math.cos(b.a), sa = Math.sin(b.a);
+      pos.push(-sa * b.w, 0, ca * b.w, sa * b.w, 0, -ca * b.w, ca * b.l, b.h, sa * b.l);
+      col.push(0.10, 0.16, 0.05, 0.10, 0.16, 0.05, 0.28, 0.42, 0.13);
+    }
+    clearGrassGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    clearGrassGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    clearGrassGeo.computeVertexNormals();
+  }
+  const clearGrassMat = trM(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.68, side: THREE.DoubleSide }));
+  const cgCount = isLowQuality ? 420 : 1100;
+  const cgInst = new THREE.InstancedMesh(clearGrassGeo, clearGrassMat, cgCount);
+  const cgDm = new THREE.Object3D();
+  for (let i = 0; i < cgCount; i++) {
+    const a = rng() * Math.PI * 2;
+    const r = Math.pow(rng(), 0.62) * 7.8;
+    const gx = fawnX + Math.cos(a) * r;
+    const gz = fawnZ + Math.sin(a) * r;
+    if (assets.terrain.getTrailDistance(gx, gz) < 1.25) {
+      cgDm.scale.setScalar(0);
+    } else {
+      cgDm.position.set(gx, assets.terrain.getHeight(gx, gz) - 0.02, gz);
+      cgDm.rotation.set((rng() - 0.5) * 0.2, rng() * Math.PI * 2, (rng() - 0.5) * 0.2);
+      const sc = 0.8 + rng() * 0.85;
+      cgDm.scale.set(sc, sc * (0.8 + rng() * 0.5), sc);
+    }
+    cgDm.updateMatrix();
+    cgInst.setMatrixAt(i, cgDm.matrix);
+  }
+  cgInst.instanceMatrix.needsUpdate = true;
+  cgInst.receiveShadow = true;
+  group.add(cgInst);
 
   // Mossy fallen logs & bark texture
   const barkMat = trM(new THREE.MeshStandardMaterial({
@@ -212,9 +371,9 @@ export function buildForest(
     `,
   }));
   [
-    { x: -46.8, z: 5.2, ry: 0.4 },
-    { x: -42.5, z: 10.5, ry: -0.2 },
-    { x: -49.0, z: 3.0, ry: 0.15 },
+    { x: -36.8, z: 6.2, ry: 0.35 },
+    { x: -38.8, z: 7.8, ry: -0.2 },
+    { x: -35.2, z: 4.8, ry: 0.15 },
   ].forEach((sc) => {
     const s = new THREE.Mesh(shaftGeo, shaftMat);
     s.position.set(sc.x, assets.terrain.getHeight(sc.x, sc.z) + 5.8, sc.z);
@@ -378,10 +537,11 @@ export function buildForest(
   makeLeg(-0.34, 0.11, true);
   makeLeg(-0.34, -0.11, true);
 
-  const deerStart = new THREE.Vector3(-48.6, assets.terrain.getHeight(-48.6, 3.6), 3.6);
-  const deerRetreat = new THREE.Vector3(-55.8, assets.terrain.getHeight(-55.8, -1.8), -1.8);
+  // Distant optional sighting: White Stag reserved quietly deep in the north-western pines [-54.2, -18.5] (never behind the fawn!)
+  const deerStart = new THREE.Vector3(-54.2, assets.terrain.getHeight(-54.2, -18.5), -18.5);
+  const deerRetreat = new THREE.Vector3(-57.8, assets.terrain.getHeight(-57.8, -23.0), -23.0);
   deerGroup.position.copy(deerStart);
-  deerGroup.rotation.y = -0.35;
+  deerGroup.rotation.y = -0.22;
   group.add(deerGroup);
 
   // Occasional soaring birds circling gently high above the valley
@@ -408,6 +568,13 @@ export function buildForest(
   let retreatProgress = 0;
 
   const update = (t: number, dt: number, playerPos: THREE.Vector3) => {
+    // Animate hovering ivory butterfly above the spotted fawn's nose!
+    if (fawnButterflyObj) {
+      fawnButterflyObj.position.y = fawnButterflyBaseY + Math.sin(t * 2.4) * 0.032;
+      fawnButterflyObj.rotation.z = Math.sin(t * 6.5) * 0.18;
+      fawnButterflyObj.scale.y = fawnButterflyBaseScaleY * (0.82 + 0.26 * Math.sin(t * 13.5));
+    }
+
     // Dust motes gently drifting inside clearing light shafts
     const pArr = moteGeo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < moteCount; i++) {

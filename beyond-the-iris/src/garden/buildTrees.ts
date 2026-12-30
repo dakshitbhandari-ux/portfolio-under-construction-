@@ -69,14 +69,14 @@ export function buildHeroOakTree(
   const barkMat = new THREE.MeshStandardMaterial({
     map: assets.pbr.oakBark.map,
     normalMap: assets.pbr.oakBark.normalMap,
-    normalScale: new THREE.Vector2(1.4, 1.4),
+    normalScale: new THREE.Vector2(1.35, 1.35),
     roughnessMap: assets.pbr.oakBark.roughnessMap,
     aoMap: assets.pbr.oakBark.aoMap,
-    aoMapIntensity: 0.7,
-    color: 0x3b3126,
-    roughness: 0.94,
+    aoMapIntensity: 0.55,
+    color: 0x6c5b49,
+    roughness: 0.9,
     metalness: 0.0,
-    envMapIntensity: 0.14,
+    envMapIntensity: 0.32,
   });
   mats.push(barkMat);
 
@@ -202,12 +202,12 @@ export function buildValleyForest(
   const barkMat = new THREE.MeshStandardMaterial({
     map: assets.pbr.oakBark.map,
     normalMap: assets.pbr.oakBark.normalMap,
-    normalScale: new THREE.Vector2(1.1, 1.1),
+    normalScale: new THREE.Vector2(1.15, 1.15),
     roughnessMap: assets.pbr.oakBark.roughnessMap,
-    color: 0x5c5042,
-    roughness: 0.94,
+    color: 0x73624f,
+    roughness: 0.9,
     metalness: 0.0,
-    envMapIntensity: 0.2,
+    envMapIntensity: 0.34,
   });
   const oakCanopyMat = createFoliageCardMaterial(assets.proceduralTex.oakSpray, shared, 0x768952, 0.07);
   const pineCanopyMat = createFoliageCardMaterial(assets.proceduralTex.pineSpray, shared, 0x596d49, 0.055);

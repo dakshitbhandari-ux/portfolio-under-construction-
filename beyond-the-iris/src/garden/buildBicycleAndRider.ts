@@ -1,18 +1,21 @@
 import * as THREE from 'three';
+import type { GardenAssets } from './assets';
+import { GARDEN_SPAWN } from './constants';
 import type { ValleyTerrain } from './terrain';
 
 /**
- * Vintage commuter bicycle + articulated adult cyclist for the 6–8 second opening ride
- * AND the parked interactive bicycle beside the guardian oak at Waypoint 01.
+ * Vintage green touring bicycle + articulated adult cyclist for the 5.8-second opening ride
+ * AND the authored Touring-Bicycle.glb parked beside the right-hand guardian oak at [-12.08, y, 28.374].
  *
  * Strictly grounded:
- * - Wheel rotation angle = exact distance travelled / wheelRadius
- * - Hands planted on handlebars
- * - Feet attached to rotating crank pedals via 2-bone knee articulation
- * - Tires kiss exact ValleyTerrain elevation along Route.json's trail centreline
+ * - Wheel rotation angle = exact integrated distance travelled / wheelRadius
+ * - Both front and rear tires contact exact ValleyTerrain elevation (pitching naturally on slopes)
+ * - Relaxed shoulders, subtle pedalling sway, planted grip, backlit jacket silhouette
+ * - Rider framed slightly below centre with open sunlit tulip trail curving ahead (16:9, 16:10, portrait)
+ * - Controlled dismount behind/beside the dark oak trunk into GARDEN_SPAWN with horizon roll = 0
  */
 
-export const CYCLING_INTRO_DURATION = 7.4;
+export const CYCLING_INTRO_DURATION = 5.8;
 
 export interface CyclingRigHandles {
   riderRoot: THREE.Group;
@@ -63,24 +66,36 @@ function solveLegIK(
 
 export function createBicycleAndRider(
   scene: THREE.Scene,
-  terrain: ValleyTerrain
+  terrain: ValleyTerrain,
+  assets?: GardenAssets
 ): CyclingRigHandles {
   const geos: THREE.BufferGeometry[] = [];
   const mats: THREE.Material[] = [];
   const trG = <T extends THREE.BufferGeometry>(g: T): T => { geos.push(g); return g; };
   const trM = <T extends THREE.Material>(m: T): T => { mats.push(m); return m; };
 
-  // Warm nostalgic vintage commuter palette: forest-slate enamel frame, tan leather, brushed steel & brass bell
-  const frameMat = trM(new THREE.MeshStandardMaterial({ color: '#2b3d35', roughness: 0.42, metalness: 0.55, envMapIntensity: 0.55 }));
+  // Match Touring-Bicycle.glb palette: deep spruce-green enamel frame, aged bronze/steel, tan saddle, wicker flower basket & amber lamp!
+  const frameMat = trM(new THREE.MeshStandardMaterial({ color: '#1e5450', roughness: 0.38, metalness: 0.45, envMapIntensity: 0.6 }));
   const tireMat = trM(new THREE.MeshStandardMaterial({ color: '#1b1c1a', roughness: 0.92, metalness: 0.0, envMapIntensity: 0.15 }));
-  const rimMat = trM(new THREE.MeshStandardMaterial({ color: '#9aa09a', roughness: 0.3, metalness: 0.85, envMapIntensity: 0.7 }));
+  const rimMat = trM(new THREE.MeshStandardMaterial({ color: '#a2a7a0', roughness: 0.28, metalness: 0.85, envMapIntensity: 0.72 }));
   const spokeMat = trM(new THREE.MeshStandardMaterial({ color: '#b4b8b0', roughness: 0.38, metalness: 0.8 }));
-  const leatherMat = trM(new THREE.MeshStandardMaterial({ color: '#6b4228', roughness: 0.78, metalness: 0.0 }));
-  const brassMat = trM(new THREE.MeshStandardMaterial({ color: '#d4ab4e', roughness: 0.25, metalness: 0.92, envMapIntensity: 0.95 }));
-  const basketMat = trM(new THREE.MeshStandardMaterial({ color: '#8f6942', roughness: 0.9, metalness: 0.0 }));
+  const leatherMat = trM(new THREE.MeshStandardMaterial({ color: '#78482a', roughness: 0.74, metalness: 0.0 }));
+  const brassMat = trM(new THREE.MeshStandardMaterial({ color: '#d8ae52', roughness: 0.26, metalness: 0.9, envMapIntensity: 0.95 }));
+  const basketMat = trM(new THREE.MeshStandardMaterial({ color: '#9c7347', roughness: 0.88, metalness: 0.0 }));
 
-  // Rider wardrobe: warm nostalgic olive-brown wool jacket, dark denim, worn leather shoes
-  const jacketMat = trM(new THREE.MeshStandardMaterial({ color: '#4d3b2b', roughness: 0.94, metalness: 0.0 }));
+  // Rider wardrobe: warm backlit olive-umber wool jacket with subtle golden sun-rim wrap so silhouette reads clearly!
+  const jacketMat = trM(new THREE.MeshStandardMaterial({ color: '#4f3e2d', roughness: 0.9, metalness: 0.0 }));
+  jacketMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      /* glsl */ `
+      #include <emissivemap_fragment>
+      float jRim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.4);
+      totalEmissiveRadiance += vec3(0.42, 0.29, 0.14) * jRim * 0.62;
+      `
+    );
+  };
+  jacketMat.customProgramCacheKey = () => 'cyclist-backlit-jacket-v1';
   const scarfMat = trM(new THREE.MeshStandardMaterial({ color: '#a86b43', roughness: 0.95, metalness: 0.0 }));
   const pantsMat = trM(new THREE.MeshStandardMaterial({ color: '#283036', roughness: 0.96, metalness: 0.0 }));
   const skinMat = trM(new THREE.MeshStandardMaterial({ color: '#b88c6c', roughness: 0.86, metalness: 0.0 }));
@@ -117,7 +132,7 @@ export function createBicycleAndRider(
     return m;
   };
 
-  const buildBikeMesh = () => {
+  const buildBikeMesh = (includeKickstand = false) => {
     const bike = new THREE.Group();
     const rearW = buildWheel();
     rearW.position.set(0, wheelRadius, 0.54);
@@ -217,26 +232,48 @@ export function createBicycleAndRider(
     crankGroup.add(ring, armL, armR, pedalL, pedalR);
     bike.add(crankGroup);
 
-    // Kickstand
-    const stand = makeTube(new THREE.Vector3(-0.04, 0.28, 0.26), new THREE.Vector3(-0.22, 0.0, 0.34), 0.009, rimMat);
-    bike.add(stand);
+    // Kickstand (only on parked bicycle, never while actively cycling!)
+    if (includeKickstand) {
+      const stand = makeTube(new THREE.Vector3(-0.04, 0.28, 0.26), new THREE.Vector3(-0.22, 0.0, 0.34), 0.009, rimMat);
+      bike.add(stand);
+    }
 
     return { bike, rearW, frontW, crankGroup, bell, bb };
   };
 
-  // 1. Parked interactive bicycle resting right beside the guardian oak tree at Waypoint 01!
-  const parked = buildBikeMesh();
-  const parkedBike = parked.bike;
-  const pX = -6.58;
-  const pZ = 30.82;
+  // 1. Parked interactive green Touring-Bicycle.glb clearly visible beside the right-hand guardian oak [-11.65, y, 28.85] (views/Garden.jpg!)
+  const pX = -11.65;
+  const pZ = 28.85;
   const pY = terrain.getHeight(pX, pZ);
-  parkedBike.position.set(pX, pY, pZ);
-  parkedBike.rotation.set(0, 1.32, 0.11); // slight natural kickstand lean
+  const parkedBike = new THREE.Group();
+  let bellTargetObj: THREE.Object3D;
+  if (assets?.models.touringBicycle) {
+    const glbClone = assets.models.touringBicycle.clone(true);
+    glbClone.traverse((ch) => {
+      if ((ch as THREE.Mesh).isMesh) {
+        ch.castShadow = true;
+        ch.receiveShadow = true;
+      }
+    });
+    parkedBike.add(glbClone);
+    const extraBell = new THREE.Mesh(trG(new THREE.SphereGeometry(0.032, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62)), brassMat);
+    extraBell.position.set(-0.38, 1.04, 0.16);
+    parkedBike.add(extraBell);
+    bellTargetObj = extraBell;
+    parkedBike.position.set(pX, pY, pZ);
+    parkedBike.rotation.y = 0.28;
+  } else {
+    const fallbackParked = buildBikeMesh(true);
+    parkedBike.add(fallbackParked.bike);
+    bellTargetObj = fallbackParked.bell;
+    parkedBike.position.set(pX, pY, pZ);
+    parkedBike.rotation.set(0, 1.32, 0.09);
+  }
   scene.add(parkedBike);
 
-  // 2. Animated cyclist rig for the 6–8 second opening ride along Route.json's trail
+  // 2. Animated cyclist rig for the 5.8-second opening ride along Route.json's trail
   const riderRoot = new THREE.Group();
-  const moving = buildBikeMesh();
+  const moving = buildBikeMesh(false);
   riderRoot.add(moving.bike);
 
   // Rider torso + head + scarf trailing softly in wind + hands fixed on handlebars!
@@ -333,12 +370,19 @@ export function createBicycleAndRider(
   scene.add(riderRoot);
   riderRoot.visible = false;
 
-  // Author smooth cycling path leading RIGHT along the tulip garden trail into Waypoint 01 [-9, y, 32]!
-  // Route.json runs clockwise from [-9, 32] toward [-41, 9], so arriving from southeast [loop u: 0.90 -> 1.00]
-  // brings the cyclist gently past the glowing tulip garden up to the guardian oak tree!
-  const rideStartU = 0.895;
-  const rideEndU = 0.996;
-  const totalApproxDist = (rideEndU - rideStartU) * terrain.data.fullWalkM; // ~40m in 7.4s (~5.4 m/s -> crisp gentle cruise!)
+  // Shortened 5.8s cruise (~24.2m -> natural 4.17 m/s pace!) arriving right alongside the parked bike & guardian oak!
+  const rideStartU = 0.942;
+  const rideEndU = 1.003;
+  // Pre-integrate exact arc-length lookup table along the ride spline so wheel rotation equals TRUE travelled distance!
+  const arcSamples = 96;
+  const arcCum = new Float32Array(arcSamples + 1);
+  let prevSample = terrain.getPointAlongLoop(rideStartU);
+  for (let i = 1; i <= arcSamples; i++) {
+    const u = rideStartU + (rideEndU - rideStartU) * (i / arcSamples);
+    const cur = terrain.getPointAlongLoop(u);
+    arcCum[i] = arcCum[i - 1] + Math.hypot(cur.x - prevSample.x, cur.y - prevSample.y, cur.z - prevSample.z);
+    prevSample = cur;
+  }
 
   const hipL = new THREE.Vector3(-0.095, 1.02, 0.25);
   const hipR = new THREE.Vector3(0.095, 1.02, 0.25);
@@ -352,26 +396,46 @@ export function createBicycleAndRider(
 
   const applyRideFrame = (sec: number, camera: THREE.PerspectiveCamera) => {
     const p = clamp01(sec / CYCLING_INTRO_DURATION);
-    // Gentle deceleration as cyclist arrives beside the garden oak tree
-    const eased = 1 - Math.pow(1 - p, 1.35);
+    // Smooth cruise with gentle coasting deceleration into the garden trailhead
+    const eased = 1 - Math.pow(1 - p, 1.42);
     const u = rideStartU + (rideEndU - rideStartU) * eased;
     const pt = terrain.getPointAlongLoop(u);
 
-    riderRoot.position.set(pt.x, pt.y, pt.z);
-    // Bike local -Z is FORWARD -> yaw faces along trail tangent (pt.tx, pt.tz)
-    const yaw = Math.atan2(-pt.tx, -pt.tz);
-    const sway = Math.sin(eased * Math.PI * 10) * 0.025 * (1 - smoothstep(0.78, 1.0, p));
-    riderRoot.rotation.set(0, yaw, sway);
+    // Exact ground contact under BOTH front (-0.54m) and rear (+0.54m) wheels!
+    const frontWX = pt.x + pt.tx * 0.54;
+    const frontWZ = pt.z + pt.tz * 0.54;
+    const rearWX = pt.x - pt.tx * 0.54;
+    const rearWZ = pt.z - pt.tz * 0.54;
+    const frontY = terrain.getHeight(frontWX, frontWZ);
+    const rearY = terrain.getHeight(rearWX, rearWZ);
+    const centerGroundY = (frontY + rearY) * 0.5;
+    const slopePitch = Math.atan2(frontY - rearY, 1.08);
 
-    // Wheel & crank rotation STRICTLY coupled to distance travelled!
-    const dist = eased * totalApproxDist;
-    const wheelAng = dist / wheelRadius;
+    // Controlled dismount: in the last 1.0s, cyclist pulls gently right toward the dark oak trunk & parked bike [-12.08, 28.374]
+    // while the camera glides smoothly up the open trail into GARDEN_SPAWN (so rider swaps cleanly out of sight!)
+    const dismount = smoothstep(0.76, 1.0, p);
+    const pullRightX = THREE.MathUtils.lerp(pt.x, pX + 0.2, dismount * 0.65);
+    const pullRightZ = THREE.MathUtils.lerp(pt.z, pZ + 0.35, dismount * 0.65);
+    const riderY = THREE.MathUtils.lerp(centerGroundY, terrain.getHeight(pullRightX, pullRightZ), dismount * 0.65);
+    riderRoot.position.set(pullRightX, riderY, pullRightZ);
+
+    const yaw = Math.atan2(-pt.tx, -pt.tz);
+    const cadenceFade = 1 - smoothstep(0.72, 0.98, p);
+    const sway = Math.sin(eased * Math.PI * 8.5) * 0.022 * cadenceFade;
+    riderRoot.rotation.set(slopePitch, yaw, sway, 'YXZ');
+
+    // Exact arc-length travelled distance drives wheel & crank rotation!
+    const fIdx = eased * arcSamples;
+    const i0 = Math.min(arcSamples - 1, Math.floor(fIdx));
+    const frac = fIdx - i0;
+    const exactDist = arcCum[i0] + (arcCum[i0 + 1] - arcCum[i0]) * frac;
+    const wheelAng = exactDist / wheelRadius;
     moving.rearW.rotation.z = wheelAng;
     moving.frontW.rotation.z = wheelAng;
     const crankAng = wheelAng * 0.42;
     moving.crankGroup.rotation.x = crankAng;
 
-    // 2-bone IK feet follow spinning pedals exactly
+    // 2-bone IK feet follow spinning pedals strictly
     const cr = 0.17;
     ankleL.set(-0.115, bbPos.y - Math.cos(crankAng) * cr, bbPos.z + Math.sin(crankAng) * cr);
     ankleR.set(0.115, bbPos.y + Math.cos(crankAng) * cr, bbPos.z - Math.sin(crankAng) * cr);
@@ -384,37 +448,51 @@ export function createBicycleAndRider(
     shoeL.position.copy(ankleL).add(new THREE.Vector3(0, 0.02, -0.04));
     shoeR.position.copy(ankleR).add(new THREE.Vector3(0, 0.02, -0.04));
 
-    // Scarf & subtle breathing motion (keep torso tilt stable so hands stay firmly locked on grips!)
-    scarfTail.rotation.x = 1.02 + Math.sin(sec * 7.2) * 0.14 * (1 - p * 0.55);
-    scarfTail.rotation.z = Math.sin(sec * 5.0) * 0.18;
-    torsoPivot.rotation.x = 0.42;
+    // Relaxed natural upper-body breathing & shoulder micro-rocking (hands remain planted on grips)
+    scarfTail.rotation.x = 1.02 + Math.sin(sec * 6.8) * 0.13 * (1 - p * 0.55);
+    scarfTail.rotation.z = Math.sin(sec * 4.6) * 0.16;
+    torsoPivot.rotation.x = 0.39 + Math.sin(crankAng * 2.0) * 0.012 * cadenceFade;
+    torsoPivot.rotation.z = Math.sin(crankAng) * 0.018 * cadenceFade;
+    head.rotation.y = Math.sin(sec * 0.9) * 0.06 * cadenceFade;
 
-    // Natural trailing behind-the-cyclist cinematic camera!
-    const behind = smoothstep(0.0, 0.85, p);
-    const camBack = 3.8 - behind * 0.8;
-    const camRight = Math.sin(p * Math.PI) * 0.55;
+    // Controlled visibility swap when camera looks past the rider into GARDEN_SPAWN
+    const swapParked = p >= 0.91;
+    riderRoot.visible = !swapParked;
+    parkedBike.visible = swapParked;
+
+    // Frame rider slightly below centre with open sunlit trail curving ahead (aspect-aware for 16:9, 16:10 & portrait!)
+    const isPortrait = camera.aspect < 0.95;
+    const behind = smoothstep(0.0, 0.82, p);
+    const camBack = (isPortrait ? 4.35 : 3.55) - behind * 0.72;
+    const camRight = Math.sin(p * Math.PI) * (isPortrait ? 0.28 : 0.44);
     const rightX = -pt.tz;
     const rightZ = pt.tx;
     const cx = pt.x - pt.tx * camBack + rightX * camRight;
     const cz = pt.z - pt.tz * camBack + rightZ * camRight;
-    const cy = terrain.getHeight(cx, cz) + 1.56 - behind * 0.08;
+    const cy = terrain.getHeight(cx, cz) + 1.66 - behind * 0.06;
 
-    // Seamless arrival blend into exact GARDEN_SPAWN [-9, 1.6+y, 32], yaw = 1.04, pitch = -0.04 (zero camera snap!)
-    const cutMix = smoothstep(0.82, 1.0, p);
-    const spawnY = terrain.getHeight(-9.0, 32.0) + 1.6;
+    const cutMix = smoothstep(0.76, 1.0, p);
+    const spawnY = terrain.getHeight(GARDEN_SPAWN.x, GARDEN_SPAWN.z) + 1.6;
     camera.position.set(
-      THREE.MathUtils.lerp(cx, -9.0, cutMix),
+      THREE.MathUtils.lerp(cx, GARDEN_SPAWN.x, cutMix),
       THREE.MathUtils.lerp(cy, spawnY, cutMix),
-      THREE.MathUtils.lerp(cz, 32.0, cutMix)
+      THREE.MathUtils.lerp(cz, GARDEN_SPAWN.z, cutMix)
     );
-    const spawnTargetX = -9.0 - Math.sin(1.04) * Math.cos(-0.04) * 4.0;
-    const spawnTargetY = spawnY + Math.sin(-0.04) * 4.0;
-    const spawnTargetZ = 32.0 - Math.cos(1.04) * Math.cos(-0.04) * 4.0;
-    const lookX = THREE.MathUtils.lerp(pt.x + pt.tx * 2.2, spawnTargetX, cutMix);
-    const lookZ = THREE.MathUtils.lerp(pt.z + pt.tz * 2.2, spawnTargetZ, cutMix);
-    const lookY = THREE.MathUtils.lerp(pt.y + 1.15, spawnTargetY, cutMix);
+
+    // Look slightly above rider's shoulders (pt.y + 1.48) so rider sits comfortably below screen centre with open trail ahead!
+    const spawnTargetX = GARDEN_SPAWN.x - Math.sin(GARDEN_SPAWN.yaw) * Math.cos(GARDEN_SPAWN.pitch) * 6.0;
+    const spawnTargetY = spawnY + Math.sin(GARDEN_SPAWN.pitch) * 6.0;
+    const spawnTargetZ = GARDEN_SPAWN.z - Math.cos(GARDEN_SPAWN.yaw) * Math.cos(GARDEN_SPAWN.pitch) * 6.0;
+    const lookX = THREE.MathUtils.lerp(pt.x + pt.tx * 4.2, spawnTargetX, cutMix);
+    const lookZ = THREE.MathUtils.lerp(pt.z + pt.tz * 4.2, spawnTargetZ, cutMix);
+    const lookY = THREE.MathUtils.lerp(pt.y + 1.52, spawnTargetY, cutMix);
+    camera.up.set(0, 1, 0); // keep horizon roll strictly zero!
     camera.lookAt(lookX, lookY, lookZ);
-    camera.fov = THREE.MathUtils.lerp(50, 56, cutMix);
+    camera.rotation.z = 0;
+
+    const rideStartFov = isPortrait ? 64 : 51;
+    const walkFov = isPortrait ? 66 : 56;
+    camera.fov = THREE.MathUtils.lerp(rideStartFov, walkFov, cutMix);
     camera.updateProjectionMatrix();
   };
 
@@ -433,9 +511,9 @@ export function createBicycleAndRider(
     updateParked: (t: number, dt: number) => {
       if (bellRingTimer > 0) {
         bellRingTimer = Math.max(0, bellRingTimer - dt);
-        parked.bell.position.y = 1.02 + Math.sin(t * 60) * 0.008 * (bellRingTimer / 0.55);
+        bellTargetObj.position.y = 1.04 + Math.sin(t * 60) * 0.01 * (bellRingTimer / 0.55);
       } else {
-        parked.bell.position.y = 1.02;
+        bellTargetObj.position.y = 1.04;
       }
     },
     dispose: () => {

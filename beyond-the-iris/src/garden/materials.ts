@@ -21,13 +21,10 @@ export function createSharedUniforms(): GardenSharedUniforms {
 }
 
 /**
- * Photographic Tulip / Spear Leaf / Star Flower material matched directly to
- * Photographic-views/01-Front-South.png:
- * - Deep moody woodland shadow pockets around outer edges and lower foreground row
- * - Radiant HDR backlit peach-gold/butter-gold subsurface glow inside sunlit canopy pools
- *   (drives REAL selective UnrealBloomPass + Pro-Mist halation!)
- * - Crisp wet-dew specular sun ribbons along spear leaves & sparkling white star flowers
- * - Individual wind sway pinned at stem base + gentle player parting
+ * Natural Kumaon Tulip / Spear Leaf / Starflower PBR material:
+ * - Translucent sunlit petals transmit warm late-afternoon light while shaded petals remain deep & rich
+ * - Zero artificial neon blowouts (max HDR highlight strictly controlled so OutputPass + threshold 0.96 bloom stays natural)
+ * - Individual breeze sway pinned at stem base + gentle player parting
  */
 export function createTulipMaterial(
   shared: GardenSharedUniforms,
@@ -37,9 +34,9 @@ export function createTulipMaterial(
     color: 0xffffff,
     vertexColors: true,
     side: THREE.DoubleSide,
-    roughness: kind === 'petal' ? 0.48 : kind === 'star' ? 0.36 : 0.28,
+    roughness: kind === 'petal' ? 0.52 : kind === 'star' ? 0.44 : 0.46,
     metalness: 0.0,
-    envMapIntensity: kind === 'petal' ? 0.14 : 0.26,
+    envMapIntensity: kind === 'petal' ? 0.32 : 0.38,
   });
 
   const isPetal = kind === 'petal';
@@ -142,31 +139,19 @@ export function createTulipMaterial(
         vec3 gSun = normalize(uSunDir);
         vec3 gNorm = normalize(normal);
 
-        // Dramatic woodland canopy sun-pools matching 01-Front-South.png!
-        // Bright oblique sun slices through the middle salmon drift, center-left yellows,
-        // and right/left garden corridors while outer edges & bottom ivory/oxblood row stay dark!
-        float canopyA = gNoise(vGardenWorldPos.xz * 0.28 + vec2(2.1, -0.5));
-        float canopyB = gNoise(vGardenWorldPos.xz * 0.92 - vec2(0.4, 2.7));
-        float dapple = smoothstep(0.36, 0.78, canopyA * 0.65 + canopyB * 0.35);
+        // Natural dappled woodland canopy sun-pools: sunlit petals transmit warm light, shaded petals stay rich & saturated!
+        float canopyA = gNoise(vGardenWorldPos.xz * 0.26 + vec2(2.1, -0.5));
+        float canopyB = gNoise(vGardenWorldPos.xz * 0.85 - vec2(0.4, 2.7));
+        float dapple = smoothstep(0.30, 0.76, canopyA * 0.65 + canopyB * 0.35);
 
-        float heroMidSalmon = exp(-dot(vGardenWorldPos.xz - vec2(-8.65, 27.45), vGardenWorldPos.xz - vec2(-8.65, 27.45)) / 4.2);
-        float heroYellowMid = exp(-dot(vGardenWorldPos.xz - vec2(-9.15, 28.55), vGardenWorldPos.xz - vec2(-9.15, 28.55)) / 3.8);
-        float rightGardenPool = exp(-dot(vGardenWorldPos.xz - vec2(-3.5, 28.1), vGardenWorldPos.xz - vec2(-3.5, 28.1)) / 7.5);
-        float trailRightPool = exp(-dot(vGardenWorldPos.xz - vec2(-13.8, 28.4), vGardenWorldPos.xz - vec2(-13.8, 28.4)) / 6.8);
-        float leftBedPoolA = exp(-dot(vGardenWorldPos.xz - vec2(-11.8, 34.4), vGardenWorldPos.xz - vec2(-11.8, 34.4)) / 7.0);
-        float leftBedPoolB = exp(-dot(vGardenWorldPos.xz - vec2(-17.4, 32.0), vGardenWorldPos.xz - vec2(-17.4, 32.0)) / 7.5);
-        float pools = max(max(heroMidSalmon * 1.15, heroYellowMid * 0.88),
-                          max(max(rightGardenPool, trailRightPool), max(leftBedPoolA, leftBedPoolB)));
-        float sunlitMask = clamp(dapple * 0.38 + pools * 0.86, 0.06, 1.0);
+        float openCurvePool = exp(-dot(vGardenWorldPos.xz - vec2(-9.5, 29.5), vGardenWorldPos.xz - vec2(-9.5, 29.5)) / 26.0);
+        float trailAheadPool = exp(-dot(vGardenWorldPos.xz - vec2(-16.5, 29.0), vGardenWorldPos.xz - vec2(-16.5, 29.0)) / 22.0);
+        float sunlitMask = clamp(dapple * 0.62 + max(openCurvePool, trailAheadPool) * 0.55, 0.22, 1.0);
 
-        // Dark vignette shadow dip on very bottom-most foreground rim (ivory & oxblood tulips stay moody!)
-        float frontShade = smoothstep(29.95, 28.95, vGardenWorldPos.z);
-        float heroZone = exp(-dot(vGardenWorldPos.xz - vec2(-8.6, 28.2), vGardenWorldPos.xz - vec2(-8.6, 28.2)) / 18.0);
-        float shadeScale = mix(1.0, mix(0.32, 1.0, frontShade), heroZone);
-
-        float backLit = pow(clamp(dot(-gView, gSun), 0.0, 1.0), 1.9);
-        float rimLit = pow(1.0 - abs(dot(gNorm, gView)), 2.0);
-        float topCup = smoothstep(0.24, 0.48, vLocalH);
+        float backLit = pow(clamp(dot(-gView, gSun), 0.0, 1.0), 1.8);
+        float sunUp = clamp(dot(gNorm, gSun) * 0.5 + 0.5, 0.0, 1.0);
+        float rimLit = pow(1.0 - abs(dot(gNorm, gView)), 2.2);
+        float topCup = smoothstep(0.20, 0.46, vLocalH);
 
         vec3 baseCol = vec3(0.5);
         #ifdef USE_COLOR
@@ -174,57 +159,41 @@ export function createTulipMaterial(
         #endif
 
         float luma = dot(baseCol, vec3(0.299, 0.587, 0.114));
-        vec3 richCol = pow(max(baseCol, vec3(0.001)), vec3(1.18));
-        richCol = mix(vec3(luma * 0.58), richCol, 1.24);
+        vec3 richCol = pow(max(baseCol, vec3(0.001)), vec3(1.08));
+        richCol = mix(vec3(luma * 0.72), richCol, 1.16);
 
-        // Velvety dark olive-charcoal grounding AO at stem bases
-        float baseAO = mix(0.11, 0.92, smoothstep(0.0, 0.30, vLocalH));
-        diffuseColor.rgb = richCol * baseAO * mix(0.14, 0.56, sunlitMask) * shadeScale;
+        // Soft soil contact AO at stem base while keeping petals & olive foliage rich in shade
+        float baseAO = mix(0.26, 0.98, smoothstep(0.0, 0.26, vLocalH));
+        diffuseColor.rgb = richCol * baseAO * mix(0.52, 0.96, sunlitMask);
 
         float isPetalMask = ${
           isPetal
-            ? 'smoothstep(0.025, 0.14, baseCol.r - baseCol.g * 0.42) * smoothstep(0.16, 0.31, vLocalH)'
+            ? 'smoothstep(0.02, 0.13, baseCol.r - baseCol.g * 0.40) * smoothstep(0.15, 0.30, vLocalH)'
             : '0.0'
         };
 
         ${
           isPetal
             ? /* glsl */ `
-          // Silky calibrated backlit glow matching 01-Front-South.png (creamy peach-gold halo, zero whiteout!)
-          float isDarkRed = 1.0 - smoothstep(0.08, 0.22, luma);
-          float sssCore = (backLit * 1.25 + rimLit * 0.46) * sunlitMask * isPetalMask * shadeScale;
-          float cupHotspot = smoothstep(0.32, 0.86, sssCore * (0.70 + topCup * 0.72));
-          vec3 petalWarm = mix(richCol * vec3(1.55, 1.04, 0.65), richCol * vec3(1.25, 0.46, 0.30), isDarkRed * 0.65);
-          vec3 coreHighlight = mix(petalWarm, vec3(1.32, 1.04, 0.76), cupHotspot * 0.56 * (1.0 - isDarkRed * 0.85));
-          totalEmissiveRadiance += min(coreHighlight * sssCore * mix(0.58, 0.16, isDarkRed) * uGlowBoost, vec3(1.22));
-
-          // Delicate golden upper rim catch on translucent cups
-          float edgeRim = pow(1.0 - abs(dot(gNorm, gView)), 3.2) * backLit * sunlitMask * topCup * shadeScale;
-          totalEmissiveRadiance += vec3(1.15, 0.96, 0.64) * edgeRim * mix(0.38, 0.12, isDarkRed);
+          // Believable sunlight transmission through sunlit tulip cups (shaded petals stay rich, never artificial neon!)
+          float isDarkRed = 1.0 - smoothstep(0.08, 0.24, luma);
+          float trans = (backLit * 0.82 + rimLit * 0.34 + sunUp * 0.24) * sunlitMask * isPetalMask * (0.45 + topCup * 0.55);
+          vec3 warmTransmit = mix(richCol * vec3(1.18, 0.92, 0.58), richCol * vec3(1.05, 0.42, 0.28), isDarkRed * 0.6);
+          totalEmissiveRadiance += min(warmTransmit * trans * mix(0.42, 0.18, isDarkRed) * uGlowBoost, vec3(0.68));
           `
             : isStar
               ? /* glsl */ `
-          // Backlit white meadow star flowers catch twinkling golden morning-dew starbursts!
-          float whiteTip = smoothstep(0.12, 0.38, luma);
-          float cell = gHash(floor(vGardenWorldPos.xz * 24.0) + floor(vGardenWorldPos.yy * 14.0));
-          float twk = 0.72 + 0.28 * sin(uTime * 1.6 + vGardenWorldPos.x * 13.7 + vGardenWorldPos.z * 9.3);
-          float pin = smoothstep(0.55, 0.92, cell) * (0.4 + backLit * 1.35) * whiteTip * twk;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.28, 0.30, 0.18), whiteTip * 0.45);
-          totalEmissiveRadiance += vec3(0.92, 0.84, 0.54) * (pin * 0.62 + backLit * sunlitMask * whiteTip * 0.22) * uGlowBoost;
+          // Delicate tiny white woodland starflowers deeper under the trees
+          float whiteTip = smoothstep(0.15, 0.42, luma);
+          totalEmissiveRadiance += vec3(0.32, 0.30, 0.22) * sunlitMask * whiteTip * 0.38 * uGlowBoost;
           `
               : /* glsl */ `
-          // Dark velvety olive spear leaves with CRISP GOLDEN-WHITE WET DEW specular streaks (01-Front-South.png!)
+          // Lush olive spear leaves with subtle natural wax sheen on sunlit tips
           float tipH = smoothstep(0.08, 0.34, vLocalH);
-          diffuseColor.rgb *= vec3(0.42, 0.50, 0.30);
+          diffuseColor.rgb *= vec3(0.76, 0.84, 0.62);
           vec3 hVec = normalize(gSun + gView);
-          float bladeSpec = pow(max(dot(gNorm, hVec), 0.0), 34.0);
-          float bladeGlint = pow(max(dot(gNorm, hVec), 0.0), 96.0);
-          float dewCell = gHash(floor(vGardenWorldPos.xz * 20.0) + floor(vGardenWorldPos.yy * 16.0));
-          float dewMask = smoothstep(0.42, 0.92, dewCell) * tipH * shadeScale;
-          float backEdge = rimLit * backLit * tipH * sunlitMask * shadeScale;
-          // Warm wet sheen ribbons along leaf edges catching oblique low sun (strictly calibrated!)
-          totalEmissiveRadiance += vec3(0.18, 0.20, 0.06) * backLit * sunlitMask * tipH * 0.34;
-          totalEmissiveRadiance += vec3(0.76, 0.70, 0.46) * (bladeSpec * 0.28 + bladeGlint * 0.78 + backEdge * 0.44) * dewMask;
+          float bladeSpec = pow(max(dot(gNorm, hVec), 0.0), 42.0) * sunlitMask * tipH;
+          totalEmissiveRadiance += vec3(0.22, 0.24, 0.12) * (backLit * 0.22 * sunlitMask * tipH + bladeSpec * 0.35);
           `
         }
         `
@@ -356,8 +325,8 @@ export function createTerrainMaterial(
       uMaskTex: { value: maskTex },
       uSunDir: shared.uSunDir,
       uTime: shared.uTime,
-      uFogColor: { value: new THREE.Color('#272b1d') },
-      uFogDensity: { value: 0.011 },
+      uFogColor: { value: new THREE.Color('#7c765c') },
+      uFogDensity: { value: 0.0085 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWPos;
@@ -398,16 +367,16 @@ export function createTerrainMaterial(
         vec2 uvB = mat2(0.8, -0.6, 0.6, 0.8) * (vWPos.xz * 0.082);
 
         vec3 trailCol = mix(texture2D(uTrailMap, uvA * 1.15).rgb, texture2D(uTrailMap, uvB * 1.6).rgb, 0.36);
-        trailCol = mix(trailCol * vec3(1.08, 0.92, 0.68), vec3(0.20, 0.14, 0.09), 0.26);
+        trailCol = mix(trailCol * vec3(1.12, 0.98, 0.76), vec3(0.32, 0.25, 0.17), 0.24);
 
         vec3 leafCol = mix(texture2D(uLeavesMap, uvA * 1.4).rgb, texture2D(uLeavesMap, uvB).rgb, 0.42);
-        leafCol *= mix(vec3(0.32, 0.38, 0.22), vec3(0.10, 0.12, 0.06), gardenM);
+        leafCol *= mix(vec3(0.42, 0.50, 0.28), vec3(0.22, 0.27, 0.15), gardenM);
 
         vec3 mossCol = mix(texture2D(uMossMap, uvA * 1.15).rgb, texture2D(uMossMap, uvB * 1.35).rgb, 0.36);
-        mossCol *= vec3(0.38, 0.52, 0.25);
+        mossCol *= vec3(0.46, 0.60, 0.30);
 
         vec3 rockCol = mix(texture2D(uRockMap, uvA * 0.7).rgb, texture2D(uRockMap, uvB * 0.95).rgb, 0.45);
-        rockCol *= vec3(0.62, 0.56, 0.48);
+        rockCol *= vec3(0.68, 0.62, 0.54);
 
         float slope = 1.0 - clamp(vWNorm.y, 0.0, 1.0);
         float microNoise = tNoise(vWPos.xz * 0.65);
@@ -427,31 +396,29 @@ export function createTerrainMaterial(
         vec3 V = normalize(cameraPosition - vWPos);
         float dapple = smoothstep(0.28, 0.76, tNoise(vWPos.xz * 0.36 + vec2(2.1, -0.5)) * 0.68 + tNoise(vWPos.xz * 1.25 - vec2(0.4, 2.7)) * 0.32);
         float ndl = max(dot(N, L), 0.0);
-        vec3 sunCol = vec3(1.52, 1.08, 0.54);
-        vec3 skyFill = vec3(0.20, 0.24, 0.20);
-        vec3 groundBounce = vec3(0.07, 0.08, 0.05);
+        vec3 sunCol = vec3(1.38, 1.06, 0.64);
+        vec3 skyFill = vec3(0.32, 0.38, 0.36);
+        vec3 groundBounce = vec3(0.16, 0.16, 0.11);
         vec3 hemi = mix(groundBounce, skyFill, N.y * 0.5 + 0.5);
 
-        vec3 lit = albedo * (hemi * 0.95 + sunCol * ndl * mix(0.22, 1.06, dapple));
+        vec3 lit = albedo * (hemi + sunCol * ndl * mix(0.32, 1.05, dapple));
 
-        // Subtle warm bounce on south-facing approaches (cottage porch!)
-        float softBounce = max(dot(N, vec3(0.0, 0.45, 0.89)), 0.0) * 0.16;
-        lit += albedo * vec3(0.95, 0.76, 0.48) * softBounce;
+        float softBounce = max(dot(N, vec3(0.0, 0.45, 0.89)), 0.0) * 0.18;
+        lit += albedo * vec3(0.95, 0.80, 0.55) * softBounce;
 
         float rgh = mix(texture2D(uLeavesRough, uvA * 1.4).r, texture2D(uTrailRough, uvA).r, trailEdge);
         vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), mix(18.0, 56.0, 1.0 - rgh)) * mix(0.055, 0.015, trailEdge) * dapple;
+        float spec = pow(max(dot(N, H), 0.0), mix(18.0, 56.0, 1.0 - rgh)) * mix(0.045, 0.014, trailEdge) * dapple;
         lit += sunCol * spec * smoothstep(0.4, 0.9, N.y);
 
         float dist = length(cameraPosition - vWPos);
         float fogF = 1.0 - exp(-uFogDensity * uFogDensity * dist * dist);
-        float sunScatter = pow(max(dot(-V, L), 0.0), 4.0) * 0.42;
-        vec3 fogCol = mix(uFogColor, vec3(0.68, 0.52, 0.30), sunScatter);
-        lit = mix(lit, fogCol, clamp(fogF, 0.0, 0.9));
+        float sunScatter = pow(max(dot(-V, L), 0.0), 3.0) * 0.45;
+        vec3 fogCol = mix(uFogColor, vec3(0.92, 0.76, 0.52), sunScatter);
+        lit = mix(lit, fogCol, clamp(fogF, 0.0, 0.88));
 
+        // Output linear radiance (OutputPass applies ACESFilmicToneMapping + sRGB conversion ONCE!)
         gl_FragColor = vec4(lit, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
       }
     `,
   });
@@ -465,8 +432,8 @@ export function createTerrainMaterial(
 export const FilmMistShader = {
   uniforms: {
     tDiffuse: { value: null },
-    uVignette: { value: 0.34 },
-    uMist: { value: 0.22 },
+    uVignette: { value: 0.18 },
+    uMist: { value: 0.09 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -478,26 +445,23 @@ export const FilmMistShader = {
     varying vec2 vUv;
     void main() {
       vec2 px = vUv - 0.5;
-      // Subtle 5-tap optical lens diffusion veil ONLY on warm highlights (Black Pro-Mist 1/2 feel!)
-      vec2 off = vec2(0.0022, 0.0032);
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      // Restrained linear-space optical highlight diffusion before OutputPass tone-mapping
+      vec2 off = vec2(0.0016, 0.0022);
+      vec4 base = texture2D(tDiffuse, vUv);
+      vec3 c = base.rgb;
       vec3 soft = (
         texture2D(tDiffuse, vUv + vec2(off.x, 0.0)).rgb +
         texture2D(tDiffuse, vUv - vec2(off.x, 0.0)).rgb +
         texture2D(tDiffuse, vUv + vec2(0.0, off.y)).rgb +
         texture2D(tDiffuse, vUv - vec2(0.0, off.y)).rgb
       ) * 0.25;
-      float hiMask = smoothstep(0.28, 0.85, dot(soft, vec3(0.299, 0.587, 0.114)));
-      vec3 col = mix(c, soft * vec3(1.06, 1.01, 0.90), hiMask * uMist * 1.4);
+      float hiMask = smoothstep(0.55, 1.35, dot(soft, vec3(0.2126, 0.7152, 0.0722)));
+      vec3 col = mix(c, soft * vec3(1.03, 1.00, 0.94), hiMask * uMist);
 
-      // Lifted warm olive-charcoal film shadow floor (eliminates sterile digital blacks!)
-      col = col * vec3(1.03, 1.01, 0.94) + vec3(0.018, 0.020, 0.012);
-
-      // Subtle nostalgic edge vignette focusing eye on the sunlit tulips
-      float vig = 1.0 - smoothstep(0.42, 0.88, length(px * vec2(1.08, 1.12))) * uVignette;
+      float vig = 1.0 - smoothstep(0.48, 0.94, length(px * vec2(1.06, 1.10))) * uVignette;
       col *= vig;
 
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(max(col, vec3(0.0)), base.a);
     }
   `,
 };
@@ -540,37 +504,36 @@ export function createGoldenSkyMaterial(shared: GardenSharedUniforms): THREE.Sha
         vec3 s = normalize(uSunDir);
         float h = clamp(d.y, -0.2, 1.0);
 
-        vec3 zenith = vec3(0.11, 0.20, 0.34);
-        vec3 midSky = vec3(0.32, 0.39, 0.44);
-        vec3 horizon = vec3(0.78, 0.57, 0.34);
-        vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.28, h));
-        col = mix(col, zenith, smoothstep(0.22, 0.85, h));
+        vec3 zenith = vec3(0.18, 0.34, 0.54);
+        vec3 midSky = vec3(0.44, 0.55, 0.62);
+        vec3 horizon = vec3(0.92, 0.74, 0.48);
+        vec3 col = mix(horizon, midSky, smoothstep(0.0, 0.32, h));
+        col = mix(col, zenith, smoothstep(0.26, 0.88, h));
 
         float sunCos = max(dot(d, s), 0.0);
-        col += vec3(0.95, 0.60, 0.24) * pow(sunCos, 5.0) * 0.52;
-        col += vec3(1.0, 0.82, 0.48) * pow(sunCos, 38.0) * 0.65;
-        col += vec3(1.0, 0.94, 0.72) * smoothstep(0.9985, 0.9996, sunCos) * 1.45;
+        col += vec3(0.95, 0.65, 0.30) * pow(sunCos, 6.0) * 0.42;
+        col += vec3(1.0, 0.84, 0.52) * pow(sunCos, 48.0) * 0.55;
+        col += vec3(1.15, 1.04, 0.80) * smoothstep(0.9986, 0.9997, sunCos) * 1.25;
 
         float opp = max(dot(d, -s), 0.0);
-        col += vec3(0.36, 0.26, 0.28) * pow(opp, 3.0) * (1.0 - smoothstep(0.0, 0.35, h)) * 0.55;
+        col += vec3(0.36, 0.28, 0.30) * pow(opp, 3.0) * (1.0 - smoothstep(0.0, 0.35, h)) * 0.35;
 
         if (d.y > 0.01) {
           vec2 cUv = d.xz / (d.y + 0.16) * 0.72 + vec2(uTime * 0.0055, uTime * 0.002);
           float c1 = sFbm(cUv * 1.2);
           float c2 = sFbm(cUv * 2.6 - vec2(uTime * 0.003, 0.0));
           float density = smoothstep(0.46, 0.80, c1 * 0.72 + c2 * 0.28) * smoothstep(0.01, 0.2, d.y);
-          vec3 cloudShadow = vec3(0.24, 0.28, 0.35);
-          vec3 cloudLit = mix(vec3(0.96, 0.78, 0.56), vec3(1.0, 0.80, 0.48), pow(sunCos, 2.0));
-          col = mix(col, mix(cloudShadow, cloudLit, smoothstep(0.3, 0.82, c2 + sunCos * 0.35)), density * 0.72);
+          vec3 cloudShadow = vec3(0.36, 0.42, 0.50);
+          vec3 cloudLit = mix(vec3(0.96, 0.82, 0.62), vec3(1.0, 0.85, 0.55), pow(sunCos, 2.0));
+          col = mix(col, mix(cloudShadow, cloudLit, smoothstep(0.3, 0.82, c2 + sunCos * 0.35)), density * 0.65);
         }
 
         if (d.y < 0.0) {
-          col = mix(vec3(0.22, 0.22, 0.16), vec3(0.06, 0.08, 0.05), smoothstep(0.0, -0.22, d.y));
+          col = mix(vec3(0.32, 0.30, 0.22), vec3(0.10, 0.12, 0.08), smoothstep(0.0, -0.22, d.y));
         }
 
+        // Linear output (OutputPass applies ACESFilmicToneMapping + sRGB conversion ONCE!)
         gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
       }
     `,
   });

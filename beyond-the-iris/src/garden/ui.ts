@@ -5,6 +5,7 @@ export interface GardenUICallbacks {
   onLeave: () => void;
   onToggleMute: () => void;
   onSetQuality: (q: QualityPreset) => void;
+  onSetSensitivity?: (mult: number) => void;
   onResetToPath: () => void;
   onJumpToStop: (id: number) => void;
   onSkipRide: () => void;
@@ -54,7 +55,8 @@ export class GardenUI {
     destinations: ValleyDestination[],
     quality: QualityPreset,
     muted: boolean,
-    cbs: GardenUICallbacks
+    cbs: GardenUICallbacks,
+    initialSensitivity = 1.0
   ) {
     this.cbs = cbs;
     this.root = document.createElement('div');
@@ -127,9 +129,24 @@ export class GardenUI {
             .join('')}
         </div>
       </div>
+      <div class="fg-drawer__sec">
+        <div class="fg-sens-head">
+          <label class="fg-drawer__label" for="fg-sens-range">Mouse Sensitivity</label>
+          <span class="fg-sens-val" id="fg-sens-val">${initialSensitivity.toFixed(1)}×</span>
+        </div>
+        <input
+          type="range"
+          id="fg-sens-range"
+          class="fg-sens-range"
+          min="0.4"
+          max="2.0"
+          step="0.1"
+          value="${initialSensitivity.toFixed(1)}"
+        >
+      </div>
       <div class="fg-drawer__sec fg-drawer__foot">
         <button type="button" class="fg-text-btn" id="fg-reset-path">Reset to path</button>
-        <span class="fg-keys-hint">Click for free look · Space jump · Shift run · E interact · M menu · Esc release</span>
+        <span class="fg-keys-hint">Click free look · Space jump · Shift brisk · E interact · M menu · Esc release</span>
       </div>
     `;
     this.root.appendChild(this.drawer);
@@ -215,6 +232,14 @@ export class GardenUI {
         this.drawer.querySelectorAll('[data-q]').forEach((el) => el.classList.toggle('is-active', el === btn));
         this.cbs.onSetQuality(q);
       });
+    });
+
+    const sensInput = this.drawer.querySelector<HTMLInputElement>('#fg-sens-range');
+    const sensVal = this.drawer.querySelector<HTMLElement>('#fg-sens-val');
+    sensInput?.addEventListener('input', () => {
+      const v = Math.max(0.4, Math.min(2.0, Number(sensInput.value) || 1.0));
+      if (sensVal) sensVal.textContent = `${v.toFixed(1)}×`;
+      this.cbs.onSetSensitivity?.(v);
     });
 
     this.bindTouchControls();
@@ -378,37 +403,53 @@ export class GardenUI {
   }
 
   /**
-   * Opens the delicate vintage Diary page inside the Forgotten Cottage,
-   * revealing an ink sketch of Mirror Lake and the recurring three-note staff.
+   * Opens the vintage Diary / Open Book page (aligned directly with the view from the Larch Jetty across The Lily Pond:
+   * rope-railed dock + two jetty lanterns on the left, overlapping lily pads & koi below, trees & ridge spiral iris ahead,
+   * and the three-note constellation reflected in the water!).
    */
-  public showDiaryModal(): void {
+  public showDiaryModal(variant: 'cottage' | 'oak' = 'cottage'): void {
     this.modalHost.hidden = false;
     this.cbs.onModalToggle?.(true);
+    const title = variant === 'oak' ? 'What rises beneath the bough' : 'The water keeps another sky';
+    const eyebrow = variant === 'oak' ? 'Carved Bench Notebook · Page 27' : 'Music Room Notebook · Page 14';
+    const body =
+      variant === 'oak'
+        ? 'From the carved bench beneath the twisted oak, you can still see the larch jetty below and the copper spiral on the ridge. Sit quietly on the cedar swing and even the fallen leaves forget which way time falls.'
+        : 'Walk out between the two jetty lamps and look down through the teal water: orange koi drift beneath white lilies, while three ripples out on the dark reflection awaken a small constellation of stars.';
     this.modalHost.innerHTML = `
       <div class="fg-diary" role="dialog" aria-modal="true" aria-label="Diary entry">
         <div class="fg-diary__page">
-          <p class="fg-diary__date">Autumn Notebook · Page 14</p>
-          <h3>The water keeps another sky</h3>
-          <svg viewBox="0 0 320 128" class="fg-diary__sketch" aria-hidden="true">
-            <rect width="320" height="128" rx="4" fill="#f3ead4"/>
-            <path d="M12 68 Q75 34 150 58 T308 54" stroke="#4d3d2c" stroke-width="1.4" fill="none"/>
-            <ellipse cx="162" cy="86" rx="108" ry="26" fill="#2d3b4e" fill-opacity="0.18" stroke="#3c342b" stroke-width="1.2"/>
-            <path d="M68 86 L108 86" stroke="#3c342b" stroke-width="2.2"/>
-            <circle cx="152" cy="80" r="1.4" fill="#3c342b"/><circle cx="188" cy="88" r="1.3" fill="#3c342b"/>
-            <circle cx="212" cy="79" r="1.2" fill="#3c342b"/><circle cx="128" cy="92" r="1.2" fill="#3c342b"/>
-            <!-- Three-note musical motif staff -->
-            <g stroke="#5e4c38" stroke-width="0.9" opacity="0.72">
-              <line x1="94" y1="16" x2="226" y2="16"/><line x1="94" y1="22" x2="226" y2="22"/><line x1="94" y1="28" x2="226" y2="28"/>
+          <p class="fg-diary__date">${eyebrow}</p>
+          <h3>${title}</h3>
+          <svg viewBox="0 0 320 136" class="fg-diary__sketch" aria-hidden="true">
+            <rect width="320" height="136" rx="4" fill="#f3ead4"/>
+            <!-- Distant Kumaon ridges & tiny spiral iris on right ridge -->
+            <path d="M12 58 Q68 32 128 52 T248 42 T308 48" stroke="#5b4936" stroke-width="1.25" fill="none"/>
+            <circle cx="268" cy="40" r="6.5" stroke="#6b4c2f" stroke-width="1.2" fill="none"/>
+            <circle cx="268" cy="40" r="2.2" fill="#463526"/>
+            <!-- Lily Pond ellipse + rope-railed larch jetty with two lamps matching Stop 04 view -->
+            <ellipse cx="176" cy="92" rx="118" ry="30" fill="#2c4f54" fill-opacity="0.16" stroke="#3c342b" stroke-width="1.2"/>
+            <path d="M46 96 L112 88 L112 100 L46 108 Z" fill="#dfd2b7" stroke="#3c342b" stroke-width="1.2"/>
+            <rect x="109" y="77" width="4" height="11" fill="#3c342b"/>
+            <rect x="109" y="92" width="4" height="11" fill="#3c342b"/>
+            <circle cx="111" cy="76" r="2.3" fill="#c98b2e"/><circle cx="111" cy="91" r="2.3" fill="#c98b2e"/>
+            <!-- Lily pads, koi silhouettes & three-star pond constellation -->
+            <ellipse cx="142" cy="98" rx="8" ry="3.5" stroke="#465838" stroke-width="1" fill="none"/>
+            <ellipse cx="158" cy="105" rx="7" ry="3.2" stroke="#465838" stroke-width="1" fill="none"/>
+            <path d="M148 88 Q155 85 161 89 Q155 92 148 88 Z" fill="#9c5434" opacity="0.75"/>
+            <g stroke="#463526" stroke-width="0.8" stroke-dasharray="2 2" opacity="0.7">
+              <line x1="188" y1="88" x2="212" y2="80"/><line x1="212" y1="80" x2="236" y2="86"/>
             </g>
-            <circle cx="124" cy="25" r="3.4" fill="#463526"/><circle cx="160" cy="20" r="3.4" fill="#463526"/><circle cx="196" cy="15" r="3.4" fill="#463526"/>
+            <circle cx="188" cy="88" r="2.1" fill="#3c342b"/><circle cx="212" cy="80" r="2.4" fill="#3c342b"/><circle cx="236" cy="86" r="2.1" fill="#3c342b"/>
+            <!-- Three-note musical motif staff -->
+            <g stroke="#5e4c38" stroke-width="0.85" opacity="0.72">
+              <line x1="88" y1="13" x2="220" y2="13"/><line x1="88" y1="19" x2="220" y2="19"/><line x1="88" y1="25" x2="220" y2="25"/>
+            </g>
+            <circle cx="118" cy="22" r="3.2" fill="#463526"/><circle cx="154" cy="17" r="3.2" fill="#463526"/><circle cx="190" cy="12" r="3.2" fill="#463526"/>
           </svg>
-          <p class="fg-diary__text">
-            We parked the bicycle beneath the oak before the sun dropped behind the ridge.
-            When the garden stays quiet long enough, the bell remembers three notes — and
-            the lake holds the stars even in late afternoon.
-          </p>
+          <p class="fg-diary__text">${body}</p>
           <p class="fg-diary__sign">— Dakshit</p>
-          <button type="button" class="fg-pill fg-pill--light" id="fg-modal-close">Close diary</button>
+          <button type="button" class="fg-pill fg-pill--light" id="fg-modal-close">Close notebook</button>
         </div>
       </div>
     `;
