@@ -591,6 +591,7 @@ export function createCrescentPlanetMaterial(): THREE.ShaderMaterial {
       uGoldTint: { value: new THREE.Color('#FFE6A3') },
       uFragmentRatio: { value: 0 },
       uDesaturate: { value: 0 },
+      uPupilMorph: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormal; varying vec3 vViewPos; varying vec2 vUv;
@@ -602,7 +603,7 @@ export function createCrescentPlanetMaterial(): THREE.ShaderMaterial {
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uLightDir, uLitColor, uAtmoColor, uGoldTint;
-      uniform float uFragmentRatio, uDesaturate;
+      uniform float uFragmentRatio, uDesaturate, uPupilMorph;
       varying vec3 vNormal, vViewPos; varying vec2 vUv;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(41.1, 289.7))) * 43758.5453); }
       float noise(vec2 p) {
@@ -617,10 +618,23 @@ export function createCrescentPlanetMaterial(): THREE.ShaderMaterial {
         float rim = pow(1.0 - max(dot(n, v), 0.0), 3.6);
         vec3 lit = mix(uLitColor, uGoldTint, uFragmentRatio * 0.35 + swirl * 0.4) * bands;
         vec3 col = mix(vec3(0.02, 0.04, 0.09), lit, crescent) + uAtmoColor * rim * (0.28 + crescent * 0.65);
+
+        // Secret Ending: moon subtly morphs into a watching emerald-gold pupil!
+        if (uPupilMorph > 0.01) {
+          float centerDot = max(dot(n, v), 0.0);
+          float pupilDisk = smoothstep(0.84, 0.92, centerDot);
+          float irisBand = smoothstep(0.42, 0.68, centerDot) * (1.0 - pupilDisk);
+          vec3 irisCol = mix(vec3(0.08, 0.44, 0.34), vec3(0.28, 0.85, 0.66), sin(vUv.x * 58.0 + swirl * 8.0) * 0.5 + 0.5);
+          vec3 eyeCol = mix(col, irisCol, irisBand * 0.85);
+          eyeCol = mix(eyeCol, vec3(0.01, 0.02, 0.03), pupilDisk);
+          eyeCol += uGoldTint * exp(-pow((centerDot - 0.86) * 28.0, 2.0)) * 0.55;
+          col = mix(col, eyeCol, uPupilMorph);
+        }
+
         col += (hash(gl_FragCoord.xy) - 0.5) * 0.008;
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(col, vec3(lum), uDesaturate);
-        gl_FragColor = vec4(col, clamp(crescent * 0.96 + rim * 0.72 + 0.16, 0.0, 0.98));
+        gl_FragColor = vec4(col, clamp(crescent * 0.96 + rim * 0.72 + 0.16 + uPupilMorph * 0.25, 0.0, 0.98));
       }
     `,
   });
@@ -973,37 +987,90 @@ export function createWaterfallMaterial(): THREE.ShaderMaterial {
     side: THREE.DoubleSide,
     uniforms: {
       uTime: { value: 0 },
+      uFreeze: { value: 0 },
+      uFrozenTime: { value: 0 },
       uCyan: { value: new THREE.Color('#78DCE8') },
       uMoon: { value: new THREE.Color('#E4F5FF') },
       uDeep: { value: new THREE.Color('#0E2F42') },
       uDesaturate: { value: 0 },
     },
     vertexShader: /* glsl */ `
-      uniform float uTime; varying vec2 vUv;
+      uniform float uTime, uFreeze, uFrozenTime; varying vec2 vUv;
       void main() {
         vUv = uv;
+        float wt = mix(uTime, uFrozenTime, uFreeze);
         vec3 p = position;
-        p.z += sin(vUv.y * 8.0 + uTime * 2.8) * 0.08 * (1.0 - vUv.y);
+        p.z += sin(vUv.y * 8.0 + wt * 2.8) * 0.08 * (1.0 - vUv.y);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uTime, uDesaturate; uniform vec3 uCyan, uMoon, uDeep; varying vec2 vUv;
+      uniform float uTime, uFreeze, uFrozenTime, uDesaturate; uniform vec3 uCyan, uMoon, uDeep; varying vec2 vUv;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
         vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
       }
       void main() {
-        vec2 s1 = vec2(vUv.x * 7.5, vUv.y * 2.2 + uTime * 1.45);
-        vec2 s2 = vec2(vUv.x * 16.0 + 2.1, vUv.y * 4.4 + uTime * 2.35);
+        float wt = mix(uTime, uFrozenTime, uFreeze);
+        vec2 s1 = vec2(vUv.x * 7.5, vUv.y * 2.2 + wt * 1.45);
+        vec2 s2 = vec2(vUv.x * 16.0 + 2.1, vUv.y * 4.4 + wt * 2.35);
         float streak = noise(s1) * 0.6 + noise(s2) * 0.4;
         float foamTop = smoothstep(0.84, 1.0, vUv.y);
         float foamBot = smoothstep(0.24, 0.0, vUv.y);
         float edgeFade = smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
         vec3 col = mix(uDeep, uCyan * 0.9, smoothstep(0.18, 0.82, streak));
-        col = mix(col, uMoon * 0.94, clamp(foamTop * 0.8 + foamBot * 0.65 + pow(streak, 2.6) * 0.28, 0.0, 0.92));
-        float alpha = (0.36 + streak * 0.34) * smoothstep(1.0, 0.72, vUv.y) * smoothstep(0.0, 0.14, vUv.y) * edgeFade;
+        col = mix(col, uMoon * 0.96, clamp(foamTop * 0.8 + foamBot * 0.65 + pow(streak, 2.6) * 0.28 + uFreeze * 0.22, 0.0, 0.95));
+        float alpha = (0.36 + streak * 0.34 + uFreeze * 0.14) * smoothstep(1.0, 0.72, vUv.y) * smoothstep(0.0, 0.14, vUv.y) * edgeFade;
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(lum), uDesaturate);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+}
+
+/**
+ * Delicate translucent emerald-cyan aurora borealis ribbon curving softly overhead
+ */
+export function createAuroraMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    fog: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uEmerald: { value: new THREE.Color('#28D89E') },
+      uCyan: { value: new THREE.Color('#78DCE8') },
+      uGold: { value: new THREE.Color('#FFE6A3') },
+      uDesaturate: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        p.z += sin(p.x * 0.025 + uTime * 0.22) * 8.0 + cos(p.x * 0.014 - uTime * 0.16) * 4.5;
+        p.y += sin(p.x * 0.02 + uTime * 0.18) * 2.5;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uDesaturate;
+      uniform vec3 uEmerald, uCyan, uGold;
+      varying vec2 vUv;
+      void main() {
+        float fold1 = sin(vUv.x * 16.0 + uTime * 0.36) * 0.5 + 0.5;
+        float fold2 = cos(vUv.x * 29.0 - uTime * 0.24) * 0.5 + 0.5;
+        float curtain = pow(fold1 * 0.65 + fold2 * 0.35, 1.7);
+        float vertical = smoothstep(0.0, 0.22, vUv.y) * pow(smoothstep(1.0, 0.2, vUv.y), 1.5);
+        float ends = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+        vec3 col = mix(uEmerald, uCyan, smoothstep(0.15, 0.78, vUv.y));
+        col = mix(col, uGold, pow(vUv.y, 3.0) * 0.28);
+        float alpha = curtain * vertical * ends * 0.22;
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(col, vec3(lum), uDesaturate);
         gl_FragColor = vec4(col, alpha);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  createAuroraMaterial,
   createBarkTextures,
   createButterflyWingTexture,
   createCodeTexture,
@@ -447,6 +448,7 @@ export function buildDreamWorld(
   const godRayMat = trackMat(createGodRayMaterial());
   const vortexMat = trackMat(createIrisVortexMaterial());
   const originPortalMat = trackMat(createOriginPortalMaterial());
+  const auroraMat = trackMat(createAuroraMaterial());
 
   const rockMat = trackMat(new THREE.MeshStandardMaterial({
     color: '#D2DCE4', map: rockTex.map, normalMap: rockTex.normalMap, normalScale: new THREE.Vector2(0.75, 0.75),
@@ -530,6 +532,17 @@ export function buildDreamWorld(
   );
   planetHalo.position.copy(planetMesh.position); planetHalo.scale.set(164, 164, 1);
   root.add(planetHalo);
+
+  // Subtle emerald-cyan Aurora Borealis curtains curving high overhead
+  [
+    { x: -12, y: 74, z: -186, w: 290, h: 46, ry: 0.12, rz: -0.05 },
+    { x: 26, y: 84, z: -198, w: 240, h: 38, ry: -0.18, rz: 0.04 },
+  ].forEach((a) => {
+    const ribbon = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(a.w, a.h, 64, 4)), auroraMat);
+    ribbon.position.set(a.x, a.y, a.z);
+    ribbon.rotation.set(0.18, a.ry, a.rz);
+    root.add(ribbon);
+  });
 
   // Refined Starfield
   const starCount = quality === 'low' ? 1100 : quality === 'medium' ? 1850 : 2800;
@@ -654,6 +667,97 @@ export function buildDreamWorld(
   const tBrow = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(11, 2.2, 2.8)), titanMat); tBrow.position.set(0, 4.8, -3.5);
   const tShoulder = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(17, 18, 14)), titanMat); tShoulder.scale.set(1.5, 0.45, 0.95); tShoulder.position.set(0, -3.5, -18);
   giantGroup.add(tHead, tNose, tBrow, tShoulder); root.add(giantGroup);
+
+  // Giant Sculpted Cloud Whale gliding gracefully through the distant cloud sea!
+  const whaleGroup = new THREE.Group();
+  const whaleMat = trackMat(new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    emissive: '#123846',
+    emissiveIntensity: 0.34,
+    roughness: 0.76,
+    metalness: 0.08,
+  }));
+  // Smooth spline-interpolated organic humpback whale silhouette (zero polygonal snout facets!)
+  const whaleCurve = new THREE.SplineCurve([
+    new THREE.Vector2(0.05, -8.4),
+    new THREE.Vector2(0.36, -6.6),
+    new THREE.Vector2(0.88, -3.9),
+    new THREE.Vector2(1.66, -0.8),
+    new THREE.Vector2(2.38, 2.4),
+    new THREE.Vector2(2.74, 4.9),
+    new THREE.Vector2(2.32, 6.8),
+    new THREE.Vector2(1.36, 8.0),
+    new THREE.Vector2(0.38, 8.55),
+    new THREE.Vector2(0.05, 8.68),
+  ]);
+  const whaleBodyGeo = trackGeo(new THREE.LatheGeometry(whaleCurve.getPoints(32), 36));
+  whaleBodyGeo.rotateZ(-Math.PI / 2);
+  // Seamless dorsal-to-ventral vertex color gradient (no detached belly sphere!)
+  const wPos = whaleBodyGeo.attributes.position;
+  const wColors = new Float32Array(wPos.count * 3);
+  const dorsal = new THREE.Color('#1B3B54');
+  const ventral = new THREE.Color('#6FAEC2');
+  const wTmp = new THREE.Color();
+  for (let i = 0; i < wPos.count; i++) {
+    const ny = Math.max(0, Math.min(1, (wPos.getY(i) + 2.4) / 4.8));
+    wTmp.copy(ventral).lerp(dorsal, Math.pow(ny, 0.7));
+    wColors[i * 3] = wTmp.r;
+    wColors[i * 3 + 1] = wTmp.g;
+    wColors[i * 3 + 2] = wTmp.b;
+  }
+  whaleBodyGeo.setAttribute('color', new THREE.BufferAttribute(wColors, 3));
+  const whaleBody = new THREE.Mesh(whaleBodyGeo, whaleMat);
+  whaleBody.scale.set(1.0, 0.88, 0.72);
+  whaleGroup.add(whaleBody);
+
+  // Sculpted pectoral flippers with matching matte slate tint
+  const finMat = trackMat(new THREE.MeshStandardMaterial({
+    color: '#20445E',
+    emissive: '#103240',
+    emissiveIntensity: 0.3,
+    roughness: 0.76,
+    metalness: 0.08,
+  }));
+  const finGeo = trackGeo(new THREE.ConeGeometry(1.15, 5.4, 14));
+  finGeo.scale(1.0, 1.0, 0.16);
+  const finL = new THREE.Mesh(finGeo, finMat);
+  finL.position.set(3.2, -0.7, 2.3);
+  finL.rotation.set(1.18, 0.32, 0.52);
+  const finR = new THREE.Mesh(finGeo, finMat);
+  finR.position.set(3.2, -0.7, -2.3);
+  finR.rotation.set(-1.18, -0.32, 0.52);
+  whaleGroup.add(finL, finR);
+
+  // Articulated caudal tail & twin fluke pivot
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(-7.9, 0.15, 0);
+  const flukeShape = new THREE.Shape();
+  flukeShape.moveTo(0, 0);
+  flukeShape.quadraticCurveTo(-1.2, 2.6, -2.4, 3.8);
+  flukeShape.quadraticCurveTo(-1.1, 1.5, -1.2, 0);
+  flukeShape.quadraticCurveTo(-1.1, -1.5, -2.4, -3.8);
+  flukeShape.quadraticCurveTo(-1.2, -2.6, 0, 0);
+  const flukeGeo = trackGeo(new THREE.ExtrudeGeometry(flukeShape, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 2 }));
+  flukeGeo.rotateX(Math.PI / 2);
+  const fluke = new THREE.Mesh(flukeGeo, finMat);
+  tailPivot.add(fluke);
+  whaleGroup.add(tailPivot);
+
+  // Soft bioluminescent constellation dots along whale flanks
+  const whaleDots = new Float32Array(28 * 3);
+  for (let i = 0; i < 28; i++) {
+    const t = i / 27;
+    whaleDots[i * 3] = -5.4 + t * 11.8;
+    whaleDots[i * 3 + 1] = (Math.random() - 0.3) * 1.4;
+    whaleDots[i * 3 + 2] = (i % 2 ? 1 : -1) * (1.25 + Math.sin(t * Math.PI) * 0.6);
+  }
+  const wdGeo = trackGeo(new THREE.BufferGeometry());
+  wdGeo.setAttribute('position', new THREE.BufferAttribute(whaleDots, 3));
+  whaleGroup.add(new THREE.Points(wdGeo, trackMat(new THREE.PointsMaterial({ size: 0.42, map: cyanGlowTex, color: '#A9F0E2', transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }))));
+
+  whaleGroup.scale.setScalar(1.45);
+  whaleGroup.position.set(42, 16.5, -108);
+  root.add(whaleGroup);
 
   const addIslandMesh = (def: IslandDef, depth: number, seed: number, topMat: THREE.Material = mossTopMat) => {
     islands.push(def);
@@ -1578,7 +1682,7 @@ export function buildDreamWorld(
 
   const setWakeProgress = (p: number) => {
     const clamped = Math.max(0, Math.min(1, p));
-    [skyMat, planetMat, oceanMat, grassMat, waterfallMat, flowerMat, vortexMat, originPortalMat].forEach((m) => {
+    [skyMat, planetMat, oceanMat, grassMat, waterfallMat, flowerMat, vortexMat, originPortalMat, auroraMat].forEach((m) => {
       if (m.uniforms.uDesaturate) m.uniforms.uDesaturate.value = clamped;
     });
     flowerMat.uniforms.uCollapse.value = clamped;
@@ -1589,14 +1693,30 @@ export function buildDreamWorld(
     sAttr.needsUpdate = true;
   };
 
+  let frozenCaptured = false;
   const setEndingProgress = (p: number) => {
     endingAmt = Math.max(0, Math.min(1, p));
+    if (!frozenCaptured && endingAmt > 0.01) {
+      frozenCaptured = true;
+      waterfallMat.uniforms.uFrozenTime.value = lastWorldTime;
+    }
+    waterfallMat.uniforms.uFreeze.value = Math.min(1, endingAmt * 2.4);
+    planetMat.uniforms.uPupilMorph.value = endingAmt;
     flowerMat.uniforms.uAscend.value = endingAmt;
     giantEyeGroup.visible = endingAmt > 0.01;
+    // Arrange islands harmoniously in a slow ring around the awakened core
+    const totalIsl = Math.max(1, islandGroups.length - 1);
     islandGroups.forEach((ig, idx) => {
       if (idx === 0) return;
-      const spread = endingAmt * 18;
-      ig.group.position.set(ig.base.x + ig.dir.x * spread, ig.base.y + Math.sin(endingAmt * Math.PI * 0.5 + idx) * endingAmt * 12, ig.base.z + ig.dir.z * spread);
+      const ringA = ((idx - 1) / totalIsl) * Math.PI * 2 + endingAmt * 0.45;
+      const ringR = 54;
+      const tx = Math.cos(ringA) * ringR;
+      const tz = -52 + Math.sin(ringA) * ringR;
+      ig.group.position.set(
+        ig.base.x + (tx - ig.base.x) * endingAmt * 0.55,
+        ig.base.y + Math.sin(endingAmt * Math.PI * 0.5 + idx) * endingAmt * 10,
+        ig.base.z + (tz - ig.base.z) * endingAmt * 0.55
+      );
     });
     scleraMat.opacity = endingAmt * 0.92;
     giantIrisMat.opacity = endingAmt * 0.96;
@@ -1617,9 +1737,24 @@ export function buildDreamWorld(
 
   const update = (t: number, dt: number, playerPos: THREE.Vector3, playerYaw: number, stillSeconds = 0) => {
     lastWorldTime = t;
-    [skyMat, oceanMat, waterfallMat, grassMat, flowerMat, godRayMat, vortexMat, splashPoolMat, originPortalMat].forEach((m) => { if (m.uniforms.uTime) m.uniforms.uTime.value = t; });
+    [skyMat, oceanMat, waterfallMat, grassMat, flowerMat, godRayMat, vortexMat, splashPoolMat, originPortalMat, auroraMat].forEach((m) => { if (m.uniforms.uTime) m.uniforms.uTime.value = t; });
     grassMat.uniforms.uPlayerPos.value.copy(playerPos);
     flowerMat.uniforms.uPlayerPos.value.copy(playerPos);
+
+    // Graceful giant Cloud Whale gliding peacefully across the distant twilight horizon
+    const wAng = t * 0.045 + 0.55;
+    const wx = Math.cos(wAng) * 86;
+    const wz = -104 + Math.sin(wAng) * 42;
+    const wy = 16.5 + Math.sin(t * 0.24) * 3.0;
+    const nextAng = wAng + 0.05;
+    const nwx = Math.cos(nextAng) * 86;
+    const nwz = -104 + Math.sin(nextAng) * 42;
+    whaleGroup.position.set(wx, wy, wz);
+    whaleGroup.rotation.y = Math.atan2(-(nwz - wz), nwx - wx);
+    whaleGroup.rotation.z = Math.cos(t * 0.24) * 0.08;
+    tailPivot.rotation.z = Math.sin(t * 1.35) * 0.24;
+    finL.rotation.x = 1.18 + Math.sin(t * 1.1) * 0.12;
+    finR.rotation.x = -1.18 - Math.sin(t * 1.1) * 0.12;
 
     if (fragmentPulse > 0) {
       fragmentPulse = Math.max(0, fragmentPulse - dt * 0.55);

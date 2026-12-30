@@ -52,6 +52,7 @@ export class DreamWorldController {
   private dprScale = 1;
   private clockHintTimer: number | null = null;
   private arrivalTimer: number | null = null;
+  private arrivalTitleTimer: number | null = null;
   private readyFired = false;
   private tmpPos = new THREE.Vector3();
   private lookFwd = new THREE.Vector3();
@@ -164,7 +165,8 @@ export class DreamWorldController {
     this.onResize();
     this.bindEvents();
 
-    // Render frame 1 immediately for silent mount handshake
+    // Precompile shaders silently behind video before rendering frame 1
+    try { this.renderer.compile(this.scene, this.camera); } catch {}
     this.camera.position.set(this.player.x, this.player.y + PLAYER_EYE_HEIGHT, this.player.z);
     this.camera.rotation.y = this.player.yaw;
     this.camera.rotation.x = this.player.pitch;
@@ -207,17 +209,33 @@ export class DreamWorldController {
     this.audio.init();
     this.ui.revealScene();
 
+    // 10-second cinematic arrival (interruptible immediately on any movement!)
+    // 0–3s clean scenery -> 3–6s butterfly & ambience -> 6–9s "You've finally arrived." -> 9–10s particle dissolve
     this.ui.setArrivalHidden(true);
-    this.ui.playArrivalTitle("You've finally arrived.", Boolean(this.opts.reducedMotion));
+    if (this.opts.reducedMotion) {
+      this.ui.playArrivalTitle("You've finally arrived.", true);
+      this.arrivalTimer = window.setTimeout(() => {
+        if (this.disposed) return;
+        this.ui.setArrivalHidden(false);
+        this.ui.showZoneBanner(this.world.islands[0] ?? null);
+      }, 900);
+      return;
+    }
+
+    this.arrivalTitleTimer = window.setTimeout(() => {
+      if (this.disposed || this.hasMoved) return;
+      this.ui.playArrivalTitle("You've finally arrived.", false);
+    }, 5800);
 
     this.arrivalTimer = window.setTimeout(() => {
+      if (this.disposed || this.hasMoved) return;
       this.ui.setArrivalHidden(false);
       this.ui.showZoneBanner(this.world.islands[0] ?? null);
-    }, this.opts.reducedMotion ? 600 : 3000);
+    }, 9200);
 
     this.clockHintTimer = window.setTimeout(() => {
       if (!this.hasMoved && !this.disposed) this.ui.showSpawnControlsHint(true);
-    }, this.opts.reducedMotion ? 1100 : 3600);
+    }, 9800);
   }
 
   public setMuted(muted: boolean): void {
@@ -399,6 +417,15 @@ export class DreamWorldController {
   private markMoved(): void {
     if (this.hasMoved) return;
     this.hasMoved = true;
+    if (this.arrivalTitleTimer !== null) {
+      window.clearTimeout(this.arrivalTitleTimer);
+      this.arrivalTitleTimer = null;
+    }
+    if (this.arrivalTimer !== null) {
+      window.clearTimeout(this.arrivalTimer);
+      this.arrivalTimer = null;
+    }
+    this.ui.setArrivalHidden(false);
     this.ui.dimControlsHint();
     this.audio.init();
   }
@@ -505,7 +532,7 @@ export class DreamWorldController {
       if (ep >= 1) {
         const finalMuted = this.save.muted;
         this.dispose();
-        this.opts.onWakeUp?.({ muted: finalMuted });
+        this.opts.onWakeUp?.({ muted: finalMuted, secretSeen: true });
         return;
       }
       this.rafId = window.requestAnimationFrame((n) => this.loop(n));
@@ -524,7 +551,7 @@ export class DreamWorldController {
       if (wp >= 1) {
         const finalMuted = this.save.muted;
         this.dispose();
-        this.opts.onWakeUp?.({ muted: finalMuted });
+        this.opts.onWakeUp?.({ muted: finalMuted, secretSeen: false });
         return;
       }
       this.rafId = window.requestAnimationFrame((n) => this.loop(n));
@@ -630,6 +657,7 @@ export class DreamWorldController {
     window.cancelAnimationFrame(this.rafId);
     if (this.clockHintTimer !== null) window.clearTimeout(this.clockHintTimer);
     if (this.arrivalTimer !== null) window.clearTimeout(this.arrivalTimer);
+    if (this.arrivalTitleTimer !== null) window.clearTimeout(this.arrivalTitleTimer);
 
     window.removeEventListener('keydown', this.boundKeyDown);
     window.removeEventListener('keyup', this.boundKeyUp);

@@ -125,6 +125,6 @@ export interface LaunchOptions {
   silentMount?: boolean; // prepare silently behind video until ready!
   onReady?: () => void;
   onMuteChange?: (muted: boolean) => void;
-  onWakeUp?: (finalState: { muted: boolean }) => void;
+  onWakeUp?: (finalState: { muted: boolean; secretSeen?: boolean }) => void;
   onFatalError?: (reason: 'webgl2-unsupported' | 'renderer-init-error' | 'context-lost', detail?: string) => void;
 }

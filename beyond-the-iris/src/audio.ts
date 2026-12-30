@@ -15,6 +15,7 @@ export class DreamAudioEngine {
   private muted = false;
   private initialized = false;
   private whisperTimer: number | null = null;
+  private pianoTimer: number | null = null;
   private stepAccum = 0;
 
   constructor(initialMuted = false) {
@@ -43,6 +44,7 @@ export class DreamAudioEngine {
       this.buildWindLayer(ctx, master);
       this.buildWaterfallSpatial(ctx, master);
       this.scheduleWhispers();
+      this.schedulePiano();
 
       this.initialized = true;
       if (ctx.state === 'suspended') {
@@ -365,10 +367,52 @@ export class DreamAudioEngine {
     this.playChime([329.63, 440.0, 554.37, 659.25, 880.0]);
   }
 
+  private schedulePiano(): void {
+    // Soft atmospheric felt-piano notes floating gently across Dmaj9 / Bm9 / F#m9
+    const scale = [220.0, 277.18, 329.63, 369.99, 440.0, 493.88, 554.37, 659.25];
+    const loop = () => {
+      this.pianoTimer = window.setTimeout(() => {
+        if (!this.ctx || !this.masterGain || this.muted) { loop(); return; }
+        try {
+          const ctx = this.ctx;
+          const now = ctx.currentTime;
+          const count = Math.random() < 0.35 ? 2 : 1;
+          for (let k = 0; k < count; k++) {
+            const f = scale[Math.floor(Math.random() * scale.length)];
+            const t0 = now + k * 0.42;
+            const osc = ctx.createOscillator();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, t0);
+            const sub = ctx.createOscillator();
+            sub.type = 'sine';
+            sub.frequency.setValueAtTime(f * 0.5, t0);
+            const lp = ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.setValueAtTime(1150, t0);
+            lp.frequency.exponentialRampToValueAtTime(320, t0 + 3.8);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(0.055, t0 + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 4.4);
+            osc.connect(lp); sub.connect(lp); lp.connect(g).connect(this.masterGain);
+            osc.start(t0); sub.start(t0);
+            osc.stop(t0 + 4.5); sub.stop(t0 + 4.5);
+          }
+        } catch {}
+        loop();
+      }, 4200 + Math.random() * 4800);
+    };
+    loop();
+  }
+
   public dispose(): void {
     if (this.whisperTimer !== null) {
       window.clearTimeout(this.whisperTimer);
       this.whisperTimer = null;
+    }
+    if (this.pianoTimer !== null) {
+      window.clearTimeout(this.pianoTimer);
+      this.pianoTimer = null;
     }
     this.oscillators.forEach((o) => {
       try {

@@ -663,6 +663,11 @@
     let curGy = 0;
     let lastMoveAt = 0;
     let heroVisible = true;
+    let saccX = 0;
+    let saccY = 0;
+    let nextSaccadeAt = 0;
+    let proxSmooth = 0;
+    let proxTarget = 0;
 
     if ('IntersectionObserver' in window) {
       const hObs = new IntersectionObserver(
@@ -694,6 +699,8 @@
           const clamp = mag > 1 ? 1 / mag : 1;
           targetGx = gx * clamp;
           targetGy = gy * clamp;
+          const distPx = Math.hypot(e.clientX - cx, e.clientY - cy);
+          proxTarget = Math.max(0, Math.min(1, 1 - distPx / Math.max(260, vw * 0.28)));
         }
       },
       { passive: true }
@@ -713,13 +720,22 @@
         if (window.__IRIS_EYE_OVERRIDE__) {
           targetGx = window.__IRIS_EYE_OVERRIDE__.gx;
           targetGy = window.__IRIS_EYE_OVERRIDE__.gy;
+          saccX = 0; saccY = 0;
           curGx += (targetGx - curGx) * 0.28;
           curGy += (targetGy - curGy) * 0.28;
         } else {
+          // Realistic subtle micro-saccades (tiny natural jumps every 0.9–2.6s)
+          if (now >= nextSaccadeAt) {
+            nextSaccadeAt = now + 900 + Math.random() * 1700;
+            saccX = (Math.random() - 0.5) * 0.045;
+            saccY = (Math.random() - 0.5) * 0.032;
+          }
           curNx += (targetNx - curNx) * 0.085;
           curNy += (targetNy - curNy) * 0.085;
-          curGx += (targetGx - curGx) * 0.1;
-          curGy += (targetGy - curGy) * 0.1;
+          curGx += (targetGx + saccX - curGx) * 0.11;
+          curGy += (targetGy + saccY - curGy) * 0.11;
+          proxSmooth += (proxTarget - proxSmooth) * 0.08;
+          heroSection.style.setProperty('--iris-prox', proxSmooth.toFixed(3));
         }
 
         if (irisPivot && irisBall) {

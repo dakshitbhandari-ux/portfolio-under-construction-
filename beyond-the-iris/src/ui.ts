@@ -401,7 +401,7 @@ export class DreamUI {
         }
       };
       this.arrivalRaf = window.requestAnimationFrame(tick);
-    }, 1850);
+    }, 2900);
   }
 
   public showSpawnControlsHint(show: boolean): void {

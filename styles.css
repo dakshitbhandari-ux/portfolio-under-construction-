@@ -2960,32 +2960,140 @@ body.iris-kb-focus .ph-iris-ball {
   box-shadow: 0 0 0 3px rgba(120, 220, 232, 0.85), 0 0 32px rgba(61, 224, 168, 0.6) !important;
 }
 
-/* Subtle hover affordance micro-pill centered cleanly beneath lower eyelid */
+/* Subtle hover affordance micro-pill centered cleanly beneath lower eyelid, clamped away from viewport edge */
 .iris-hover-cue {
   position: fixed;
-  left: var(--iris-ox, 82vw);
+  left: min(var(--iris-ox, 82vw), calc(100vw - 138px));
   top: calc(var(--iris-oy, 42vh) + clamp(148px, 16.4vw, 206px));
   transform: translate(-50%, 6px);
   z-index: 9;
   pointer-events: none;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  padding: 6px 14px;
+  gap: 8px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  padding: 5px 14px;
   border-radius: 999px;
-  background: rgba(3, 8, 12, 0.84);
-  border: 1px solid rgba(61, 224, 168, 0.45);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(61, 224, 168, 0.16);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: rgba(228, 245, 255, 0.96);
+  background: rgba(3, 8, 12, 0.56);
+  border: 1px solid rgba(228, 245, 255, 0.16);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: rgba(228, 245, 255, 0.92);
   white-space: nowrap;
   opacity: 0;
-  transition: opacity 0.2s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.4s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Subtle emerald-gold iris fibres revealed during hover dilation & Stage 3 dive */
+.ph-iris-fibres {
+  position: absolute;
+  inset: -4%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: calc(var(--iris-prox, 0) * 0.28);
+  background:
+    repeating-conic-gradient(
+      from 0deg,
+      rgba(61, 224, 168, 0.0) 0deg 2.2deg,
+      rgba(120, 220, 232, 0.36) 2.5deg 3.1deg,
+      rgba(255, 230, 163, 0.16) 3.4deg 4.2deg
+    );
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 24%, #000 42%, #000 72%, transparent 94%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 24%, #000 42%, #000 72%, transparent 94%);
+  transition: opacity 0.45s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  mix-blend-mode: screen;
+}
+
+.iris-phase-dilate .ph-iris-fibres {
+  opacity: 0.92 !important;
+  transform: scale(1.6) rotate(12deg);
+}
+
+/* Miniature moving dream clouds drifting inside pupil core */
+.ph-pupil-clouds {
+  position: absolute;
+  inset: -25%;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 46% 24% at 30% 42%, rgba(120, 220, 232, 0.42) 0%, transparent 100%),
+    radial-gradient(ellipse 52% 28% at 68% 60%, rgba(61, 224, 168, 0.34) 0%, transparent 100%);
+  filter: blur(2.5px);
+  mix-blend-mode: screen;
+  transition: opacity 0.7s ease;
+  animation: irisCloudsDrift 11s ease-in-out infinite alternate;
+}
+
+@keyframes irisCloudsDrift {
+  0% { transform: translateX(-10%) translateY(4%) scale(1.0); }
+  100% { transform: translateX(10%) translateY(-4%) scale(1.12); }
+}
+
+.iris-portal-hover .ph-pupil-clouds,
+.iris-phase-dilate .ph-pupil-clouds {
+  opacity: 0.85;
+}
+
+/* Dynamic proximity-driven dilation before full hover */
+.ph-pupil-layer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(calc(1 + var(--iris-prox, 0) * 0.28));
+  background: radial-gradient(circle at 50% 48%, #020408 0%, #030609 68%, rgba(8, 28, 22, 0.92) 100%);
+  box-shadow: 0 0 12px 4px rgba(3, 6, 9, 0.92), 0 0 0 2px rgba(255, 212, 130, 0.16);
+  overflow: hidden;
+  pointer-events: none;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
+  will-change: transform;
+}
+
+/* Subtle moisture sheen along lower eyelid bed */
+.ph-eye-socket-shadow::after {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 10%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, rgba(228, 245, 255, 0.36) 50%, transparent 100%);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+/* Return whisper after Secret Ending: "Some dreams remember you." (sits cleanly above SCROLL cue!) */
+.iris-return-whisper {
+  position: fixed;
+  left: 50%;
+  bottom: max(106px, calc(env(safe-area-inset-bottom) + 92px));
+  transform: translate(-50%, 10px);
+  z-index: 99990;
+  pointer-events: none;
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: rgba(3, 8, 12, 0.54);
+  border: 1px solid rgba(120, 220, 232, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(13.5px, 1.6vw, 17px);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: #E4F5FF;
+  text-shadow: 0 2px 24px rgba(61, 224, 168, 0.55), 0 2px 12px rgba(0, 0, 0, 0.9);
+  opacity: 0;
+  transition: opacity 0.9s ease, transform 1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.iris-return-whisper.is-shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 body.iris-entry-dim .iris-hover-cue,
@@ -3020,23 +3128,6 @@ body.iris-hover-dim .iris-hover-cue {
   transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 7;
-}
-
-/* Inner pupil core with stars & miniature dream forest reflection */
-.ph-pupil-layer {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 34%;
-  height: 34%;
-  border-radius: 50%;
-  transform: translate(-50%, -50%) scale(1);
-  background: radial-gradient(circle at 50% 48%, #020408 0%, #030609 68%, rgba(8, 28, 22, 0.92) 100%);
-  box-shadow: 0 0 12px 4px rgba(3, 6, 9, 0.92), 0 0 0 2px rgba(255, 212, 130, 0.16);
-  overflow: hidden;
-  pointer-events: none;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.55s ease;
-  will-change: transform;
 }
 
 /* Soft curved corneal glass catchlight overlay spanning pupil & inner iris */
@@ -3339,17 +3430,33 @@ body.iris-portal-dark {
   opacity: 1;
 }
 
-.iris-video-ambient {
+/* Extended 16:9 Desktop Forest Environment cradling the Portrait Cycling Video */
+.iris-video-wings {
   position: absolute;
-  inset: -12%;
-  width: 124%;
-  height: 124%;
+  inset: 0;
   z-index: 1;
-  display: block;
-  object-fit: cover;
-  filter: blur(52px) brightness(0.62) saturate(1.25);
-  opacity: 0.78;
+  background: url("assets/beyond-the-iris/video-forest-wings.jpg") center bottom / cover no-repeat;
+  filter: brightness(0.76) saturate(1.04);
+  transform: scale(1.03);
+  transition: transform 8s ease-out;
   pointer-events: none;
+}
+
+.iris-video-overlay.is-active .iris-video-wings {
+  transform: scale(1.0);
+}
+
+.iris-video-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.iris-video-ambient {
+  display: none;
 }
 
 .iris-video-edge-vignette {
@@ -3358,8 +3465,8 @@ body.iris-portal-dark {
   z-index: 2;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(3, 6, 9, 0.78) 0%, rgba(3, 6, 9, 0.24) 24%, transparent 40%, transparent 60%, rgba(3, 6, 9, 0.24) 76%, rgba(3, 6, 9, 0.78) 100%),
-    radial-gradient(ellipse 76% 100% at 50% 50%, transparent 48%, rgba(3, 6, 9, 0.65) 100%);
+    linear-gradient(180deg, rgba(3, 6, 9, 0.45) 0%, transparent 24%, transparent 76%, rgba(3, 6, 9, 0.55) 100%),
+    radial-gradient(ellipse 86% 100% at 50% 50%, transparent 48%, rgba(3, 6, 9, 0.62) 100%);
 }
 
 .iris-video-el {
@@ -3371,9 +3478,9 @@ body.iris-portal-dark {
   max-height: 100dvh;
   object-fit: contain;
   object-position: center center;
-  filter: saturate(0.92) contrast(1.03);
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 16%, #000 84%, transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0%, #000 16%, #000 84%, transparent 100%);
+  filter: saturate(0.95) contrast(1.02);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 18%, #000 82%, transparent 100%);
   border: 0;
   box-shadow: none;
 }
@@ -3401,8 +3508,12 @@ body.iris-portal-dark {
   background: linear-gradient(90deg, #3DE0A8 0%, #78DCE8 100%);
 }
 
-/* On portrait screens (phones), fill 100% edge-to-edge with zero top/bottom dark bars */
+/* On portrait screens (phones), fill 100% edge-to-edge with zero side wings */
 @media (orientation: portrait) {
+  .iris-video-wings,
+  .iris-video-particles {
+    display: none;
+  }
   .iris-video-el {
     width: 100vw;
     width: 100dvw;
@@ -3534,242 +3645,630 @@ body.iris-portal-dark {
   transition: opacity 0.9s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Interactive 2.5D Fallback Dream World (shown gracefully when WebGL2 is unavailable/fails) */
-.iris-fallback {
+/* =====================================================================
+   BEYOND THE IRIS V3 — 9-Layer Explorable 2.5D Fallback Universe
+   Replaces legacy card grid; WebGL2 technical info lives in Settings.
+   ===================================================================== */
+.iris-fb9 {
   position: fixed;
   inset: 0;
   z-index: 99995;
   background: #030609;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
   color: #E4F5FF;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  animation: irisFallbackIn 0.6s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  cursor: grab;
+  animation: irisFb9In 0.75s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@keyframes irisFallbackIn {
+.iris-fb9.is-dragging {
+  cursor: grabbing;
+}
+
+@keyframes irisFb9In {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-.iris-fallback__bg {
-  position: fixed;
+/* Layer 1: Deep Starfield Canvas */
+.iris-fb9__stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Camera viewport moving layers with parallax + smooth island fly-to */
+.iris-fb9__layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Layer 2: Luminous Crescent Planet & Nebula Panorama */
+.iris-fb9__sky-wrap {
+  z-index: 2;
+  transform: translate3d(calc(var(--cam-x, 0px) * 0.14), calc(var(--cam-y, 0px) * 0.1), 0) scale(1.12);
+  transition: transform 0.2s ease-out;
+}
+
+.iris-fb9__sky-img {
+  position: absolute;
   inset: -4%;
   width: 108%;
   height: 108%;
   object-fit: cover;
-  filter: brightness(0.62) saturate(1.05);
-  transform: translate3d(var(--fb-px, 0px), var(--fb-py, 0px), 0) scale(1.04);
-  transition: transform 0.25s ease-out;
-  pointer-events: none;
+  object-position: center 22%;
+  filter: brightness(0.84) saturate(1.06) contrast(1.04);
 }
 
-.iris-fallback__scrim {
-  position: fixed;
+.iris-fb9__sky-tint {
+  position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(3, 6, 9, 0.56) 0%, rgba(8, 15, 33, 0.42) 45%, rgba(3, 6, 9, 0.88) 100%);
-  pointer-events: none;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 100%, rgba(3, 6, 9, 0.88) 0%, rgba(3, 6, 9, 0.2) 60%, transparent 100%),
+    linear-gradient(180deg, rgba(3, 6, 9, 0.36) 0%, transparent 32%, rgba(3, 6, 9, 0.42) 100%);
 }
 
-.iris-fallback__canvas {
-  position: fixed;
+/* Layer 3: Distant Floating Mountain Ranges */
+.iris-fb9__mountains {
+  z-index: 3;
+  inset: auto -8% 0 -8%;
+  height: 46%;
+  transform: translate3d(calc(var(--cam-x, 0px) * 0.28), calc(var(--cam-y, 0px) * 0.18), 0);
+  transition: transform 0.22s ease-out;
+}
+
+.iris-fb9__mountains svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Layer 4: Drifting Cloud Formations */
+.iris-fb9__clouds {
+  z-index: 4;
+  transform: translate3d(calc(var(--cam-x, 0px) * 0.42), calc(var(--cam-y, 0px) * 0.22), 0);
+  overflow: hidden;
+}
+
+.iris-fb9__cloud-band {
+  position: absolute;
+  left: -20%;
+  width: 140%;
+  border-radius: 50%;
+  filter: blur(28px);
+  opacity: 0.42;
+  background: radial-gradient(ellipse 46% 52% at 50% 50%, rgba(120, 220, 232, 0.24) 0%, rgba(18, 59, 45, 0.18) 45%, transparent 78%);
+  animation: irisFbCloudDrift 34s ease-in-out infinite alternate;
+}
+
+.iris-fb9__cloud-band--a {
+  bottom: 10%;
+  height: 22vh;
+  animation-duration: 38s;
+}
+
+.iris-fb9__cloud-band--b {
+  bottom: 2%;
+  height: 26vh;
+  opacity: 0.55;
+  background: radial-gradient(ellipse 52% 56% at 38% 55%, rgba(228, 245, 255, 0.18) 0%, rgba(8, 24, 38, 0.5) 55%, transparent 82%);
+  animation-duration: 28s;
+  animation-direction: alternate-reverse;
+}
+
+.iris-fb9__cloud-band--c {
+  top: 22%;
+  height: 18vh;
+  opacity: 0.24;
+  background: radial-gradient(ellipse 40% 50% at 68% 50%, rgba(136, 133, 201, 0.28) 0%, transparent 76%);
+  animation-duration: 46s;
+}
+
+@keyframes irisFbCloudDrift {
+  0% { transform: translateX(-5%); }
+  100% { transform: translateX(6%); }
+}
+
+/* Layer 5: Interactive Floating Islands World Stage */
+.iris-fb9__world {
+  z-index: 5;
+  pointer-events: none;
+  transform-origin: center center;
+  transform: translate3d(calc(var(--cam-x, 0px) * 0.92), calc(var(--cam-y, 0px) * 0.65), 0) scale(var(--cam-z, 1));
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.iris-fb9.is-dragging .iris-fb9__world {
+  transition: none;
+}
+
+.iris-fb9.is-flying .iris-fb9__world {
+  transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Constellation guide lines gently connecting floating islands */
+.iris-fb9__constellation {
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
+  opacity: 0.28;
 }
 
-.iris-fallback__inner {
+.iris-fb9__island {
+  position: absolute;
+  left: var(--ix);
+  top: var(--iy);
+  width: var(--iw);
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  background: none;
+  border: 0;
+  padding: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  color: #E4F5FF;
+  outline: none;
+  animation: irisFbFloat var(--fdur, 7s) ease-in-out infinite alternate;
+  animation-delay: var(--fdel, 0s);
+  transition: filter 0.38s ease, opacity 0.45s ease;
+}
+
+@keyframes irisFbFloat {
+  0% { margin-top: 0px; }
+  100% { margin-top: -11px; }
+}
+
+.iris-fb9__island-aura {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--iaccent, #78DCE8) 0%, transparent 68%);
+  opacity: 0.08;
+  filter: blur(22px);
+  transition: opacity 0.4s ease, transform 0.45s ease;
+  pointer-events: none;
+}
+
+.iris-fb9__island-img {
   position: relative;
-  z-index: 2;
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: max(28px, env(safe-area-inset-top)) clamp(18px, 4vw, 36px) max(48px, env(safe-area-inset-bottom));
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  mix-blend-mode: lighten;
+  -webkit-mask-image: radial-gradient(ellipse 46% 46% at 50% 50%, #000 62%, transparent 98%);
+  mask-image: radial-gradient(ellipse 46% 46% at 50% 50%, #000 62%, transparent 98%);
+  filter: brightness(0.9) saturate(1.06) drop-shadow(0 20px 30px rgba(0, 0, 0, 0.55));
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease;
+  pointer-events: none;
 }
 
-.iris-fallback__top {
+.iris-fb9__island-meta {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  transform: translate(-50%, 6px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0.72;
+  transition: opacity 0.35s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.iris-fb9__island-index {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--iaccent, #78DCE8);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.iris-fb9__island-name {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(13px, 1.2vw, 15.5px);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: #F2FAFF;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95), 0 0 24px rgba(3, 6, 9, 0.9);
+}
+
+.iris-fb9__island:hover .iris-fb9__island-aura,
+.iris-fb9__island:focus-visible .iris-fb9__island-aura,
+.iris-fb9__island.is-selected .iris-fb9__island-aura {
+  opacity: 0.38;
+  transform: scale(1.16);
+}
+
+.iris-fb9__island:hover .iris-fb9__island-img,
+.iris-fb9__island:focus-visible .iris-fb9__island-img,
+.iris-fb9__island.is-selected .iris-fb9__island-img {
+  transform: scale(1.06) translateY(-4px);
+  filter: brightness(1.12) saturate(1.18) drop-shadow(0 26px 40px rgba(0, 0, 0, 0.65));
+}
+
+.iris-fb9__island:hover .iris-fb9__island-meta,
+.iris-fb9__island:focus-visible .iris-fb9__island-meta,
+.iris-fb9__island.is-selected .iris-fb9__island-meta {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.iris-fb9__island:focus-visible .iris-fb9__island-meta {
+  outline: 1px solid rgba(120, 220, 232, 0.65);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
+.iris-fb9.has-focus .iris-fb9__island:not(.is-selected) {
+  opacity: 0.32;
+  filter: blur(2px);
+}
+
+/* Layer 7: Foreground Forest Framing Silhouettes (extra-wide to hide edges under pan/zoom!) */
+.iris-fb9__fg-forest {
+  z-index: 7;
+  inset: auto -22% -4% -22%;
+  height: 44vh;
+  background: url("assets/beyond-the-iris/video-forest-wings.jpg") center bottom / cover no-repeat;
+  -webkit-mask-image:
+    radial-gradient(ellipse 32% 72% at 14% 100%, #000 22%, transparent 68%),
+    radial-gradient(ellipse 32% 72% at 86% 100%, #000 22%, transparent 68%);
+  mask-image:
+    radial-gradient(ellipse 32% 72% at 14% 100%, #000 22%, transparent 68%),
+    radial-gradient(ellipse 32% 72% at 86% 100%, #000 22%, transparent 68%);
+  filter: brightness(0.45) contrast(1.15);
+  opacity: 0.85;
+  transform: translate3d(calc(var(--cam-x, 0px) * 1.25), calc(var(--cam-y, 0px) * 0.45), 0);
+  transition: transform 0.18s ease-out;
+}
+
+/* Layers 6, 8 & 9: Waterfall Mist, Glowing Flowers, Fireflies & Lens Dust */
+.iris-fb9__fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 8;
+  pointer-events: none;
+}
+
+/* Minimal cinematic vignette framing the 2.5D universe */
+.iris-fb9__vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background: radial-gradient(ellipse 90% 88% at 50% 48%, transparent 52%, rgba(3, 6, 9, 0.72) 100%);
+}
+
+/* Discreet top bar */
+.iris-fb9__hud {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: max(20px, env(safe-area-inset-left));
+  right: max(20px, env(safe-area-inset-right));
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: clamp(28px, 5vw, 52px);
+  gap: 12px;
+  pointer-events: none;
 }
 
-.iris-fallback__badge {
+.iris-fb9__brand {
+  pointer-events: auto;
   display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.iris-fb9__brand-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(228, 245, 255, 0.92);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+}
+
+.iris-fb9__brand-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: rgba(228, 245, 255, 0.56);
+}
+
+.iris-fb9__hud-actions {
+  display: flex;
   align-items: center;
   gap: 8px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #78DCE8;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(3, 6, 9, 0.55);
-  border: 1px solid rgba(120, 220, 232, 0.3);
-  backdrop-filter: blur(10px);
+  pointer-events: auto;
 }
 
-.iris-fallback__wake {
+.iris-fb9__pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  min-height: 40px;
-  padding: 0 16px;
-  white-space: nowrap;
-  flex-shrink: 0;
+  min-height: 38px;
+  padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid rgba(228, 245, 255, 0.28);
-  background: rgba(8, 15, 33, 0.62);
+  border: 1px solid rgba(228, 245, 255, 0.24);
+  background: rgba(5, 11, 18, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #E4F5FF;
-  font-size: 13px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  backdrop-filter: blur(12px);
-  transition: border-color 0.2s, background 0.2s;
+  white-space: nowrap;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
 }
 
-.iris-fallback__wake svg {
+.iris-fb9__pill--icon {
+  width: 38px;
+  padding: 0;
+}
+
+.iris-fb9__pill svg {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
 }
 
-.iris-fallback__wake:hover,
-.iris-fallback__wake:focus-visible {
+.iris-fb9__pill:hover,
+.iris-fb9__pill:focus-visible {
   border-color: #78DCE8;
   background: rgba(18, 59, 45, 0.45);
+  color: #FFFFFF;
   outline: none;
 }
 
-.iris-fallback__hero {
-  max-width: 640px;
-  margin-bottom: clamp(28px, 5vw, 44px);
-}
-
-.iris-fallback__hero h2 {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(28px, 4.6vw, 44px);
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-  color: #E4F5FF;
-  margin: 0 0 12px;
-  text-shadow: 0 6px 28px rgba(3, 6, 9, 0.85);
-}
-
-.iris-fallback__hero p {
-  font-size: 15px;
-  line-height: 1.65;
-  color: rgba(228, 245, 255, 0.82);
-  margin: 0;
-}
-
-.iris-fallback__reason {
-  margin-top: 10px !important;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11.5px !important;
-  color: rgba(255, 230, 163, 0.86) !important;
-}
-
-.iris-fallback__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 14px;
-  margin-bottom: 24px;
-}
-
-.iris-fallback__card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 18px 20px;
+/* Optional Settings Popover (keeps technical WebGL info out of the art scene!) */
+.iris-fb9__settings {
+  position: fixed;
+  top: max(66px, calc(env(safe-area-inset-top) + 48px));
+  right: max(20px, env(safe-area-inset-right));
+  z-index: 25;
+  width: min(300px, calc(100vw - 40px));
+  padding: 16px 18px;
   border-radius: 16px;
-  background: rgba(8, 15, 33, 0.56);
-  border: 1px solid rgba(228, 245, 255, 0.14);
-  backdrop-filter: blur(12px);
+  background: rgba(4, 10, 17, 0.9);
+  border: 1px solid rgba(120, 220, 232, 0.26);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62);
   color: #E4F5FF;
-  text-decoration: none;
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+  cursor: default;
 }
 
-.iris-fallback__card:hover,
-.iris-fallback__card:focus-visible {
-  transform: translateY(-3px);
-  border-color: rgba(120, 220, 232, 0.55);
-  background: rgba(18, 59, 45, 0.34);
-  outline: none;
-}
-
-.iris-fallback__card-num {
+.iris-fb9__settings h4 {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
+  font-size: 10px;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #78DCE8;
-}
-
-.iris-fallback__card h3 {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 18px;
-  font-weight: 700;
-  margin: 0;
-  color: #FFFFFF;
-}
-
-.iris-fallback__card p {
-  font-size: 13px;
-  line-height: 1.5;
-  color: rgba(228, 245, 255, 0.72);
-  margin: 0;
-}
-
-.iris-fallback__card-cta {
-  margin-top: auto;
-  padding-top: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #FFE6A3;
-}
-
-.iris-fallback__detail {
-  padding: 20px 22px;
-  border-radius: 16px;
-  background: rgba(3, 6, 9, 0.74);
-  border: 1px solid rgba(120, 220, 232, 0.34);
-  backdrop-filter: blur(14px);
-  color: #E4F5FF;
-}
-
-.iris-fallback__detail h3 {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 20px;
   margin: 0 0 8px;
 }
 
-.iris-fallback__detail p {
-  font-size: 14px;
-  line-height: 1.6;
-  color: rgba(228, 245, 255, 0.8);
-  margin: 0 0 12px;
+.iris-fb9__settings p {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgba(228, 245, 255, 0.78);
+  margin: 0 0 10px;
 }
 
-.iris-fallback__actions {
+.iris-fb9__settings-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: rgba(255, 230, 163, 0.85);
+  padding-top: 8px;
+  border-top: 1px solid rgba(228, 245, 255, 0.12);
+}
+
+/* Integrated bottom island jump rail */
+.iris-fb9__dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(4, 10, 17, 0.6);
+  border: 1px solid rgba(228, 245, 255, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.iris-fb9__dock::-webkit-scrollbar {
+  display: none;
+}
+
+.iris-fb9__dock-btn {
+  border: 0;
+  background: transparent;
+  color: rgba(228, 245, 255, 0.7);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+
+.iris-fb9__dock-btn:hover,
+.iris-fb9__dock-btn:focus-visible,
+.iris-fb9__dock-btn.is-active {
+  background: rgba(120, 220, 232, 0.18);
+  color: #FFFFFF;
+  outline: none;
+}
+
+/* Arrival whisper centered over sky on entry */
+.iris-fb9__whisper {
+  position: fixed;
+  left: 50%;
+  top: 15%;
+  transform: translateX(-50%);
+  z-index: 15;
+  pointer-events: none;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(20px, 3.2vw, 34px);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #E4F5FF;
+  text-align: center;
+  text-shadow: 0 4px 32px rgba(3, 6, 9, 0.92), 0 0 28px rgba(120, 220, 232, 0.36);
+  opacity: 1;
+  transition: opacity 1.1s ease, transform 1.2s ease;
+}
+
+.iris-fb9__whisper.is-gone {
+  opacity: 0;
+  transform: translate(-50%, -10px);
+}
+
+/* Integrated floating island narrative panel when zoomed in */
+.iris-fb9__panel {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  top: 50%;
+  transform: translateY(-50%) translateX(18px);
+  z-index: 22;
+  width: min(410px, calc(100vw - 32px));
+  max-height: min(76vh, 620px);
+  overflow-y: auto;
+  padding: 24px 26px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(6, 14, 24, 0.88) 0%, rgba(3, 7, 12, 0.92) 100%);
+  border: 1px solid rgba(120, 220, 232, 0.28);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.7);
+  color: #E4F5FF;
+  opacity: 0;
+  pointer-events: none;
+  cursor: default;
+  transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.iris-fb9__panel.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(-50%) translateX(0);
+}
+
+.iris-fb9__panel-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #78DCE8;
+  margin-bottom: 6px;
+}
+
+.iris-fb9__panel h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 10px;
+  color: #FFFFFF;
+}
+
+.iris-fb9__panel p {
+  font-size: 14px;
+  line-height: 1.62;
+  color: rgba(228, 245, 255, 0.82);
+  margin: 0 0 14px;
+}
+
+.iris-fb9__proj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.iris-fb9__proj {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(12, 24, 38, 0.6);
+  border: 1px solid rgba(228, 245, 255, 0.12);
+  color: #E4F5FF;
+  text-decoration: none;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
+}
+
+.iris-fb9__proj:hover {
+  border-color: rgba(120, 220, 232, 0.56);
+  background: rgba(18, 59, 45, 0.36);
+  transform: translateX(3px);
+}
+
+.iris-fb9__proj strong {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.iris-fb9__proj span {
+  font-size: 12.5px;
+  color: rgba(228, 245, 255, 0.68);
+  line-height: 1.45;
+}
+
+.iris-fb9__svc-list {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: rgba(228, 245, 255, 0.82);
+}
+
+.iris-fb9__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
+  gap: 8px;
+  margin-top: 14px;
 }
 
-.iris-fallback__detail-btn {
+.iris-fb9__btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 38px;
-  padding: 0 14px;
+  padding: 0 15px;
   border-radius: 999px;
   background: rgba(120, 220, 232, 0.16);
   border: 1px solid rgba(120, 220, 232, 0.48);
@@ -3778,17 +4277,92 @@ body.iris-portal-dark {
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
 }
 
-.iris-fallback__detail-btn:hover {
-  background: rgba(120, 220, 232, 0.28);
+.iris-fb9__btn:hover {
+  background: rgba(120, 220, 232, 0.3);
+  border-color: #E4F5FF;
+}
+
+.iris-fb9__btn--ghost {
+  background: rgba(228, 245, 255, 0.06);
+  border-color: rgba(228, 245, 255, 0.24);
+}
+
+@media (max-width: 768px) {
+  .iris-fb9__brand-hint,
+  .iris-fb9__constellation {
+    display: none;
+  }
+  .iris-fb9__island {
+    width: clamp(128px, 36vw, 174px) !important;
+  }
+  .iris-fb9__island[data-fb9-id="well"] {
+    left: 28% !important;
+    top: 23% !important;
+  }
+  .iris-fb9__island[data-fb9-id="unknown"] {
+    left: 72% !important;
+    top: 23% !important;
+  }
+  .iris-fb9__island[data-fb9-id="archive"] {
+    left: 25% !important;
+    top: 46% !important;
+  }
+  .iris-fb9__island[data-fb9-id="workshop"] {
+    left: 75% !important;
+    top: 46% !important;
+  }
+  .iris-fb9__island[data-fb9-id="origin"] {
+    left: 50% !important;
+    top: 68% !important;
+    width: clamp(162px, 44vw, 210px) !important;
+  }
+  .iris-fb9__island-meta {
+    opacity: 0.94;
+    bottom: -4%;
+  }
+  .iris-fb9__island-name {
+    font-size: 12.5px;
+  }
+  .iris-fb9__dock {
+    gap: 2px;
+    padding: 4px;
+    max-width: calc(100vw - 16px);
+  }
+  .iris-fb9__dock-btn {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  .iris-fb9__panel {
+    right: 16px;
+    left: 16px;
+    top: auto;
+    bottom: 74px;
+    width: auto;
+    max-height: 54vh;
+    transform: translateY(18px);
+  }
+  .iris-fb9__panel.is-open {
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .iris-fallback__bg {
-    transform: none !important;
+  .iris-fb9__cloud-band,
+  .iris-fb9__island {
+    animation: none !important;
   }
-  .ph-pupil-stars {
+  .iris-fb9__sky-wrap,
+  .iris-fb9__mountains,
+  .iris-fb9__clouds,
+  .iris-fb9__fg-forest,
+  .iris-fb9__world {
+    transition: none !important;
+  }
+  .ph-pupil-stars,
+  .ph-pupil-clouds {
     animation: none !important;
   }
 }
