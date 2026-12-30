@@ -15,8 +15,8 @@
   if (!trigger || !hero || !irisBall || !irisPivot) return;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=16';
-  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=16';
+  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=26';
+  const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=26';
   const WARP_VIDEO_URL = './assets/beyond-the-iris/warp-transition.mp4?v=5';
   const BRIDGE_IMG_URL = './assets/beyond-the-iris/video-bridge.jpg?v=1';
   const V5_PANORAMA_URL = './assets/beyond-the-iris/v5-valley-panorama.jpg?v=1';
@@ -400,16 +400,25 @@
             vec3 outerCol = vec3(0.015, 0.022, 0.026);
             float irisMask = 1.0 - smooth01(0.50, 0.54 + blurAmt * 0.08, rr);
 
-            // Miniature moonlit forest & crescent horizon reflected inside the expanding pupil!
+            // Delicate golden-afternoon tulip meadow & soft sunlit bokeh reflected inside the pupil!
             vec2 pupUv = p / max(0.001, pupilR);
-            float treeSil = sin(pupUv.x * 16.0) * 0.08 + sin(pupUv.x * 37.0) * 0.04;
-            float horizon = smooth01(0.06, -0.06, pupUv.y + 0.18 + treeSil);
-            float moonSpot = exp(-dot(pupUv - vec2(-0.18, 0.34), pupUv - vec2(-0.18, 0.34)) * 28.0);
-            float reflectFade = smooth01(0.45, 1.25, t) * (1.0 - smooth01(1.9, 2.5, t));
-            vec3 pupilCol = mix(vec3(0.012, 0.026, 0.038), vec3(0.08, 0.16, 0.19), smooth01(-0.2, 0.65, pupUv.y));
-            pupilCol += vec3(0.76, 0.84, 0.88) * moonSpot * 0.85;
-            pupilCol = mix(pupilCol, vec3(0.01, 0.018, 0.016), horizon * 0.82);
-            pupilCol = mix(vec3(0.006, 0.008, 0.01), pupilCol, reflectFade * 0.72);
+            float treeSil = smooth01(0.08, -0.32, pupUv.y + sin(pupUv.x * 9.0) * 0.08 + fbm(pupUv * 4.0) * 0.14);
+            float sunSpot = exp(-dot(pupUv - vec2(-0.16, 0.24), pupUv - vec2(-0.16, 0.24)) * 12.0);
+            float bokehY1 = exp(-dot(pupUv - vec2(-0.26, -0.28), pupUv - vec2(-0.26, -0.28)) * 32.0);
+            float bokehY2 = exp(-dot(pupUv - vec2(0.06, -0.34), pupUv - vec2(0.06, -0.34)) * 28.0);
+            float bokehY3 = exp(-dot(pupUv - vec2(0.32, -0.24), pupUv - vec2(0.32, -0.24)) * 38.0);
+            float bokehP1 = exp(-dot(pupUv - vec2(-0.08, -0.14), pupUv - vec2(-0.08, -0.14)) * 34.0);
+            float bokehP2 = exp(-dot(pupUv - vec2(0.22, -0.10), pupUv - vec2(0.22, -0.10)) * 40.0);
+            float bokehR1 = exp(-dot(pupUv - vec2(-0.34, -0.06), pupUv - vec2(-0.34, -0.06)) * 44.0);
+            float dewGlow = smoothstep(0.68, 0.94, fbm(pupUv * 12.0 + vec2(0.0, t * 0.12))) * smooth01(-0.05, 0.22, pupUv.y);
+            float reflectFade = smooth01(0.25, 0.95, t) * (1.0 - smooth01(1.9, 2.55, t));
+            vec3 pupilCol = mix(vec3(0.04, 0.05, 0.025), vec3(0.18, 0.17, 0.10), smooth01(-0.4, 0.55, pupUv.y));
+            pupilCol += vec3(1.0, 0.85, 0.48) * (sunSpot * 0.72 + dewGlow * 0.32);
+            pupilCol = mix(pupilCol, vec3(0.10, 0.14, 0.06), treeSil * 0.52);
+            pupilCol += vec3(0.95, 0.76, 0.22) * (bokehY1 + bokehY2 * 0.9 + bokehY3 * 0.8) * 0.78;
+            pupilCol += vec3(0.88, 0.48, 0.38) * (bokehP1 + bokehP2 * 0.85) * 0.72;
+            pupilCol += vec3(0.68, 0.16, 0.20) * bokehR1 * 0.65;
+            pupilCol = mix(vec3(0.014, 0.016, 0.012), pupilCol, reflectFade * 0.92);
 
             float pupilEdge = smooth01(pupilR - 0.018 - blurAmt * 0.04, pupilR + 0.022 + blurAmt * 0.04, rr);
             vec3 col = mix(pupilCol, mix(outerCol, irisCol, irisMask), pupilEdge);
@@ -447,20 +456,20 @@
 
             // Fade smoothly in from real eye at t=0.0..0.58s
             float enterAlpha = smooth01(0.18, 0.62, uTime);
-            // Sequence 4 (2.5–2.9s): complete darkness + single distant pinpoint of moonlight!
-            float darkMix = smooth01(2.26, 2.56, uTime);
-            vec3 obsidian = vec3(0.012, 0.018, 0.022);
+            // Sequence 4 (2.35–2.75s): single warm golden cinematic flash into the sunlit dream!
+            float darkMix = smooth01(2.2, 2.48, uTime);
+            vec3 warmUmber = vec3(0.09, 0.07, 0.04);
             vec2 mp = (uv - vec2(0.5, 0.5)) * vec2(uAspect, 1.0);
             float md = length(mp);
-            float pinSize = mix(0.009, 0.042, smooth01(2.55, 2.95, uTime));
-            float pinpoint = exp(-md * md / max(0.00001, pinSize * pinSize));
-            vec3 moonDot = vec3(0.86, 0.91, 0.93) * pinpoint * smooth01(2.48, 2.66, uTime);
+            float pinSize = mix(0.018, 0.58, smooth01(2.42, 2.95, uTime));
+            float pinpoint = exp(-md * md / max(0.0002, pinSize * pinSize));
+            vec3 sunDot = vec3(1.0, 0.88, 0.58) * pinpoint * smooth01(2.38, 2.68, uTime);
 
-            // Sequence 5 (2.9–3.5s): controlled soft moonlight bloom reveal into cycling forest!
-            float bloom = smooth01(2.9, 3.22, uTime);
-            float alpha = enterAlpha * (1.0 - smooth01(3.15, 3.5, uTime));
-            vec3 finalCol = mix(col, obsidian + moonDot, darkMix);
-            finalCol = mix(finalCol, vec3(0.84, 0.89, 0.91), bloom * 0.68);
+            // Sequence 5 (2.75–3.35s): warm golden bloom dissolving seamlessly into real-time garden ride!
+            float bloom = smooth01(2.68, 3.02, uTime);
+            float alpha = enterAlpha * (1.0 - smooth01(3.0, 3.45, uTime));
+            vec3 finalCol = mix(col, warmUmber + sunDot, darkMix);
+            finalCol = mix(finalCol, vec3(0.96, 0.86, 0.64), bloom * 0.76);
             fragColor = vec4(finalCol, alpha);
           }`;
 
@@ -549,239 +558,116 @@
 
   const showDreamFallback = (reason = 'webgl2-unsupported', detail = '') => {
     if (activeFallbackCleanup) activeFallbackCleanup();
-    const cfg = window.PIXELHAUS_CONFIG || {};
-    const projects = Array.isArray(cfg.projects) ? cfg.projects : [];
-    const email = cfg.contact?.email || 'dakshitunoffical@gmail.com';
-    const ig = cfg.contact?.instagram || 'https://www.instagram.com/pixelhausgoat/';
-    const igHandle = cfg.contact?.instagramHandle || '@pixelhausgoat';
-
-    // Exact geographic coordinates matching v5-valley-panorama.jpg landmarks!
-    const pins = [
-      { id: 'origin', num: '01', name: 'The Origin', xPct: 50, yPct: 84, fragId: 'frag-origin' },
-      { id: 'archive', num: '02', name: 'The Archive', xPct: 23, yPct: 48, fragId: 'frag-archive' },
-      { id: 'workshop', num: '03', name: 'The Workshop', xPct: 68, yPct: 74, fragId: 'frag-workshop' },
-      { id: 'well', num: '04', name: 'Wishing Well', xPct: 49, yPct: 64, fragId: 'frag-waterfall' },
-      { id: 'unknown', num: '05', name: 'The Unknown', xPct: 61, yPct: 26, fragId: 'frag-astronaut' },
+    const STILLS = [
+      { id: 'garden', num: '01', name: 'Flower Garden', img: './assets/beyond-the-iris/garden/stills/01-garden.jpg', text: 'Sunlight filters through the oak onto butter-yellow, peach and dark red tulips. Ring the bell beside the parked bicycle to hear three soft notes.', action: 'Ring bell (3 notes)', notes: [1174.66, 1479.98, 1760.0] },
+      { id: 'forest', num: '02', name: 'Whispering Forest', img: './assets/beyond-the-iris/garden/stills/02-forest.jpg', text: 'Mossy fallen logs, sunlit ferns and a pale stag pausing quietly between the trunks before stepping back into the shade.', action: 'Listen quietly', notes: [587.33, 739.99, 880.0] },
+      { id: 'cottage', num: '03', name: 'Forgotten Cottage', img: './assets/beyond-the-iris/garden/stills/03-cottage.jpg', text: 'Warm lamplight glows through paned windows above tulip boxes. Inside waits a ticking pendulum clock, a diary sketch of Mirror Lake, and a vinyl record.', action: 'Play record (3 notes)', notes: [293.66, 369.99, 440.0] },
+      { id: 'lake', num: '04', name: 'Mirror Lake', img: './assets/beyond-the-iris/garden/stills/04-lake.jpg', text: 'Beneath the golden afternoon valley, the lake reflects a quiet night sky filled with stars and real woodland silhouettes.', action: 'Touch water', notes: [523.25, 659.25, 783.99] },
+      { id: 'tree', num: '05', name: 'Ancient Tree', img: './assets/beyond-the-iris/garden/stills/05-tree.jpg', text: 'Sit on the wooden swing beneath the old oak. Slowly, golden autumn leaves begin floating gently back up toward the branches.', action: 'Sit on swing', notes: [587.33, 739.99, 880.0] },
+      { id: 'edge', num: '06', name: 'Edge of Dreams', img: './assets/beyond-the-iris/garden/stills/06-edge.jpg', text: 'Above a sea of clouds and layered ridges, a weathered stone doorway reveals the same iris through which you entered.', action: 'Return to dakshit.xyz', notes: [587.33, 739.99, 880.0], isEnding: true },
     ];
+
+    const playChime = (freqs) => {
+      if (readMutedPref()) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ac = new AC();
+        const now = ac.currentTime;
+        freqs.forEach((f, i) => {
+          const o = ac.createOscillator();
+          const g = ac.createGain();
+          o.type = 'triangle';
+          o.frequency.setValueAtTime(f, now + i * 0.34);
+          g.gain.setValueAtTime(0.0001, now + i * 0.34);
+          g.gain.linearRampToValueAtTime(0.08, now + i * 0.34 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.34 + 1.4);
+          o.connect(g).connect(ac.destination);
+          o.start(now + i * 0.34);
+          o.stop(now + i * 0.34 + 1.5);
+        });
+        window.setTimeout(() => void ac.close().catch(() => {}), 2600);
+      } catch {}
+    };
 
     const root = document.createElement('div');
     root.id = 'iris-webgl-fallback';
-    root.className = 'iris-v5fb';
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', 'Beyond the Iris — Photorealistic 2.5D Valley');
+    root.setAttribute('aria-label', 'Beyond the Iris — The Forgotten Garden (Stills Edition)');
+    root.style.cssText = 'position:fixed;inset:0;z-index:9600;background:#1a1d15;color:#f6f0e2;font-family:Inter,-apple-system,sans-serif;overflow:hidden;';
 
-    const dockLabels = { origin: 'Origin', archive: 'Archive', workshop: 'Workshop', well: 'Well', unknown: 'Unknown' };
+    let idx = 0;
     root.innerHTML = `
-      <div class="iris-v5fb__stage" id="v5fb-stage">
-        <img class="iris-v5fb__photo" src="${V5_PANORAMA_URL}" alt="Moonlit highland fjord valley with cliff observatory arch, river cabin, waterfall and distant basalt massif" draggable="false">
-        <div class="iris-v5fb__mist" aria-hidden="true"></div>
-        <canvas class="iris-v5fb__fx" aria-hidden="true"></canvas>
-        ${pins.map((p) => `
-          <button type="button" class="iris-v5fb__pin" data-pin="${p.id}" style="left:${p.xPct}%;top:${p.yPct}%" aria-label="${esc(p.num)} ${esc(p.name)}">
-            <span class="iris-v5fb__dot"></span>
-            <span class="iris-v5fb__label"><em>${esc(p.num)}</em> ${esc(p.name)}</span>
-          </button>`).join('')}
-      </div>
-
-      <div class="iris-v5fb__vignette" aria-hidden="true"></div>
-
-      <header class="iris-v5fb__hud">
-        <div class="iris-v5fb__brand">
-          <span>Beyond the Iris</span>
-          <small id="v5fb-frag-status">0/5 Fragments · Illustrated Valley</small>
+      <img id="fgfb-img" src="${STILLS[0].img}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity 0.55s ease;">
+      <div style="position:absolute;inset:0;background:linear-gradient(to top,rgba(18,20,14,0.88) 0%,rgba(18,20,14,0.18) 45%,rgba(18,20,14,0.42) 100%);pointer-events:none;"></div>
+      <header style="position:absolute;top:max(16px,env(safe-area-inset-top));left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <div style="padding:6px 12px;border-radius:999px;background:rgba(20,22,16,0.58);backdrop-filter:blur(8px);font-size:0.86rem;">
+          <span style="font-family:'JetBrains Mono',monospace;color:#e9c46a;margin-right:8px;" id="fgfb-num">01</span>
+          <span style="font-family:Georgia,serif;" id="fgfb-title">Flower Garden</span>
         </div>
-        <div class="iris-v5fb__actions">
-          <button type="button" class="iris-v5fb__pill" id="v5fb-pass-btn">Passport</button>
-          <button type="button" class="iris-v5fb__pill iris-v5fb__pill--icon" id="v5fb-settings-btn" aria-expanded="false" aria-label="Display info">${ICON_SLIDERS}</button>
-          <button type="button" class="iris-v5fb__pill" id="v5fb-wake-btn"><span>Wake Up</span>${ICON_CLOSE}</button>
-        </div>
+        <button type="button" id="fgfb-exit" style="height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(246,240,226,0.3);background:rgba(20,22,16,0.68);color:#f6f0e2;cursor:pointer;font-size:0.82rem;">Exit ×</button>
       </header>
-
-      <aside class="iris-v5fb__settings" id="v5fb-settings" hidden>
-        <h4>Display Mode</h4>
-        <p>${esc(REASON_COPY[reason] || REASON_COPY['webgl2-unsupported'])}</p>
-        <p>Viewing the cohesive 16:9 photorealistic valley edition.${detail ? ` (${esc(detail)})` : ''}</p>
-      </aside>
-
-      <nav class="iris-v5fb__dock" aria-label="Destinations">
-        ${pins.map((p) => `<button type="button" data-pin-jump="${p.id}">${esc(dockLabels[p.id] || p.name)}</button>`).join('')}
-      </nav>
-
-      <aside class="iris-v5fb__panel" id="v5fb-panel" aria-live="polite"></aside>
+      <main style="position:absolute;bottom:max(24px,env(safe-area-inset-bottom));left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:12px;">
+        <p id="fgfb-text" style="font-family:Georgia,serif;font-size:0.96rem;line-height:1.5;color:rgba(250,244,228,0.92);text-shadow:0 2px 12px rgba(0,0,0,0.7);"></p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <button type="button" id="fgfb-act" style="height:38px;padding:0 16px;border-radius:999px;border:none;background:#e9c46a;color:#1e1910;font-weight:500;font-size:0.84rem;cursor:pointer;"></button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;" role="tablist" aria-label="Locations">
+            ${STILLS.map((s, i) => `<button type="button" data-fgfb-i="${i}" style="height:34px;padding:0 10px;border-radius:999px;border:1px solid rgba(246,240,226,0.28);background:rgba(20,22,16,0.52);color:#f6f0e2;font-size:0.76rem;cursor:pointer;">${esc(s.num)}</button>`).join('')}
+          </div>
+        </div>
+        <small style="font-size:0.72rem;color:rgba(246,240,226,0.6);">${esc(REASON_COPY[reason] || REASON_COPY['webgl2-unsupported'])} Viewing illustrated stills edition.${detail ? ` (${esc(detail)})` : ''}</small>
+      </main>
     `;
 
     document.body.style.overflow = 'hidden';
     document.body.appendChild(root);
 
-    const stage = root.querySelector('#v5fb-stage');
-    const panel = root.querySelector('#v5fb-panel');
-    const settingsBtn = root.querySelector('#v5fb-settings-btn');
-    const settingsPop = root.querySelector('#v5fb-settings');
-    const wakeBtn = root.querySelector('#v5fb-wake-btn');
-    const fxCv = root.querySelector('.iris-v5fb__fx');
-    const fCtx = fxCv.getContext('2d');
+    const imgEl = root.querySelector('#fgfb-img');
+    const numEl = root.querySelector('#fgfb-num');
+    const titleEl = root.querySelector('#fgfb-title');
+    const textEl = root.querySelector('#fgfb-text');
+    const actBtn = root.querySelector('#fgfb-act');
 
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      fxCv.width = Math.round(window.innerWidth * dpr);
-      fxCv.height = Math.round(window.innerHeight * dpr);
-      if (fCtx) fCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-
-    const motes = Array.from({ length: 48 }, (_, i) => ({
-      x: Math.random(),
-      y: 0.48 + Math.random() * 0.52,
-      r: 0.7 + Math.random() * 1.4,
-      ph: Math.random() * Math.PI * 2,
-      sp: 0.008 + Math.random() * 0.015,
-      col: i % 3 === 0 ? '#E8BC79' : i % 3 === 1 ? '#F4F1DD' : '#DCE7ED',
-    }));
-
-    let mx = 0; let my = 0; let tx = 0; let ty = 0; let raf = 0;
-    const onMove = (e) => {
-      if (prefersReducedMotion) return;
-      tx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * -18;
-      ty = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * -10;
-    };
-    const tick = (now) => {
-      mx += (tx - mx) * 0.08;
-      my += (ty - my) * 0.08;
-      stage.style.transform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0) scale(1.035)`;
-      if (fCtx) {
-        const w = window.innerWidth; const h = window.innerHeight;
-        const t = now * 0.001;
-        fCtx.clearRect(0, 0, w, h);
-        for (const m of motes) {
-          const px = ((m.x + Math.sin(t * 0.25 + m.ph) * 0.02 + 1) % 1) * w;
-          const py = ((m.y - t * m.sp * 0.14 + 1) % 1) * h;
-          fCtx.globalAlpha = 0.2 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.6 + m.ph));
-          fCtx.fillStyle = m.col;
-          fCtx.beginPath(); fCtx.arc(px, py, m.r, 0, Math.PI * 2); fCtx.fill();
-        }
-        fCtx.globalAlpha = 1;
-      }
-      raf = window.requestAnimationFrame(tick);
-    };
-    if (!prefersReducedMotion) raf = window.requestAnimationFrame(tick);
-
-    const getSave = () => {
-      try { return JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
-    };
-    const syncFrags = () => {
-      const s = getSave();
-      const frags = Array.isArray(s.fragments) ? s.fragments : [];
-      const el = root.querySelector('#v5fb-frag-status');
-      if (el) el.textContent = `${frags.length}/5 Fragments`;
-      pins.forEach((p) => root.querySelector(`[data-pin="${p.id}"]`)?.classList.toggle('is-collected', frags.includes(p.fragId)));
-    };
-    syncFrags();
-
-    const buildPanel = (id) => {
-      const s = getSave();
-      const frags = Array.isArray(s.fragments) ? s.fragments : [];
-      const pin = pins.find((p) => p.id === id);
-      const hasFrag = pin && frags.includes(pin.fragId);
-      const collectBtn = pin && !hasFrag ? `<button type="button" class="iris-v5fb__btn" id="v5fb-collect" data-fid="${pin.fragId}">Gather Fragment</button>` : '';
-
-      if (id === 'passport') {
-        return `<span class="eyebrow">Dream Passport</span><h3>Traveller ${esc(s.travellerId || '#10428')}</h3>
-          <p>Fragments gathered: <strong>${frags.length}/5</strong> · Visits: <strong>${s.visits || 1}</strong> · Saved locally.</p>
-          <div class="btns"><button type="button" class="iris-v5fb__btn ghost" data-close>Close</button></div>`;
-      }
-      if (id === 'origin') {
-        return `<span class="eyebrow">01 · The Origin</span><h3>${esc(cfg.brand?.owner || 'Dakshit Bhandari')}</h3>
-          <p>${esc(cfg.brand?.name || 'PixelhausGoat')} builds bespoke interactive websites, creator hubs, and leaderboards grounded in strong typography and atmosphere.</p>
-          <div class="btns">${collectBtn}<button type="button" class="iris-v5fb__btn ghost" data-close>Back to Valley</button></div>`;
-      }
-      if (id === 'archive') {
-        const list = projects.map((p) => `<a class="proj" href="${esc(p.liveUrl)}" target="_blank" rel="noopener noreferrer"><strong>${esc(p.title)} ↗</strong><span>${esc(p.category)}</span></a>`).join('');
-        return `<span class="eyebrow">02 · Cliff Observatory</span><h3>The Archive</h3><div class="proj-list">${list}</div>
-          <div class="btns">${collectBtn}<button type="button" class="iris-v5fb__btn ghost" data-close>Back to Valley</button></div>`;
-      }
-      if (id === 'workshop') {
-        return `<span class="eyebrow">03 · River Cabin</span><h3>The Workshop</h3>
-          <p>Start a brief for a custom creator rewards platform, streaming hub, or interactive portfolio.</p>
-          <div class="btns"><a class="iris-v5fb__btn" href="mailto:${esc(email)}?subject=${encodeURIComponent('Project Brief — Beyond the Iris')}">Draft Email ↗</a>${collectBtn}<button type="button" class="iris-v5fb__btn ghost" data-close>Back to Valley</button></div>`;
-      }
-      if (id === 'well') {
-        return `<span class="eyebrow">04 · Moonlit Lake</span><h3>The Wishing Well</h3>
-          <p>Leave a note directly at <strong>${esc(email)}</strong> or message <a href="${esc(ig)}" target="_blank" rel="noopener noreferrer" style="color:#DCE7ED">${esc(igHandle)}</a>.</p>
-          <div class="btns"><button type="button" class="iris-v5fb__btn" id="v5fb-copy">Copy Email</button>${collectBtn}<button type="button" class="iris-v5fb__btn ghost" data-close>Back to Valley</button></div>`;
-      }
-      if (frags.length >= 5) {
-        return `<span class="eyebrow">05 · Basalt Peak Unsealed</span><h3>The Hidden Truth</h3>
-          <p>All five Fragments resonate across the valley. Ready to step back through the eye?</p>
-          <div class="btns"><button type="button" class="iris-v5fb__btn" id="v5fb-ending">Awaken</button><button type="button" class="iris-v5fb__btn ghost" data-close>Back</button></div>`;
-      }
-      return `<span class="eyebrow">05 · Distant Massif</span><h3>The Unknown</h3>
-        <p>${frags.length} of 5 Fragments gathered. Visit each valley landmark to gather the rest.</p>
-        <div class="btns">${collectBtn}<button type="button" class="iris-v5fb__btn ghost" data-close>Back to Valley</button></div>`;
-    };
-
-    const openPanel = (id) => {
-      settingsPop.hidden = true;
-      settingsBtn.setAttribute('aria-expanded', 'false');
-      panel.innerHTML = buildPanel(id);
-      panel.classList.add('is-open');
-      panel.querySelector('[data-close]')?.addEventListener('click', () => panel.classList.remove('is-open'));
-      panel.querySelector('#v5fb-copy')?.addEventListener('click', (ev) => {
-        void navigator.clipboard?.writeText(email).catch(() => {});
-        ev.currentTarget.textContent = 'Copied';
-      });
-      panel.querySelector('#v5fb-collect')?.addEventListener('click', (ev) => {
-        const fid = ev.currentTarget.getAttribute('data-fid');
-        const s = getSave();
-        const set = new Set(Array.isArray(s.fragments) ? s.fragments : []);
-        if (fid) set.add(fid);
-        s.fragments = Array.from(set);
-        if (s.fragments.length >= 5) { s.secretUnlocked = true; s.lucidUnlocked = true; }
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-        syncFrags();
-        openPanel(id);
-      });
-      panel.querySelector('#v5fb-ending')?.addEventListener('click', () => {
-        const s = getSave(); s.secretSeen = true;
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-        hero.classList.add('iris-universe-awakened');
-        cleanup();
-        showReturnWhisper();
+    const show = (next) => {
+      idx = Math.max(0, Math.min(STILLS.length - 1, next));
+      const s = STILLS[idx];
+      imgEl.style.opacity = '0.35';
+      window.setTimeout(() => { imgEl.src = s.img; imgEl.alt = s.name; imgEl.style.opacity = '1'; }, 120);
+      numEl.textContent = s.num;
+      titleEl.textContent = s.name;
+      textEl.textContent = s.text;
+      actBtn.textContent = s.action;
+      root.querySelectorAll('[data-fgfb-i]').forEach((b, bi) => {
+        b.style.background = bi === idx ? 'rgba(233,196,106,0.28)' : 'rgba(20,22,16,0.52)';
+        b.style.borderColor = bi === idx ? '#e9c46a' : 'rgba(246,240,226,0.28)';
       });
     };
+    show(0);
 
-    root.querySelectorAll('[data-pin]').forEach((b) => b.addEventListener('click', () => openPanel(b.getAttribute('data-pin'))));
-    root.querySelectorAll('[data-pin-jump]').forEach((b) => b.addEventListener('click', () => openPanel(b.getAttribute('data-pin-jump'))));
-    root.querySelector('#v5fb-pass-btn')?.addEventListener('click', () => openPanel('passport'));
-    settingsBtn.addEventListener('click', () => {
-      const open = settingsPop.hidden;
-      settingsPop.hidden = !open;
-      settingsBtn.setAttribute('aria-expanded', String(open));
+    actBtn.addEventListener('click', () => {
+      const s = STILLS[idx];
+      playChime(s.notes);
+      if (s.isEnding) cleanup(true);
+      else show(idx + 1);
     });
+    root.querySelectorAll('[data-fgfb-i]').forEach((b) => b.addEventListener('click', () => show(Number(b.getAttribute('data-fgfb-i')))));
 
     const onKey = (e) => {
-      if (e.key === 'Escape') {
-        if (!settingsPop.hidden) { settingsPop.hidden = true; settingsBtn.setAttribute('aria-expanded', 'false'); }
-        else if (panel.classList.contains('is-open')) panel.classList.remove('is-open');
-        else cleanup();
-      }
+      if (e.key === 'Escape') cleanup(false);
+      else if (e.key === 'ArrowRight') show(idx + 1);
+      else if (e.key === 'ArrowLeft') show(idx - 1);
     };
-
-    const cleanup = () => {
-      window.cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
-      window.removeEventListener('pointermove', onMove);
+    const cleanup = (sawSecret = false) => {
       window.removeEventListener('keydown', onKey);
       root.remove();
       activeFallbackCleanup = null;
-      restorePortfolio({ blink: true, focusTrigger: true, secretSeen: false });
+      restorePortfolio({ blink: true, focusTrigger: true, secretSeen: sawSecret });
     };
-    activeFallbackCleanup = cleanup;
-    window.addEventListener('resize', resize);
-    window.addEventListener('pointermove', onMove, { passive: true });
+    activeFallbackCleanup = () => cleanup(false);
+    root.querySelector('#fgfb-exit').addEventListener('click', () => cleanup(false));
     window.addEventListener('keydown', onKey);
-    wakeBtn.addEventListener('click', cleanup);
-    window.setTimeout(() => wakeBtn.focus(), 60);
+    window.setTimeout(() => actBtn.focus(), 60);
   };
 
   // Portrait mobile ONLY video player (never shown on landscape laptops!)
@@ -913,9 +799,14 @@
       return worldReadyPromise;
     };
 
+    if (new URLSearchParams(window.location.search).get('iris') === 'fallback') {
+      showDreamFallback('webgl2-unsupported', 'Preview');
+      return;
+    }
+
     if (!prefersReducedMotion) {
-      // Wait slightly before heavy 3D shader/HDRI compile so the macro-iris dive animates smoothly!
-      const warmTimer = isLandscape ? window.setTimeout(() => void beginSilentWorldPrep(), 1850) : 0;
+      // Begin silent garden load immediately during the iris dive so there's zero black/white wait!
+      const warmTimer = window.setTimeout(() => void beginSilentWorldPrep(), 450);
       const completed = await playMacroIrisDive(originCoords);
       if (warmTimer) window.clearTimeout(warmTimer);
       stopHeartbeat();
@@ -926,8 +817,9 @@
         return;
       }
 
-      // Portrait mobile ONLY uses warp-transition.mp4; Landscape goes straight into real-time 16:9 3D cycling!
-      if (!isLandscape) {
+      // Use native real-time 3D cycling sequence on BOTH laptop (16:9 / 16:10) and mobile!
+      // Only fall back to legacy portrait video if user explicitly passes ?iris=v5.
+      if (!isLandscape && new URLSearchParams(window.location.search).get('iris') === 'v5') {
         const vidRes = await playMobilePortraitVideo(unifiedMuted, () => void beginSilentWorldPrep());
         if (vidRes.outcome === 'closed') {
           try { preparedWorld?.dispose?.(); } catch {}

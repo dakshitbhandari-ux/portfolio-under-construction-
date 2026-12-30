@@ -1,5 +1,7 @@
 import './styles.css';
+import './garden/garden.css';
 import { DreamWorldController } from './DreamWorld';
+import { ForgottenGardenController } from './garden/controller';
 import type { LaunchOptions } from './types';
 
 /**
@@ -20,8 +22,13 @@ export function isWebGLAvailable(): boolean {
   return isWebGL2Available();
 }
 
-export function launchDreamWorld(options: LaunchOptions): DreamWorldController {
-  return new DreamWorldController(options);
+export function launchDreamWorld(options: LaunchOptions): ForgottenGardenController | DreamWorldController {
+  // Keep previous v5 experience recoverable behind ?iris=v5 development switch
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('iris') === 'v5') {
+    return new DreamWorldController(options);
+  }
+  return new ForgottenGardenController(options);
 }
 
 export type { LaunchOptions };

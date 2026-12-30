@@ -1,0 +1,443 @@
+import * as THREE from 'three';
+import type { ValleyTerrain } from './terrain';
+
+/**
+ * Vintage commuter bicycle + articulated adult cyclist for the 6–8 second opening ride
+ * AND the parked interactive bicycle beside the guardian oak at Waypoint 01.
+ *
+ * Strictly grounded:
+ * - Wheel rotation angle = exact distance travelled / wheelRadius
+ * - Hands planted on handlebars
+ * - Feet attached to rotating crank pedals via 2-bone knee articulation
+ * - Tires kiss exact ValleyTerrain elevation along Route.json's trail centreline
+ */
+
+export const CYCLING_INTRO_DURATION = 7.4;
+
+export interface CyclingRigHandles {
+  riderRoot: THREE.Group;
+  parkedBike: THREE.Group;
+  parkedBikeWorldPos: THREE.Vector3;
+  applyRideFrame: (sec: number, camera: THREE.PerspectiveCamera) => void;
+  setRideVisible: (visible: boolean) => void;
+  ringBellVisual: () => void;
+  updateParked: (t: number, dt: number) => void;
+  dispose: () => void;
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+function smoothstep(e0: number, e1: number, x: number): number {
+  const t = clamp01((x - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Simple analytical 2-bone IK solver in the YZ sagittal plane (hip -> knee -> pedal)
+ * guaranteeing feet stay solidly planted on the spinning pedals with zero clipping!
+ */
+function solveLegIK(
+  hip: THREE.Vector3,
+  ankle: THREE.Vector3,
+  L1: number,
+  L2: number,
+  outKnee: THREE.Vector3
+): void {
+  const dx = ankle.x - hip.x;
+  const dy = ankle.y - hip.y;
+  const dz = ankle.z - hip.z;
+  const dist = Math.max(0.05, Math.min(L1 + L2 - 0.01, Math.hypot(dy, dz)));
+  const cosA = (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist);
+  const angle = Math.acos(Math.max(-1, Math.min(1, cosA)));
+  // Forward in local bike space is -Z -> knee bends forward (-Z) and up!
+  const baseAng = Math.atan2(dz, -dy);
+  const kneeAng = baseAng - angle;
+  outKnee.set(
+    hip.x + dx * 0.45,
+    hip.y - Math.cos(kneeAng) * L1,
+    hip.z + Math.sin(kneeAng) * L1
+  );
+}
+
+export function createBicycleAndRider(
+  scene: THREE.Scene,
+  terrain: ValleyTerrain
+): CyclingRigHandles {
+  const geos: THREE.BufferGeometry[] = [];
+  const mats: THREE.Material[] = [];
+  const trG = <T extends THREE.BufferGeometry>(g: T): T => { geos.push(g); return g; };
+  const trM = <T extends THREE.Material>(m: T): T => { mats.push(m); return m; };
+
+  // Warm nostalgic vintage commuter palette: forest-slate enamel frame, tan leather, brushed steel & brass bell
+  const frameMat = trM(new THREE.MeshStandardMaterial({ color: '#2b3d35', roughness: 0.42, metalness: 0.55, envMapIntensity: 0.55 }));
+  const tireMat = trM(new THREE.MeshStandardMaterial({ color: '#1b1c1a', roughness: 0.92, metalness: 0.0, envMapIntensity: 0.15 }));
+  const rimMat = trM(new THREE.MeshStandardMaterial({ color: '#9aa09a', roughness: 0.3, metalness: 0.85, envMapIntensity: 0.7 }));
+  const spokeMat = trM(new THREE.MeshStandardMaterial({ color: '#b4b8b0', roughness: 0.38, metalness: 0.8 }));
+  const leatherMat = trM(new THREE.MeshStandardMaterial({ color: '#6b4228', roughness: 0.78, metalness: 0.0 }));
+  const brassMat = trM(new THREE.MeshStandardMaterial({ color: '#d4ab4e', roughness: 0.25, metalness: 0.92, envMapIntensity: 0.95 }));
+  const basketMat = trM(new THREE.MeshStandardMaterial({ color: '#8f6942', roughness: 0.9, metalness: 0.0 }));
+
+  // Rider wardrobe: warm nostalgic olive-brown wool jacket, dark denim, worn leather shoes
+  const jacketMat = trM(new THREE.MeshStandardMaterial({ color: '#4d3b2b', roughness: 0.94, metalness: 0.0 }));
+  const scarfMat = trM(new THREE.MeshStandardMaterial({ color: '#a86b43', roughness: 0.95, metalness: 0.0 }));
+  const pantsMat = trM(new THREE.MeshStandardMaterial({ color: '#283036', roughness: 0.96, metalness: 0.0 }));
+  const skinMat = trM(new THREE.MeshStandardMaterial({ color: '#b88c6c', roughness: 0.86, metalness: 0.0 }));
+  const hairMat = trM(new THREE.MeshStandardMaterial({ color: '#211914', roughness: 0.95, metalness: 0.0 }));
+
+  const wheelRadius = 0.34;
+  const wheelGeo = trG(new THREE.TorusGeometry(wheelRadius, 0.026, 12, 36));
+  const rimGeo = trG(new THREE.TorusGeometry(wheelRadius - 0.025, 0.011, 8, 32));
+  const hubGeo = trG(new THREE.CylinderGeometry(0.022, 0.022, 0.085, 10));
+  hubGeo.rotateX(Math.PI / 2);
+  const spokeGeo = trG(new THREE.CylinderGeometry(0.0024, 0.0024, wheelRadius * 1.9, 4));
+  const fenderGeo = trG(new THREE.TorusGeometry(wheelRadius + 0.028, 0.016, 6, 20, Math.PI * 0.95));
+
+  const buildWheel = () => {
+    const w = new THREE.Group();
+    const tire = new THREE.Mesh(wheelGeo, tireMat);
+    tire.castShadow = true;
+    w.add(tire, new THREE.Mesh(rimGeo, rimMat), new THREE.Mesh(hubGeo, rimMat));
+    for (let i = 0; i < 12; i++) {
+      const sp = new THREE.Mesh(spokeGeo, spokeMat);
+      sp.rotation.z = (i / 12) * Math.PI;
+      w.add(sp);
+    }
+    return w;
+  };
+
+  const makeTube = (a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material) => {
+    const dir = b.clone().sub(a);
+    const g = trG(new THREE.CylinderGeometry(r, r, dir.length(), 8));
+    const m = new THREE.Mesh(g, mat);
+    m.position.copy(a).addScaledVector(dir, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    m.castShadow = true;
+    return m;
+  };
+
+  const buildBikeMesh = () => {
+    const bike = new THREE.Group();
+    const rearW = buildWheel();
+    rearW.position.set(0, wheelRadius, 0.54);
+    rearW.rotation.y = Math.PI / 2;
+    const frontW = buildWheel();
+    frontW.position.set(0, wheelRadius, -0.54);
+    frontW.rotation.y = Math.PI / 2;
+    bike.add(rearW, frontW);
+
+    // Classic curved fenders
+    const rFend = new THREE.Mesh(fenderGeo, frameMat);
+    rFend.position.set(0, wheelRadius, 0.54);
+    rFend.rotation.set(0, Math.PI / 2, 0.08);
+    const fFend = new THREE.Mesh(fenderGeo, frameMat);
+    fFend.position.set(0, wheelRadius, -0.54);
+    fFend.rotation.set(0, Math.PI / 2, 0.14);
+    bike.add(rFend, fFend);
+
+    const bb = new THREE.Vector3(0, 0.30, 0.09);
+    const seatTop = new THREE.Vector3(0, 0.85, 0.24);
+    const headTop = new THREE.Vector3(0, 0.88, -0.36);
+    const headBot = new THREE.Vector3(0, 0.72, -0.40);
+    bike.add(
+      makeTube(bb, seatTop, 0.017, frameMat),
+      makeTube(bb, headBot, 0.020, frameMat),
+      makeTube(seatTop.clone().add(new THREE.Vector3(0, -0.05, -0.01)), headTop, 0.016, frameMat),
+      makeTube(headBot, headTop, 0.021, frameMat),
+      makeTube(new THREE.Vector3(-0.05, wheelRadius, 0.54), new THREE.Vector3(-0.04, bb.y, bb.z), 0.011, frameMat),
+      makeTube(new THREE.Vector3(0.05, wheelRadius, 0.54), new THREE.Vector3(0.04, bb.y, bb.z), 0.011, frameMat),
+      makeTube(new THREE.Vector3(-0.05, wheelRadius, 0.54), seatTop.clone().add(new THREE.Vector3(-0.03, -0.05, 0)), 0.009, frameMat),
+      makeTube(new THREE.Vector3(0.05, wheelRadius, 0.54), seatTop.clone().add(new THREE.Vector3(0.03, -0.05, 0)), 0.009, frameMat),
+      makeTube(new THREE.Vector3(-0.05, wheelRadius, -0.54), headBot.clone().add(new THREE.Vector3(-0.03, 0, 0)), 0.012, frameMat),
+      makeTube(new THREE.Vector3(0.05, wheelRadius, -0.54), headBot.clone().add(new THREE.Vector3(0.03, 0, 0)), 0.012, frameMat),
+      makeTube(seatTop, new THREE.Vector3(0, 0.99, 0.27), 0.013, rimMat)
+    );
+
+    const saddle = new THREE.Mesh(trG(new THREE.BoxGeometry(0.145, 0.045, 0.24)), leatherMat);
+    saddle.position.set(0, 1.0, 0.27);
+    saddle.castShadow = true;
+    bike.add(saddle);
+
+    // Swept vintage handlebars + leather grips + brass bell!
+    bike.add(makeTube(headTop, new THREE.Vector3(0, 0.99, -0.39), 0.014, rimMat));
+    const barCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.29, 0.97, -0.33),
+      new THREE.Vector3(-0.18, 0.99, -0.42),
+      new THREE.Vector3(0, 0.99, -0.40),
+      new THREE.Vector3(0.18, 0.99, -0.42),
+      new THREE.Vector3(0.29, 0.97, -0.33),
+    ]);
+    const barMesh = new THREE.Mesh(trG(new THREE.TubeGeometry(barCurve, 18, 0.012, 8, false)), rimMat);
+    barMesh.castShadow = true;
+    bike.add(barMesh);
+    [-0.27, 0.27].forEach((gx) => {
+      const grip = new THREE.Mesh(trG(new THREE.CylinderGeometry(0.017, 0.017, 0.11, 10)), leatherMat);
+      grip.rotation.set(Math.PI / 2, 0, gx < 0 ? -0.35 : 0.35);
+      grip.position.set(gx, 0.975, -0.35);
+      bike.add(grip);
+    });
+
+    // Brass bicycle bell on right handlebar
+    const bell = new THREE.Mesh(trG(new THREE.SphereGeometry(0.032, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62)), brassMat);
+    bell.position.set(0.15, 1.02, -0.41);
+    bike.add(bell);
+
+    // Small wicker front basket holding a few butter-yellow tulips!
+    const basket = new THREE.Mesh(trG(new THREE.BoxGeometry(0.32, 0.19, 0.22)), basketMat);
+    basket.position.set(0, 0.87, -0.56);
+    basket.castShadow = true;
+    bike.add(basket);
+    const petalYellow = trM(new THREE.MeshStandardMaterial({ color: '#e6be44', roughness: 0.55 }));
+    const petalPeach = trM(new THREE.MeshStandardMaterial({ color: '#e0896b', roughness: 0.55 }));
+    const stemGreen = trM(new THREE.MeshStandardMaterial({ color: '#394f24', roughness: 0.7 }));
+    for (let i = 0; i < 4; i++) {
+      const fx = -0.09 + i * 0.06;
+      const st = makeTube(new THREE.Vector3(fx, 0.91, -0.56), new THREE.Vector3(fx * 1.15, 1.09 + (i % 2) * 0.04, -0.58), 0.006, stemGreen);
+      const cup = new THREE.Mesh(trG(new THREE.SphereGeometry(0.028, 8, 8)), i % 2 === 0 ? petalYellow : petalPeach);
+      cup.scale.set(0.85, 1.25, 0.85);
+      cup.position.set(fx * 1.15, 1.10 + (i % 2) * 0.04, -0.58);
+      bike.add(st, cup);
+    }
+
+    // Crankset + pedals
+    const crankGroup = new THREE.Group();
+    crankGroup.position.copy(bb);
+    const ring = new THREE.Mesh(trG(new THREE.TorusGeometry(0.088, 0.008, 6, 22)), rimMat);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.x = 0.05;
+    const armL = new THREE.Mesh(trG(new THREE.BoxGeometry(0.015, 0.17, 0.022)), rimMat);
+    armL.position.set(-0.075, -0.085, 0);
+    const armR = new THREE.Mesh(trG(new THREE.BoxGeometry(0.015, 0.17, 0.022)), rimMat);
+    armR.position.set(0.075, 0.085, 0);
+    const pedalL = new THREE.Mesh(trG(new THREE.BoxGeometry(0.088, 0.02, 0.078)), tireMat);
+    pedalL.position.set(-0.115, -0.17, 0);
+    const pedalR = new THREE.Mesh(trG(new THREE.BoxGeometry(0.088, 0.02, 0.078)), tireMat);
+    pedalR.position.set(0.115, 0.17, 0);
+    crankGroup.add(ring, armL, armR, pedalL, pedalR);
+    bike.add(crankGroup);
+
+    // Kickstand
+    const stand = makeTube(new THREE.Vector3(-0.04, 0.28, 0.26), new THREE.Vector3(-0.22, 0.0, 0.34), 0.009, rimMat);
+    bike.add(stand);
+
+    return { bike, rearW, frontW, crankGroup, bell, bb };
+  };
+
+  // 1. Parked interactive bicycle resting right beside the guardian oak tree at Waypoint 01!
+  const parked = buildBikeMesh();
+  const parkedBike = parked.bike;
+  const pX = -6.58;
+  const pZ = 30.82;
+  const pY = terrain.getHeight(pX, pZ);
+  parkedBike.position.set(pX, pY, pZ);
+  parkedBike.rotation.set(0, 1.32, 0.11); // slight natural kickstand lean
+  scene.add(parkedBike);
+
+  // 2. Animated cyclist rig for the 6–8 second opening ride along Route.json's trail
+  const riderRoot = new THREE.Group();
+  const moving = buildBikeMesh();
+  riderRoot.add(moving.bike);
+
+  // Rider torso + head + scarf trailing softly in wind + hands fixed on handlebars!
+  const pelvisPos = new THREE.Vector3(0, 1.04, 0.25);
+  const torsoPivot = new THREE.Group();
+  torsoPivot.position.copy(pelvisPos);
+  torsoPivot.rotation.x = 0.42; // natural cycling forward lean
+
+  const torsoMesh = new THREE.Mesh(trG(new THREE.CapsuleGeometry(0.145, 0.30, 8, 14)), jacketMat);
+  torsoMesh.position.set(0, 0.27, 0);
+  torsoMesh.scale.set(1.18, 1.0, 0.78);
+  torsoMesh.castShadow = true;
+  torsoPivot.add(torsoMesh);
+
+  // Coat shoulders, scarf wrap collar, and rounded neck so back silhouette reads naturally human!
+  const shoulders = new THREE.Mesh(trG(new THREE.CapsuleGeometry(0.10, 0.24, 6, 12)), jacketMat);
+  shoulders.rotation.z = Math.PI * 0.5;
+  shoulders.position.set(0, 0.43, -0.01);
+  shoulders.castShadow = true;
+  const collar = new THREE.Mesh(trG(new THREE.TorusGeometry(0.088, 0.036, 8, 18)), scarfMat);
+  collar.rotation.x = Math.PI * 0.5 - 0.1;
+  collar.position.set(0, 0.51, -0.01);
+  const neck = new THREE.Mesh(trG(new THREE.CylinderGeometry(0.056, 0.068, 0.12, 10)), skinMat);
+  neck.position.set(0, 0.55, -0.01);
+  torsoPivot.add(shoulders, collar, neck);
+
+  // Head
+  const head = new THREE.Mesh(trG(new THREE.SphereGeometry(0.106, 16, 14)), skinMat);
+  head.position.set(0, 0.64, -0.02);
+  head.castShadow = true;
+  const hair = new THREE.Mesh(trG(new THREE.SphereGeometry(0.114, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.68)), hairMat);
+  hair.position.set(0, 0.655, 0.01);
+  hair.rotation.x = -0.22;
+  torsoPivot.add(head, hair);
+
+  // Warm rust-amber flowing scarf tail (nostalgic childhood memory detail!)
+  const scarfTailGeo = trG(new THREE.PlaneGeometry(0.095, 0.44, 2, 6));
+  scarfTailGeo.translate(0, -0.22, 0);
+  const scarfTail = new THREE.Mesh(scarfTailGeo, scarfMat);
+  scarfTail.material.side = THREE.DoubleSide;
+  scarfTail.position.set(0.04, 0.49, 0.09);
+  scarfTail.rotation.set(1.02, 0.1, 0);
+  torsoPivot.add(scarfTail);
+
+  // Connected bent arms strictly attached INSIDE local torsoPivot coordinates -> zero detached limbs!
+  // Compute handlebar grip positions in torsoPivot local space (inverse of rot.x = 0.42 around pelvisPos)
+  const addConnectedArm = (side: number) => {
+    const sh = new THREE.Vector3(side * 0.18, 0.43, -0.01);
+    const gripWorld = new THREE.Vector3(side * 0.27, 0.975, -0.35);
+    const gripLocal = gripWorld.clone().sub(pelvisPos).applyAxisAngle(new THREE.Vector3(1, 0, 0), -0.42);
+    const elbow = new THREE.Vector3(
+      side * 0.25,
+      (sh.y + gripLocal.y) * 0.5 - 0.06,
+      (sh.z + gripLocal.z) * 0.5 + 0.08
+    );
+    const upper = makeTube(sh, elbow, 0.048, jacketMat);
+    const fore = makeTube(elbow, gripLocal, 0.039, jacketMat);
+    const elbowCap = new THREE.Mesh(trG(new THREE.SphereGeometry(0.043, 8, 8)), jacketMat);
+    elbowCap.position.copy(elbow);
+    const hand = new THREE.Mesh(trG(new THREE.SphereGeometry(0.034, 8, 8)), skinMat);
+    hand.position.copy(gripLocal);
+    torsoPivot.add(upper, fore, elbowCap, hand);
+  };
+  addConnectedArm(-1);
+  addConnectedArm(1);
+
+  riderRoot.add(torsoPivot);
+
+  // Articulated 2-bone legs (hip -> knee -> ankle)
+  const makeLimb = (rTop: number, rBot: number, len: number, mat: THREE.Material) => {
+    const g = trG(new THREE.CylinderGeometry(rBot, rTop, len, 8));
+    g.translate(0, -len * 0.5, 0);
+    const m = new THREE.Mesh(g, mat);
+    m.castShadow = true;
+    return m;
+  };
+
+  // Articulated 2-bone legs (hip -> knee -> ankle)
+  const thighL = makeLimb(0.066, 0.052, 0.44, pantsMat);
+  const shinL = makeLimb(0.048, 0.036, 0.44, pantsMat);
+  const thighR = makeLimb(0.066, 0.052, 0.44, pantsMat);
+  const shinR = makeLimb(0.048, 0.036, 0.44, pantsMat);
+  const shoeGeo = trG(new THREE.BoxGeometry(0.09, 0.055, 0.18));
+  const shoeL = new THREE.Mesh(shoeGeo, leatherMat);
+  const shoeR = new THREE.Mesh(shoeGeo, leatherMat);
+  riderRoot.add(thighL, shinL, thighR, shinR, shoeL, shoeR);
+
+  const orientLimb = (mesh: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3) => {
+    mesh.position.copy(from);
+    const dir = to.clone().sub(from).normalize();
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+  };
+
+  scene.add(riderRoot);
+  riderRoot.visible = false;
+
+  // Author smooth cycling path leading RIGHT along the tulip garden trail into Waypoint 01 [-9, y, 32]!
+  // Route.json runs clockwise from [-9, 32] toward [-41, 9], so arriving from southeast [loop u: 0.90 -> 1.00]
+  // brings the cyclist gently past the glowing tulip garden up to the guardian oak tree!
+  const rideStartU = 0.895;
+  const rideEndU = 0.996;
+  const totalApproxDist = (rideEndU - rideStartU) * terrain.data.fullWalkM; // ~40m in 7.4s (~5.4 m/s -> crisp gentle cruise!)
+
+  const hipL = new THREE.Vector3(-0.095, 1.02, 0.25);
+  const hipR = new THREE.Vector3(0.095, 1.02, 0.25);
+  const ankleL = new THREE.Vector3();
+  const ankleR = new THREE.Vector3();
+  const kneeL = new THREE.Vector3();
+  const kneeR = new THREE.Vector3();
+  const bbPos = moving.bb;
+
+  let bellRingTimer = 0;
+
+  const applyRideFrame = (sec: number, camera: THREE.PerspectiveCamera) => {
+    const p = clamp01(sec / CYCLING_INTRO_DURATION);
+    // Gentle deceleration as cyclist arrives beside the garden oak tree
+    const eased = 1 - Math.pow(1 - p, 1.35);
+    const u = rideStartU + (rideEndU - rideStartU) * eased;
+    const pt = terrain.getPointAlongLoop(u);
+
+    riderRoot.position.set(pt.x, pt.y, pt.z);
+    // Bike local -Z is FORWARD -> yaw faces along trail tangent (pt.tx, pt.tz)
+    const yaw = Math.atan2(-pt.tx, -pt.tz);
+    const sway = Math.sin(eased * Math.PI * 10) * 0.025 * (1 - smoothstep(0.78, 1.0, p));
+    riderRoot.rotation.set(0, yaw, sway);
+
+    // Wheel & crank rotation STRICTLY coupled to distance travelled!
+    const dist = eased * totalApproxDist;
+    const wheelAng = dist / wheelRadius;
+    moving.rearW.rotation.z = wheelAng;
+    moving.frontW.rotation.z = wheelAng;
+    const crankAng = wheelAng * 0.42;
+    moving.crankGroup.rotation.x = crankAng;
+
+    // 2-bone IK feet follow spinning pedals exactly
+    const cr = 0.17;
+    ankleL.set(-0.115, bbPos.y - Math.cos(crankAng) * cr, bbPos.z + Math.sin(crankAng) * cr);
+    ankleR.set(0.115, bbPos.y + Math.cos(crankAng) * cr, bbPos.z - Math.sin(crankAng) * cr);
+    solveLegIK(hipL, ankleL, 0.44, 0.44, kneeL);
+    solveLegIK(hipR, ankleR, 0.44, 0.44, kneeR);
+    orientLimb(thighL, hipL, kneeL);
+    orientLimb(shinL, kneeL, ankleL);
+    orientLimb(thighR, hipR, kneeR);
+    orientLimb(shinR, kneeR, ankleR);
+    shoeL.position.copy(ankleL).add(new THREE.Vector3(0, 0.02, -0.04));
+    shoeR.position.copy(ankleR).add(new THREE.Vector3(0, 0.02, -0.04));
+
+    // Scarf & subtle breathing motion (keep torso tilt stable so hands stay firmly locked on grips!)
+    scarfTail.rotation.x = 1.02 + Math.sin(sec * 7.2) * 0.14 * (1 - p * 0.55);
+    scarfTail.rotation.z = Math.sin(sec * 5.0) * 0.18;
+    torsoPivot.rotation.x = 0.42;
+
+    // Natural trailing behind-the-cyclist cinematic camera!
+    const behind = smoothstep(0.0, 0.85, p);
+    const camBack = 3.8 - behind * 0.8;
+    const camRight = Math.sin(p * Math.PI) * 0.55;
+    const rightX = -pt.tz;
+    const rightZ = pt.tx;
+    const cx = pt.x - pt.tx * camBack + rightX * camRight;
+    const cz = pt.z - pt.tz * camBack + rightZ * camRight;
+    const cy = terrain.getHeight(cx, cz) + 1.56 - behind * 0.08;
+
+    // Subtle oak-trunk wipe cue in final 0.5s smoothly blending into first-person spawn at [-9, 1.6+y, 32]!
+    const cutMix = smoothstep(0.84, 1.0, p);
+    const spawnY = terrain.getHeight(-9.0, 32.0) + 1.6;
+    camera.position.set(
+      THREE.MathUtils.lerp(cx, -9.0, cutMix),
+      THREE.MathUtils.lerp(cy, spawnY, cutMix),
+      THREE.MathUtils.lerp(cz, 32.0, cutMix)
+    );
+    const lookX = THREE.MathUtils.lerp(pt.x + pt.tx * 2.2, -11.5, cutMix);
+    const lookZ = THREE.MathUtils.lerp(pt.z + pt.tz * 2.2, 29.8, cutMix);
+    const lookY = THREE.MathUtils.lerp(pt.y + 1.15, spawnY - 0.12, cutMix);
+    camera.lookAt(lookX, lookY, lookZ);
+    camera.fov = THREE.MathUtils.lerp(50, 56, cutMix);
+    camera.updateProjectionMatrix();
+  };
+
+  return {
+    riderRoot,
+    parkedBike,
+    parkedBikeWorldPos: new THREE.Vector3(pX, pY + 0.9, pZ),
+    applyRideFrame,
+    setRideVisible: (visible: boolean) => {
+      riderRoot.visible = visible;
+      parkedBike.visible = !visible;
+    },
+    ringBellVisual: () => {
+      bellRingTimer = 0.55;
+    },
+    updateParked: (t: number, dt: number) => {
+      if (bellRingTimer > 0) {
+        bellRingTimer = Math.max(0, bellRingTimer - dt);
+        parked.bell.position.y = 1.02 + Math.sin(t * 60) * 0.008 * (bellRingTimer / 0.55);
+      } else {
+        parked.bell.position.y = 1.02;
+      }
+    },
+    dispose: () => {
+      geos.forEach((g) => g.dispose());
+      mats.forEach((m) => m.dispose());
+    },
+  };
+}

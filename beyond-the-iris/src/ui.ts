@@ -60,7 +60,6 @@ export interface DreamUICallbacks {
   onInteract: () => void;
   onWishAction: (mode: 'mailto' | 'copy', name: string, msg: string) => void;
   onModalToggle: (open: boolean) => void;
-  onRequestLook: () => void;
   onExitPortal: () => void;
   onPhotoChange: (fov: number, grade: string) => void;
   onPhotoCapture: () => void;
@@ -74,7 +73,7 @@ export class DreamUI {
   public el: HTMLDivElement;
   public canvas: HTMLCanvasElement;
   public curtain: HTMLDivElement;
-  public lookHint: HTMLButtonElement;
+  private lookHint: HTMLElement;
   public touchLayer: HTMLDivElement;
   public joystick: HTMLDivElement;
   public joystickKnob: HTMLDivElement;
@@ -143,7 +142,7 @@ export class DreamUI {
     const save = callbacks.getSave();
 
     el.innerHTML = `
-      <canvas class="bti-canvas"></canvas>
+      <canvas class="bti-canvas" tabindex="-1" aria-label="Dream world. Click for mouse look. WASD moves. Escape releases the mouse."></canvas>
       <div class="bti-grain" aria-hidden="true"></div>
       <div class="bti-vignette" aria-hidden="true"></div>
       <div class="bti-top-scrim" aria-hidden="true"></div>
@@ -239,7 +238,9 @@ export class DreamUI {
 
       <div class="bti-controls-hint">
         <span><strong>WASD</strong> Move</span>
-        <span><strong>Drag</strong> Look</span>
+        <span data-look-hint>Click to look around</span>
+        <span><strong>Space</strong> Jump</span>
+        <span><strong>Shift</strong> Run</span>
         <span><strong>E</strong> Interact</span>
         <span><strong>L</strong> Lumi</span>
         <span><strong>M</strong> Map</span>
@@ -306,8 +307,7 @@ export class DreamUI {
     this.promptBtn = el.querySelector('.bti-prompt')!;
     this.promptText = el.querySelector('.bti-prompt__text')!;
     this.controlsHint = el.querySelector('.bti-controls-hint')!;
-    this.lookHint = document.createElement('button');
-    this.lookHint.hidden = true;
+    this.lookHint = this.controlsHint.querySelector('[data-look-hint]')!;
     this.zoneLabel = el.querySelector('.bti-zone-label')!;
     this.zoneTitle = el.querySelector('.bti-zone-label__title')!;
     this.zoneSub = el.querySelector('.bti-zone-label__sub')!;
@@ -474,6 +474,11 @@ export class DreamUI {
     this.isTouch = true;
     this.touchLayer.hidden = false;
     this.controlsHint.classList.remove('is-visible');
+  }
+
+  public setLookHint(mode: 'idle' | 'locked' | 'limited'): void {
+    this.lookHint.textContent = mode === 'idle' ? 'Click to look around'
+      : mode === 'locked' ? 'Mouse to look · Esc to release' : 'Mouse to look within window · Esc to pause';
   }
 
   public dimControlsHint(): void { this.controlsHint.classList.add('is-dim'); }

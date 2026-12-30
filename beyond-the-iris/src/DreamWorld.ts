@@ -80,11 +80,8 @@ export class DreamWorldController {
   private joyVec = { x: 0, y: 0 };
   private touchSprint = false;
   private touchJump = false;
-  private isDragging = false;
-  private dragX = 0;
-  private dragY = 0;
   private hasMoved = false;
-  private pointerLocked = false;
+  private lookMode: 'idle' | 'pending' | 'locked' | 'limited' = 'idle';
   private presented = false;
 
   private rideActive = false;
@@ -127,7 +124,17 @@ export class DreamWorldController {
   private boundResize = () => this.onResize();
   private boundPointerLockChange = () => this.onPointerLockChange();
   private boundMouseMove = (e: MouseEvent) => this.onMouseMove(e);
-  private boundMouseUp = () => { this.isDragging = false; };
+  private boundLookStart = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button === 0 && e.isPrimary) this.requestPointerLook();
+  };
+  private boundLockError = () => {
+    if (this.lookMode === 'pending' && this.canPlay()) this.setLookMode('limited');
+  };
+  private boundBlur = () => this.releaseInput();
+  private boundVisibility = () => {
+    if (document.hidden) this.releaseInput();
+    else if (this.canPlay()) this.ui.showSpawnControlsHint(true);
+  };
   private boundContextLost = (e: Event) => {
     e.preventDefault();
     if (this.disposed) return;
@@ -209,9 +216,9 @@ export class DreamWorldController {
         onInteract: () => this.triggerInteract(),
         onWishAction: (mode, name, msg) => this.handleWishAction(mode, name, msg),
         onModalToggle: (open) => {
-          if (open && document.pointerLockElement === this.ui.canvas) document.exitPointerLock?.();
+          if (open) this.releaseInput();
+          else if (this.canPlay()) this.ui.showSpawnControlsHint(true);
         },
-        onRequestLook: () => this.requestPointerLook(),
         onExitPortal: () => this.exitProjectUniverse(),
         onPhotoChange: (fov, grade) => {
           this.camera.fov = fov;
@@ -406,11 +413,7 @@ export class DreamWorldController {
     this.ui.setRideHud(false);
     this.ui.setArrivalHidden(false);
     this.ui.showZoneBanner(this.destinationList.find((d) => d.id === 'origin') ?? null);
-
-    if (this.clockHintTimer !== null) window.clearTimeout(this.clockHintTimer);
-    this.clockHintTimer = window.setTimeout(() => {
-      if (!this.hasMoved && !this.disposed) this.ui.showSpawnControlsHint(true);
-    }, 1800);
+    this.setLookMode('idle');
   }
 
   private awardAchievement(id: string, title?: string): void {
@@ -546,9 +549,7 @@ export class DreamWorldController {
     this.ui.setRideHud(false);
     this.ui.setArrivalHidden(false);
     this.ui.showZoneBanner(this.destinationList.find((d) => d.id === 'origin') ?? null);
-    this.clockHintTimer = window.setTimeout(() => {
-      if (!this.hasMoved && !this.disposed) this.ui.showSpawnControlsHint(true);
-    }, 2400);
+    this.setLookMode('idle');
   }
 
   public setMuted(muted: boolean): void {
@@ -568,7 +569,7 @@ export class DreamWorldController {
     saveIrisData(this.save);
     (window as Window & { __IRIS_MARK_AWAKENED__?: () => void }).__IRIS_MARK_AWAKENED__?.();
 
-    if (document.pointerLockElement === this.ui.canvas) document.exitPointerLock?.();
+    this.releaseInput();
     this.ui.closePopovers();
     this.ui.closeModal();
     this.ui.setArrivalHidden(true);
@@ -615,26 +616,60 @@ export class DreamWorldController {
     if (this.rideActive) this.ui.setRideHud(true);
   }
 
+  private canPlay(): boolean {
+    return this.presented && !this.disposed && !this.rideActive && !this.wakingUp
+      && !this.secretEnding && !this.seatedBench && !document.hidden && !this.ui.isModalOpen();
+  }
+
+  private setLookMode(mode: 'idle' | 'locked' | 'limited'): void {
+    this.lookMode = mode;
+    if (this.clockHintTimer !== null) window.clearTimeout(this.clockHintTimer);
+    this.ui.setLookHint(mode);
+    this.ui.showSpawnControlsHint(this.canPlay());
+    if (mode !== 'idle') {
+      this.clockHintTimer = window.setTimeout(() => this.ui.showSpawnControlsHint(false), 4000);
+    }
+  }
+
+  private releaseInput(): void {
+    this.keys.clear();
+    this.joyVec.x = this.joyVec.y = 0;
+    this.ui.joystickKnob.style.transform = '';
+    this.touchSprint = this.touchJump = false;
+    this.player.vx = this.player.vz = this.player.movingSpeed = this.player.jumpBufferTimer = 0;
+    this.setLookMode('idle');
+    if (document.pointerLockElement === this.ui.canvas) document.exitPointerLock?.();
+  }
+
   private requestPointerLook(): void {
-    if (this.ui.isModalOpen() || this.rideActive) return;
+    if (!this.canPlay() || document.pointerLockElement || this.lookMode === 'pending') return;
+    const canvas = this.ui.canvas;
     this.audio.init();
-    try { this.ui.canvas.requestPointerLock?.(); } catch {}
+    this.ui.closePopovers();
+    canvas.focus({ preventScroll: true });
+    this.markMoved();
+    this.lookMode = 'pending';
+    if (!canvas.requestPointerLock) return this.boundLockError();
+    try {
+      const request = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+      request?.catch?.(this.boundLockError);
+    } catch {
+      this.boundLockError();
+    }
   }
 
   private bindEvents(): void {
     window.addEventListener('keydown', this.boundKeyDown);
     window.addEventListener('keyup', this.boundKeyUp);
     window.addEventListener('resize', this.boundResize);
+    window.addEventListener('blur', this.boundBlur);
+    document.addEventListener('visibilitychange', this.boundVisibility);
     document.addEventListener('pointerlockchange', this.boundPointerLockChange);
+    document.addEventListener('pointerlockerror', this.boundLockError);
     document.addEventListener('mousemove', this.boundMouseMove);
 
     const canvas = this.ui.canvas;
-    canvas.addEventListener('mousedown', (e) => {
-      if (this.ui.isModalOpen() || this.rideActive) return;
-      this.audio.init(); this.isDragging = true; this.dragX = e.clientX; this.dragY = e.clientY;
-    });
-    window.addEventListener('mouseup', this.boundMouseUp);
-    canvas.addEventListener('dblclick', () => this.requestPointerLook());
+    canvas.addEventListener('pointerdown', this.boundLookStart);
 
     let lookTouchId: number | null = null; let lastTx = 0; let lastTy = 0;
     canvas.addEventListener('touchstart', (e) => {
@@ -686,26 +721,26 @@ export class DreamWorldController {
   }
 
   private onPointerLockChange(): void {
-    this.pointerLocked = document.pointerLockElement === this.ui.canvas;
-    if (this.pointerLocked) this.ui.showSpawnControlsHint(false);
-  }
-
-  private onMouseMove(e: MouseEvent): void {
-    if (this.ui.isModalOpen() || !this.presented || this.rideActive || this.secretEnding || this.seatedBench) return;
-    if (this.pointerLocked) {
-      this.player.yaw -= e.movementX * 0.0022;
-      this.player.pitch = Math.max(-1.28, Math.min(1.28, this.player.pitch - e.movementY * 0.002));
-      this.markMoved();
-    } else if (this.isDragging) {
-      const dx = e.clientX - this.dragX; const dy = e.clientY - this.dragY;
-      this.dragX = e.clientX; this.dragY = e.clientY;
-      this.player.yaw -= dx * 0.0042;
-      this.player.pitch = Math.max(-1.28, Math.min(1.28, this.player.pitch - dy * 0.0038));
-      this.markMoved();
+    if (document.pointerLockElement === this.ui.canvas) {
+      if (this.lookMode === 'pending' && this.canPlay()) this.setLookMode('locked');
+      else if (this.lookMode !== 'locked') document.exitPointerLock?.();
+    } else if (this.lookMode === 'locked') {
+      this.releaseInput();
     }
   }
 
+  private onMouseMove(e: MouseEvent): void {
+    if (!this.canPlay()) return;
+    const locked = this.lookMode === 'locked' && document.pointerLockElement === this.ui.canvas;
+    const limited = this.lookMode === 'limited' && e.target === this.ui.canvas;
+    if (!locked && !limited) return;
+    const gain = locked ? 0.0022 : Math.max(0.003, (Math.PI * 2) / Math.max(320, window.innerWidth));
+    this.player.yaw -= e.movementX * gain;
+    this.player.pitch = Math.max(-1.28, Math.min(1.28, this.player.pitch - e.movementY * gain));
+  }
+
   private onKeyDown(e: KeyboardEvent): void {
+    if (this.disposed || this.secretEnding || this.wakingUp) return;
     const code = e.code;
     const target = e.target as HTMLElement | null;
     if (this.rideActive) {
@@ -718,23 +753,34 @@ export class DreamWorldController {
       if (this.photoMode) { this.photoMode = false; this.ui.setPhotoMode(false); return; }
       if (this.activePortal) { this.exitProjectUniverse(); return; }
       if (this.ui.isModalOpen()) this.ui.closeModal();
-      else this.ui.closePopovers();
+      else {
+        this.releaseInput();
+        this.ui.closePopovers();
+      }
       return;
     }
-    if ((target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) || !this.presented || this.secretEnding) return;
-    this.keys.add(code);
-    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
-      this.seatedBench = false;
-      this.markMoved();
+    if (!this.canPlay() || e.ctrlKey || e.metaKey || e.altKey || e.isComposing ||
+        target?.isContentEditable || target?.closest?.('input, textarea, select') ||
+        (code === 'Space' && target?.closest?.('button, a'))) return;
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+         'Space', 'ShiftLeft', 'ShiftRight'].includes(code)) {
+      e.preventDefault();
+      if (e.repeat) return;
+      this.keys.add(code);
+      if (!code.startsWith('Shift')) {
+        this.seatedBench = false;
+        this.markMoved();
+      }
+    } else if (!e.repeat) {
+      if (code === 'KeyE') this.triggerInteract();
+      else if (code === 'KeyM') this.ui.toggleMap();
+      else if (code === 'KeyL') { this.lumi.summon(this.tmpPos, this.player.yaw); this.audio.playLumiChime(); }
+      else if (code === 'KeyP') { this.photoMode = !this.photoMode; this.ui.setPhotoMode(this.photoMode); }
+      else if (code === 'KeyF') this.toggleLucidAbility('flight');
+      else if (code === 'KeyT') this.toggleLucidAbility('slow');
+      else if (code === 'KeyG') this.toggleLucidAbility('gravity');
+      else if (code === 'KeyV') this.toggleLucidAbility('vision');
     }
-    if (code === 'KeyE') this.triggerInteract();
-    else if (code === 'KeyM') this.ui.toggleMap();
-    else if (code === 'KeyL') { this.lumi.summon(this.tmpPos, this.player.yaw); this.audio.playLumiChime(); }
-    else if (code === 'KeyP') { this.photoMode = !this.photoMode; this.ui.setPhotoMode(this.photoMode); }
-    else if (code === 'KeyF') this.toggleLucidAbility('flight');
-    else if (code === 'KeyT') this.toggleLucidAbility('slow');
-    else if (code === 'KeyG') this.toggleLucidAbility('gravity');
-    else if (code === 'KeyV') this.toggleLucidAbility('vision');
   }
 
   private onKeyUp(e: KeyboardEvent): void { this.keys.delete(e.code); }
@@ -1050,7 +1096,7 @@ export class DreamWorldController {
     this.exitProjectUniverse();
     this.wakingUp = true; this.wakeStart = performance.now();
     this.audio.setRideActive(false);
-    if (document.pointerLockElement === this.ui.canvas) document.exitPointerLock?.();
+    this.releaseInput();
     this.audio.playPortalWhoosh(true);
     this.ui.closePopovers(); this.ui.closeModal(); this.ui.setRideHud(false); this.ui.setArrivalHidden(true); this.ui.fadeToDark();
   }
@@ -1058,6 +1104,7 @@ export class DreamWorldController {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.releaseInput();
     this.exitProjectUniverse();
     window.cancelAnimationFrame(this.rafId);
     if (this.clockHintTimer !== null) window.clearTimeout(this.clockHintTimer);
@@ -1065,9 +1112,12 @@ export class DreamWorldController {
     window.removeEventListener('keydown', this.boundKeyDown);
     window.removeEventListener('keyup', this.boundKeyUp);
     window.removeEventListener('resize', this.boundResize);
+    window.removeEventListener('blur', this.boundBlur);
+    document.removeEventListener('visibilitychange', this.boundVisibility);
     document.removeEventListener('pointerlockchange', this.boundPointerLockChange);
+    document.removeEventListener('pointerlockerror', this.boundLockError);
     document.removeEventListener('mousemove', this.boundMouseMove);
-    window.removeEventListener('mouseup', this.boundMouseUp);
+    this.ui.canvas.removeEventListener('pointerdown', this.boundLookStart);
     this.ui.canvas.removeEventListener('webglcontextlost', this.boundContextLost);
 
     this.ride.dispose();

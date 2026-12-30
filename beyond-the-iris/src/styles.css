@@ -389,7 +389,8 @@
   justify-content: center;
   gap: 8px 14px;
   padding: 9px 16px;
-  max-width: min(92vw, 620px);
+  width: max-content;
+  max-width: min(92vw, 760px);
   border-radius: 999px;
   background: rgba(3, 6, 9, 0.48);
   border: 1px solid rgba(228, 245, 255, 0.14);
@@ -402,33 +403,12 @@
 .bti-controls-hint.is-visible {
   opacity: 1;
 }
-.bti-controls-hint.is-visible.is-dim {
-  opacity: 0.36;
+.bti-controls-hint span {
+  white-space: nowrap;
 }
 .bti-controls-hint strong {
   color: #E4F5FF;
   font-family: 'JetBrains Mono', monospace;
-}
-
-.bti-look-hint {
-  position: absolute;
-  bottom: max(70px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 17;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(3, 6, 9, 0.36);
-  border: 1px solid rgba(228, 245, 255, 0.18);
-  color: rgba(228, 245, 255, 0.74);
-  font-size: 11px;
-  cursor: pointer;
-  pointer-events: auto;
-  transition: opacity 0.45s;
-}
-.bti-look-hint.is-hidden {
-  opacity: 0;
-  pointer-events: none;
 }
 
 .bti-toast {

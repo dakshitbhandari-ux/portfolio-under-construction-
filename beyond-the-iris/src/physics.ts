@@ -92,7 +92,7 @@ export class DreamPhysics {
   ): void {
     const safeDt = Math.min(dt, 0.05);
 
-    // Dreamy acceleration & deceleration
+    // Ground response is quick, with the original speed limits and air control.
     const walkSpeed = 6.2;
     const sprintSpeed = 10.6;
     const maxSpeed = input.sprint ? sprintSpeed : walkSpeed;
@@ -112,15 +112,16 @@ export class DreamPhysics {
       wishZ /= wishLen;
     }
 
-    const accel = player.grounded ? 13.5 : 5.2;
-    const decel = player.grounded ? 10.2 : 1.6;
+    // Exponential response keeps starting and stopping consistent across refresh rates.
+    const accel = player.grounded ? 1 - Math.exp(-20 * safeDt) : Math.min(1, 5.2 * safeDt);
+    const decel = player.grounded ? 1 - Math.exp(-26 * safeDt) : Math.min(1, 1.6 * safeDt);
 
     if (wishLen > 0.01) {
-      player.vx += (wishX * maxSpeed - player.vx) * Math.min(1, accel * safeDt);
-      player.vz += (wishZ * maxSpeed - player.vz) * Math.min(1, accel * safeDt);
+      player.vx += (wishX * maxSpeed - player.vx) * accel;
+      player.vz += (wishZ * maxSpeed - player.vz) * accel;
     } else {
-      player.vx -= player.vx * Math.min(1, decel * safeDt);
-      player.vz -= player.vz * Math.min(1, decel * safeDt);
+      player.vx -= player.vx * decel;
+      player.vz -= player.vz * decel;
       if (Math.abs(player.vx) < 0.02) player.vx = 0;
       if (Math.abs(player.vz) < 0.02) player.vz = 0;
     }
