@@ -36,6 +36,7 @@ export interface GardenAssets {
     rockSet: THREE.Group | null;
     touringBicycle: THREE.Group | null;
     anemonesAndLamps: THREE.Group | null;
+    nocturne: { scene: THREE.Group; animations: THREE.AnimationClip[] } | null;
   };
   loadLandmarkModel: (
     name: 'fawn-and-butterfly.glb' | 'foxglove-cottage.glb' | 'koi-pond.glb' | 'memory-oak.glb' | 'iris-sculpture.glb',
@@ -510,7 +511,7 @@ export async function loadGardenAssets(
   // Load optional CC0 & authored glTF props (tracks all GPU resources for clean disposal!)
   onProgress?.(0.78, 'Gathering ferns & mossy stones…');
   let disposed = false;
-  const loadTrackedGltf = async (fullUrl: string): Promise<THREE.Group | null> => {
+  const loadTrackedGltfRaw = async (fullUrl: string): Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] } | null> => {
     try {
       const gltf = await gltfLoader.loadAsync(fullUrl);
       gltf.scene.traverse((child) => {
@@ -543,18 +544,24 @@ export async function loadGardenAssets(
         textures.forEach((t) => t.dispose());
         return null;
       }
-      return gltf.scene;
+      return { scene: gltf.scene, animations: gltf.animations || [] };
     } catch {
       return null;
     }
   };
 
-  const [fern, shrub, rockSet, touringBicycle, anemonesAndLamps] = await Promise.all([
+  const loadTrackedGltf = async (fullUrl: string): Promise<THREE.Group | null> => {
+    const res = await loadTrackedGltfRaw(fullUrl);
+    return res ? res.scene : null;
+  };
+
+  const [fern, shrub, rockSet, touringBicycle, anemonesAndLamps, nocturne] = await Promise.all([
     loadTrackedGltf(`${root}/cc0/fern_02/fern_02_1k.gltf`),
     loadTrackedGltf(`${root}/cc0/shrub_03/shrub_03_1k.gltf`),
     loadTrackedGltf(`${root}/cc0/rock_moss_set_01/rock_moss_set_01_1k.gltf`),
     loadTrackedGltf(`${root}/models/touring-bicycle.glb`),
     loadTrackedGltf(`${root}/models/anemones-and-lamps.glb`),
+    loadTrackedGltfRaw(`${root}/models/nocturne.glb`),
   ]);
 
   let stage2Unlocked = false;
@@ -630,7 +637,7 @@ export async function loadGardenAssets(
     tulips: { meshes: tulipMeshes, byGroup },
     envTexture,
     pbr: { forestFloor, forestLeaves, oakBark, weatheredPlanks, moss, darkRock, stoneWall },
-    models: { fern, shrub, rockSet, touringBicycle, anemonesAndLamps },
+    models: { fern, shrub, rockSet, touringBicycle, anemonesAndLamps, nocturne },
     loadLandmarkModel,
     unlockLandmarkStreaming: () => unlockStage2Resolve(),
     proceduralTex,

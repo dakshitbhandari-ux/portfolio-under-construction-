@@ -272,94 +272,167 @@ export function createBicycleAndRider(
   scene.add(parkedBike);
 
   // 2. Animated cyclist rig for the 5.8-second opening ride along Route.json's trail
+  // Uses the authored Nocturne.glb (bespoke cyclist + matched bicycle, 16-bone IK Pedal rig)
+  // when available so hands stay locked to handlebars and sneakers stay locked to pedals.
+  // Keeps the procedural fallback rig strictly for offline/failed-GLB resilience.
   const riderRoot = new THREE.Group();
-  const moving = buildBikeMesh(false);
-  riderRoot.add(moving.bike);
+  let nocturneMixer: THREE.AnimationMixer | null = null;
+  let nocturneGroup: THREE.Group | null = null;
+  let nocturneClipDur = 0.8;
+  const NOCTURNE_WHEEL_RADIUS = 0.345; // verified from Nocturne.glb node hubs (y=0.345, z=±0.535)
+  const NOCTURNE_DIST_PER_CLIP = 4 * Math.PI * NOCTURNE_WHEEL_RADIUS; // exact 2 wheel revs per Pedal loop!
 
-  // Rider torso + head + scarf trailing softly in wind + hands fixed on handlebars!
-  const pelvisPos = new THREE.Vector3(0, 1.04, 0.25);
-  const torsoPivot = new THREE.Group();
-  torsoPivot.position.copy(pelvisPos);
-  torsoPivot.rotation.x = 0.42; // natural cycling forward lean
+  let moving: ReturnType<typeof buildBikeMesh> | null = null;
+  let torsoPivot: THREE.Group | null = null;
+  let head: THREE.Mesh | null = null;
+  let scarfTail: THREE.Mesh | null = null;
+  let thighL: THREE.Mesh | null = null;
+  let shinL: THREE.Mesh | null = null;
+  let thighR: THREE.Mesh | null = null;
+  let shinR: THREE.Mesh | null = null;
+  let shoeL: THREE.Mesh | null = null;
+  let shoeR: THREE.Mesh | null = null;
 
-  const torsoMesh = new THREE.Mesh(trG(new THREE.CapsuleGeometry(0.145, 0.30, 8, 14)), jacketMat);
-  torsoMesh.position.set(0, 0.27, 0);
-  torsoMesh.scale.set(1.18, 1.0, 0.78);
-  torsoMesh.castShadow = true;
-  torsoPivot.add(torsoMesh);
+  if (assets?.models.nocturne?.scene) {
+    nocturneGroup = assets.models.nocturne.scene;
+    nocturneGroup.position.set(0, 0, 0);
+    nocturneGroup.rotation.set(0, 0, 0);
+    nocturneGroup.scale.set(1, 1, 1);
 
-  // Coat shoulders, scarf wrap collar, and rounded neck so back silhouette reads naturally human!
-  const shoulders = new THREE.Mesh(trG(new THREE.CapsuleGeometry(0.10, 0.24, 6, 12)), jacketMat);
-  shoulders.rotation.z = Math.PI * 0.5;
-  shoulders.position.set(0, 0.43, -0.01);
-  shoulders.castShadow = true;
-  const collar = new THREE.Mesh(trG(new THREE.TorusGeometry(0.088, 0.036, 8, 18)), scarfMat);
-  collar.rotation.x = Math.PI * 0.5 - 0.1;
-  collar.position.set(0, 0.51, -0.01);
-  const neck = new THREE.Mesh(trG(new THREE.CylinderGeometry(0.056, 0.068, 0.12, 10)), skinMat);
-  neck.position.set(0, 0.55, -0.01);
-  torsoPivot.add(shoulders, collar, neck);
+    nocturneGroup.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.frustumCulled = false; // prevent skinning bbox culling mid-ride!
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const ms = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        ms.forEach((m) => {
+          const std = m as THREE.MeshStandardMaterial;
+          if (!std || !std.isMeshStandardMaterial) return;
+          const nm = std.name || '';
+          if (/Opal lens|Ruby lens|Amber reflector/i.test(nm)) {
+            std.emissiveIntensity = /Opal lens/i.test(nm) ? 0.55 : 0.45;
+            std.envMapIntensity = 0.85;
+          } else if (/Midnight|Carbon|Soft black|Espresso|Dark root|Overdyed|Rib knit/i.test(nm)) {
+            if (/Midnight/i.test(nm)) std.roughness = Math.max(std.roughness, 0.72);
+            else if (/Carbon/i.test(nm)) std.roughness = Math.max(std.roughness, 0.76);
+            std.envMapIntensity = 0.28;
+            // Restrained warm golden rim wrap so dark hooded silhouette reads cinematically against sunlight!
+            std.onBeforeCompile = (sh) => {
+              sh.fragmentShader = sh.fragmentShader.replace(
+                '#include <emissivemap_fragment>',
+                /* glsl */ `
+                #include <emissivemap_fragment>
+                float nRim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.8);
+                totalEmissiveRadiance += vec3(0.46, 0.34, 0.20) * nRim * 0.22;
+                `
+              );
+            };
+            std.customProgramCacheKey = () => `nocturne-rim-v2-${nm}`;
+            std.needsUpdate = true;
+          } else if (/Polished steel|Blued alloy|Anodised|Satin brass|Silver reflective/i.test(nm)) {
+            std.envMapIntensity = 0.92;
+          } else {
+            std.envMapIntensity = 0.5;
+          }
+        });
+      }
+    });
 
-  // Head
-  const head = new THREE.Mesh(trG(new THREE.SphereGeometry(0.106, 16, 14)), skinMat);
-  head.position.set(0, 0.64, -0.02);
-  head.castShadow = true;
-  const hair = new THREE.Mesh(trG(new THREE.SphereGeometry(0.114, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.68)), hairMat);
-  hair.position.set(0, 0.655, 0.01);
-  hair.rotation.x = -0.22;
-  torsoPivot.add(head, hair);
+    riderRoot.add(nocturneGroup);
 
-  // Warm rust-amber flowing scarf tail (nostalgic childhood memory detail!)
-  const scarfTailGeo = trG(new THREE.PlaneGeometry(0.095, 0.44, 2, 6));
-  scarfTailGeo.translate(0, -0.22, 0);
-  const scarfTail = new THREE.Mesh(scarfTailGeo, scarfMat);
-  scarfTail.material.side = THREE.DoubleSide;
-  scarfTail.position.set(0.04, 0.49, 0.09);
-  scarfTail.rotation.set(1.02, 0.1, 0);
-  torsoPivot.add(scarfTail);
+    const clips = assets.models.nocturne.animations;
+    const pedalClip = clips.find((c) => /pedal/i.test(c.name)) || clips[0];
+    if (pedalClip) {
+      nocturneClipDur = pedalClip.duration || 0.8;
+      nocturneMixer = new THREE.AnimationMixer(nocturneGroup);
+      const act = nocturneMixer.clipAction(pedalClip);
+      act.loop = THREE.LoopRepeat;
+      act.play();
+      nocturneMixer.setTime(0);
+    }
+  } else {
+    moving = buildBikeMesh(false);
+    riderRoot.add(moving.bike);
 
-  // Connected bent arms strictly attached INSIDE local torsoPivot coordinates -> zero detached limbs!
-  // Compute handlebar grip positions in torsoPivot local space (inverse of rot.x = 0.42 around pelvisPos)
-  const addConnectedArm = (side: number) => {
-    const sh = new THREE.Vector3(side * 0.18, 0.43, -0.01);
-    const gripWorld = new THREE.Vector3(side * 0.27, 0.975, -0.35);
-    const gripLocal = gripWorld.clone().sub(pelvisPos).applyAxisAngle(new THREE.Vector3(1, 0, 0), -0.42);
-    const elbow = new THREE.Vector3(
-      side * 0.25,
-      (sh.y + gripLocal.y) * 0.5 - 0.06,
-      (sh.z + gripLocal.z) * 0.5 + 0.08
-    );
-    const upper = makeTube(sh, elbow, 0.048, jacketMat);
-    const fore = makeTube(elbow, gripLocal, 0.039, jacketMat);
-    const elbowCap = new THREE.Mesh(trG(new THREE.SphereGeometry(0.043, 8, 8)), jacketMat);
-    elbowCap.position.copy(elbow);
-    const hand = new THREE.Mesh(trG(new THREE.SphereGeometry(0.034, 8, 8)), skinMat);
-    hand.position.copy(gripLocal);
-    torsoPivot.add(upper, fore, elbowCap, hand);
-  };
-  addConnectedArm(-1);
-  addConnectedArm(1);
+    // Fallback procedural rider strictly if Nocturne.glb failed to load
+    const pelvisPos = new THREE.Vector3(0, 1.04, 0.25);
+    torsoPivot = new THREE.Group();
+    torsoPivot.position.copy(pelvisPos);
+    torsoPivot.rotation.x = 0.42;
 
-  riderRoot.add(torsoPivot);
+    const torsoMesh = new THREE.Mesh(trG(new THREE.CapsuleGeometry(0.145, 0.30, 8, 14)), jacketMat);
+    torsoMesh.position.set(0, 0.27, 0);
+    torsoMesh.scale.set(1.18, 1.0, 0.78);
+    torsoMesh.castShadow = true;
+    torsoPivot.add(torsoMesh);
 
-  // Articulated 2-bone legs (hip -> knee -> ankle)
-  const makeLimb = (rTop: number, rBot: number, len: number, mat: THREE.Material) => {
-    const g = trG(new THREE.CylinderGeometry(rBot, rTop, len, 8));
-    g.translate(0, -len * 0.5, 0);
-    const m = new THREE.Mesh(g, mat);
-    m.castShadow = true;
-    return m;
-  };
+    const shoulders = new THREE.Mesh(trG(new THREE.CapsuleGeometry(0.10, 0.24, 6, 12)), jacketMat);
+    shoulders.rotation.z = Math.PI * 0.5;
+    shoulders.position.set(0, 0.43, -0.01);
+    shoulders.castShadow = true;
+    const collar = new THREE.Mesh(trG(new THREE.TorusGeometry(0.088, 0.036, 8, 18)), scarfMat);
+    collar.rotation.x = Math.PI * 0.5 - 0.1;
+    collar.position.set(0, 0.51, -0.01);
+    const neck = new THREE.Mesh(trG(new THREE.CylinderGeometry(0.056, 0.068, 0.12, 10)), skinMat);
+    neck.position.set(0, 0.55, -0.01);
+    torsoPivot.add(shoulders, collar, neck);
 
-  // Articulated 2-bone legs (hip -> knee -> ankle)
-  const thighL = makeLimb(0.066, 0.052, 0.44, pantsMat);
-  const shinL = makeLimb(0.048, 0.036, 0.44, pantsMat);
-  const thighR = makeLimb(0.066, 0.052, 0.44, pantsMat);
-  const shinR = makeLimb(0.048, 0.036, 0.44, pantsMat);
-  const shoeGeo = trG(new THREE.BoxGeometry(0.09, 0.055, 0.18));
-  const shoeL = new THREE.Mesh(shoeGeo, leatherMat);
-  const shoeR = new THREE.Mesh(shoeGeo, leatherMat);
-  riderRoot.add(thighL, shinL, thighR, shinR, shoeL, shoeR);
+    head = new THREE.Mesh(trG(new THREE.SphereGeometry(0.106, 16, 14)), skinMat);
+    head.position.set(0, 0.64, -0.02);
+    head.castShadow = true;
+    const hair = new THREE.Mesh(trG(new THREE.SphereGeometry(0.114, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.68)), hairMat);
+    hair.position.set(0, 0.655, 0.01);
+    hair.rotation.x = -0.22;
+    torsoPivot.add(head, hair);
+
+    const scarfTailGeo = trG(new THREE.PlaneGeometry(0.095, 0.44, 2, 6));
+    scarfTailGeo.translate(0, -0.22, 0);
+    scarfTail = new THREE.Mesh(scarfTailGeo, scarfMat);
+    scarfMat.side = THREE.DoubleSide;
+    scarfTail.position.set(0.04, 0.49, 0.09);
+    scarfTail.rotation.set(1.02, 0.1, 0);
+    torsoPivot.add(scarfTail);
+
+    const addConnectedArm = (side: number) => {
+      const sh = new THREE.Vector3(side * 0.18, 0.43, -0.01);
+      const gripWorld = new THREE.Vector3(side * 0.27, 0.975, -0.35);
+      const gripLocal = gripWorld.clone().sub(pelvisPos).applyAxisAngle(new THREE.Vector3(1, 0, 0), -0.42);
+      const elbow = new THREE.Vector3(
+        side * 0.25,
+        (sh.y + gripLocal.y) * 0.5 - 0.06,
+        (sh.z + gripLocal.z) * 0.5 + 0.08
+      );
+      const upper = makeTube(sh, elbow, 0.048, jacketMat);
+      const fore = makeTube(elbow, gripLocal, 0.039, jacketMat);
+      const elbowCap = new THREE.Mesh(trG(new THREE.SphereGeometry(0.043, 8, 8)), jacketMat);
+      elbowCap.position.copy(elbow);
+      const hand = new THREE.Mesh(trG(new THREE.SphereGeometry(0.034, 8, 8)), skinMat);
+      hand.position.copy(gripLocal);
+      torsoPivot!.add(upper, fore, elbowCap, hand);
+    };
+    addConnectedArm(-1);
+    addConnectedArm(1);
+
+    riderRoot.add(torsoPivot);
+
+    const makeLimb = (rTop: number, rBot: number, len: number, mat: THREE.Material) => {
+      const g = trG(new THREE.CylinderGeometry(rBot, rTop, len, 8));
+      g.translate(0, -len * 0.5, 0);
+      const m = new THREE.Mesh(g, mat);
+      m.castShadow = true;
+      return m;
+    };
+
+    thighL = makeLimb(0.066, 0.052, 0.44, pantsMat);
+    shinL = makeLimb(0.048, 0.036, 0.44, pantsMat);
+    thighR = makeLimb(0.066, 0.052, 0.44, pantsMat);
+    shinR = makeLimb(0.048, 0.036, 0.44, pantsMat);
+    const shoeGeo = trG(new THREE.BoxGeometry(0.09, 0.055, 0.18));
+    shoeL = new THREE.Mesh(shoeGeo, leatherMat);
+    shoeR = new THREE.Mesh(shoeGeo, leatherMat);
+    riderRoot.add(thighL, shinL, thighR, shinR, shoeL, shoeR);
+  }
 
   const orientLimb = (mesh: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3) => {
     mesh.position.copy(from);
@@ -390,7 +463,7 @@ export function createBicycleAndRider(
   const ankleR = new THREE.Vector3();
   const kneeL = new THREE.Vector3();
   const kneeR = new THREE.Vector3();
-  const bbPos = moving.bb;
+  const bbPos = moving?.bb ?? new THREE.Vector3(0, 0.287, 0.1);
 
   let bellRingTimer = 0;
 
@@ -424,36 +497,44 @@ export function createBicycleAndRider(
     const sway = Math.sin(eased * Math.PI * 8.5) * 0.022 * cadenceFade;
     riderRoot.rotation.set(slopePitch, yaw, sway, 'YXZ');
 
-    // Exact arc-length travelled distance drives wheel & crank rotation!
+    // Exact arc-length travelled distance drives wheel, crank & IK pedalling animation!
     const fIdx = eased * arcSamples;
     const i0 = Math.min(arcSamples - 1, Math.floor(fIdx));
     const frac = fIdx - i0;
     const exactDist = arcCum[i0] + (arcCum[i0 + 1] - arcCum[i0]) * frac;
-    const wheelAng = exactDist / wheelRadius;
-    moving.rearW.rotation.z = wheelAng;
-    moving.frontW.rotation.z = wheelAng;
-    const crankAng = wheelAng * 0.42;
-    moving.crankGroup.rotation.x = crankAng;
 
-    // 2-bone IK feet follow spinning pedals strictly
-    const cr = 0.17;
-    ankleL.set(-0.115, bbPos.y - Math.cos(crankAng) * cr, bbPos.z + Math.sin(crankAng) * cr);
-    ankleR.set(0.115, bbPos.y + Math.cos(crankAng) * cr, bbPos.z - Math.sin(crankAng) * cr);
-    solveLegIK(hipL, ankleL, 0.44, 0.44, kneeL);
-    solveLegIK(hipR, ankleR, 0.44, 0.44, kneeR);
-    orientLimb(thighL, hipL, kneeL);
-    orientLimb(shinL, kneeL, ankleL);
-    orientLimb(thighR, hipR, kneeR);
-    orientLimb(shinR, kneeR, ankleR);
-    shoeL.position.copy(ankleL).add(new THREE.Vector3(0, 0.02, -0.04));
-    shoeR.position.copy(ankleR).add(new THREE.Vector3(0, 0.02, -0.04));
+    if (nocturneMixer && nocturneGroup) {
+      // Exact wheel-to-ground distance sync: 4π * 0.345m = 2 wheel turns = 1 Pedal clip loop!
+      // Automatically slows and stops pedalling smoothly when coasting or stationary!
+      const rawT = ((exactDist / NOCTURNE_DIST_PER_CLIP) * nocturneClipDur) % nocturneClipDur;
+      const clipTime = rawT < 0 ? rawT + nocturneClipDur : rawT;
+      nocturneMixer.setTime(clipTime);
+      nocturneGroup.updateMatrixWorld(true);
+    } else if (moving && thighL && shinL && thighR && shinR && shoeL && shoeR && torsoPivot && head && scarfTail) {
+      const wheelAng = exactDist / wheelRadius;
+      moving.rearW.rotation.z = wheelAng;
+      moving.frontW.rotation.z = wheelAng;
+      const crankAng = wheelAng * 0.42;
+      moving.crankGroup.rotation.x = crankAng;
 
-    // Relaxed natural upper-body breathing & shoulder micro-rocking (hands remain planted on grips)
-    scarfTail.rotation.x = 1.02 + Math.sin(sec * 6.8) * 0.13 * (1 - p * 0.55);
-    scarfTail.rotation.z = Math.sin(sec * 4.6) * 0.16;
-    torsoPivot.rotation.x = 0.39 + Math.sin(crankAng * 2.0) * 0.012 * cadenceFade;
-    torsoPivot.rotation.z = Math.sin(crankAng) * 0.018 * cadenceFade;
-    head.rotation.y = Math.sin(sec * 0.9) * 0.06 * cadenceFade;
+      const cr = 0.17;
+      ankleL.set(-0.115, bbPos.y - Math.cos(crankAng) * cr, bbPos.z + Math.sin(crankAng) * cr);
+      ankleR.set(0.115, bbPos.y + Math.cos(crankAng) * cr, bbPos.z - Math.sin(crankAng) * cr);
+      solveLegIK(hipL, ankleL, 0.44, 0.44, kneeL);
+      solveLegIK(hipR, ankleR, 0.44, 0.44, kneeR);
+      orientLimb(thighL, hipL, kneeL);
+      orientLimb(shinL, kneeL, ankleL);
+      orientLimb(thighR, hipR, kneeR);
+      orientLimb(shinR, kneeR, ankleR);
+      shoeL.position.copy(ankleL).add(new THREE.Vector3(0, 0.02, -0.04));
+      shoeR.position.copy(ankleR).add(new THREE.Vector3(0, 0.02, -0.04));
+
+      scarfTail.rotation.x = 1.02 + Math.sin(sec * 6.8) * 0.13 * (1 - p * 0.55);
+      scarfTail.rotation.z = Math.sin(sec * 4.6) * 0.16;
+      torsoPivot.rotation.x = 0.39 + Math.sin(crankAng * 2.0) * 0.012 * cadenceFade;
+      torsoPivot.rotation.z = Math.sin(crankAng) * 0.018 * cadenceFade;
+      head.rotation.y = Math.sin(sec * 0.9) * 0.06 * cadenceFade;
+    }
 
     // Controlled visibility swap when camera looks past the rider into GARDEN_SPAWN
     const swapParked = p >= 0.91;
@@ -517,6 +598,10 @@ export function createBicycleAndRider(
       }
     },
     dispose: () => {
+      if (nocturneMixer && nocturneGroup) {
+        nocturneMixer.stopAllAction();
+        nocturneMixer.uncacheRoot(nocturneGroup);
+      }
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
     },

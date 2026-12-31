@@ -75,10 +75,10 @@ export interface KumaonExtrasData {
 }
 
 export const WORLD_EYE_HEIGHT = 1.6;
-/** Route.json default walking pace: 396.2 m at 1.3 m/s ≈ 5 min 05 s */
-export const WORLD_WALK_SPEED = 1.3;
-/** Brisk stroll / run pace on Shift (~3.25 m/s) */
-export const WORLD_STROLL_FAST_SPEED = 3.25;
+/** Responsive exploration walking pace: 396.2 m at 3.2 m/s ≈ 2 min 04 s */
+export const WORLD_WALK_SPEED = 3.2;
+/** Brisk run pace on Shift (6.2 m/s; substepped <= 20ms so zero tunneling) */
+export const WORLD_STROLL_FAST_SPEED = 6.2;
 export const WORLD_BOUNDS = { minX: -58.3, maxX: 54.4, minZ: -43.3, maxZ: 43.3 };
 
 /** Single authoritative Foxglove Cottage transform & collision envelope (matches parts/Foxglove-Cottage.glb) */

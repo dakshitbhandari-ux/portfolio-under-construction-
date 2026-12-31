@@ -15,7 +15,7 @@
   if (!trigger || !hero || !irisBall || !irisPivot) return;
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=29';
+  const MODULE_URL = './assets/beyond-the-iris/iris-world.js?v=30';
   const CSS_URL = './assets/beyond-the-iris/iris-world.css?v=29';
   const GARDEN_PREVIEW_STILL = './assets/beyond-the-iris/garden/stills/01-garden.jpg?v=29';
   const WARP_VIDEO_URL = './assets/beyond-the-iris/warp-transition.mp4?v=5';
